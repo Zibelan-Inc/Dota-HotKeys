@@ -124,6 +124,8 @@ namespace Dota_HotKeys.Class
             ApplyTimerSettings();
 
             Speaker = new Speaker(Path.Combine(AppFolder, "Sound"));
+            if (Settings.Voice)
+                Speaker.Prepare();
             Hotkeys = new HotkeyManager();
             Macros = new MacroRunner(Settings, Hotkeys, Path.Combine(AppFolder, "Macros"));
             _overlay = new OverlayWindow(_dota, Resources.icon_roshan);

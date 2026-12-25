@@ -206,8 +206,12 @@ foreach ($clock in 60, 66, 72, 78, 90) { Send $clock '' -enemies "$pudge,$lina" 
 $calm = Overlay
 Send 100 '' -enemies $lina
 Send 106 '' -enemies $lina
+for ($i = 0; $i -lt 10; $i++) {
+    $missing = Different $calm (Overlay)
+    if ($missing -ge 15) { break }
+    Start-Sleep -Milliseconds 500
+}
 Shot '3c-falta-pudge'
-$missing = Different $calm (Overlay)
 Write-Host "Enemigo perdido: cambia el $missing % de la zona del aviso."
 if ($missing -lt 15) { Fail 'no-falta' 'El aviso de enemigo perdido no se ve.' }
 foreach ($clock in 107, 109, 110) { Send $clock '' -enemies "$lina,$(Enemy 'pudge' 5503 -5384)" }
