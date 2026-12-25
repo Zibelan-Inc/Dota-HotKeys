@@ -35,8 +35,8 @@ El glifo y el buyback se cuentan cuando el juego los anuncia, o con un atajo que
 
 En la pestaña **DRAFT** marcas los héroes que ya eligió el rival y salen los mejores contra ellos, con los tuyos primero.
 
-- **Marcar:** clic en la foto, o escribe el nombre y pulsa Intro. Con el botón derecho marcas los de tu equipo y los baneados, que ya no salen en la lista. Se limpia sola al empezar otra selección.
-- **Tus héroes:** los marcas con **Mis héroes**. Mientras no marques ninguno, son los que has jugado con el programa abierto.
+- **Marcar:** clic en la foto, o escribe el nombre y pulsa Intro. Con el botón derecho marcas los de tu equipo y los baneados, que ya no salen en la lista. Se limpia sola al empezar la selección de otra partida.
+- **Tus héroes:** los marcas con **Mis héroes**. Hasta que marques el primero, son los que has jugado con el programa abierto. Los cinco mejores salen arriba y el resto, con su estrella, entre los demás.
 - **Los números:** debajo de cada rival van los puntos de victoria que el héroe gana o pierde contra él. El total les suma lo que ese héroe gana en general por encima del 50 %. Con pocas partidas, la ventaja se acerca a cero a propósito.
 - **Los papeles** (Carry, Support, Iniciador) son los que Valve da a cada héroe. Unos pocos no tienen ninguno de los tres y solo salen en **Todos**.
 

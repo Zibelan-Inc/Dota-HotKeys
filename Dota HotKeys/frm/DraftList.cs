@@ -23,6 +23,7 @@ namespace Dota_HotKeys.frm
         {
             public string Title;
             public Suggestion Pick;
+            public bool Mine;
             public int Height { get { return Pick == null ? TitleHeight : RowHeight; } }
         }
 
@@ -61,14 +62,15 @@ namespace Dota_HotKeys.frm
             _message = "";
             _enemies = enemies.ToList();
             _rows = new List<Row>();
+            // Los suyos que no caben arriba salen con los demas, con su estrella.
             List<Suggestion> own = picks.Where(p => mine.Contains(p.Hero)).Take(MineShown).ToList();
             if (own.Count > 0)
             {
                 _rows.Add(new Row { Title = Txt.Get("TUS HÉROES", "YOUR HEROES") });
-                _rows.AddRange(own.Select(p => new Row { Pick = p }));
+                _rows.AddRange(own.Select(p => new Row { Pick = p, Mine = true }));
                 _rows.Add(new Row { Title = Txt.Get("LOS DEMÁS", "THE REST") });
             }
-            _rows.AddRange(picks.Where(p => !mine.Contains(p.Hero)).Select(p => new Row { Pick = p }));
+            _rows.AddRange(picks.Except(own).Select(p => new Row { Pick = p, Mine = mine.Contains(p.Hero) }));
             _first = Math.Min(_first, Last);
             Invalidate();
         }
@@ -108,6 +110,7 @@ namespace Dota_HotKeys.frm
             using (SolidBrush accent = new SolidBrush(Ui.Accent))
             using (SolidBrush good = new SolidBrush(Color.FromArgb(92, 210, 150)))
             using (SolidBrush bad = new SolidBrush(Color.FromArgb(255, 110, 96)))
+            using (SolidBrush star = new SolidBrush(DraftGrid.StarColor))
             using (SolidBrush stripe = new SolidBrush(Color.FromArgb(37, 39, 42)))
             using (SolidBrush bar = new SolidBrush(Color.FromArgb(70, 74, 78)))
             using (StringFormat middle = new StringFormat(StringFormatFlags.NoWrap) { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
@@ -139,6 +142,12 @@ namespace Dota_HotKeys.frm
                     if (i % 2 == 0)
                         g.FillRectangle(stripe, 0, y, Width - 8, RowHeight);
                     HeroPainter.Draw(g, pick.Hero, _pictures.Get(pick.Hero), new Rectangle(4, y + 2, 23, 30));
+                    if (row.Mine)
+                    {
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.FillPolygon(star, DraftGrid.Star(22, y + 7, 5));
+                        g.SmoothingMode = SmoothingMode.Default;
+                    }
                     g.DrawString(pick.Hero.Name, bold, Brushes.White, new RectangleF(30, y + 1, EnemyAt - 30, 18), middle);
                     g.DrawString(Txt.Get("gana el ", "wins ") + pick.WinRate.ToString("0.0") + " %", small, muted, new RectangleF(30, y + 16, EnemyAt - 30, 16), middle);
                     for (int n = 0; n < pick.Against.Length; n++)

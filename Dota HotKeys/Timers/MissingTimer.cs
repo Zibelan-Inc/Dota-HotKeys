@@ -21,6 +21,12 @@ namespace Dota_HotKeys.Timers
             _warned = false;
         }
 
+        /// <summary>El jugador corrigio el reloj: lo que lleva perdido no cambia.</summary>
+        public void Shift(int seconds)
+        {
+            _since += seconds;
+        }
+
         public void Clear()
         {
             _since = null;

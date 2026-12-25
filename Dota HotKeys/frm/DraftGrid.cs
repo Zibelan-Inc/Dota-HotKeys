@@ -19,6 +19,7 @@ namespace Dota_HotKeys.frm
     {
         private const int Columns = 18, StepX = 33, StepY = 53, RowGap = 8;
         private static readonly Size Cell = new Size(30, 50);
+        internal static readonly Color StarColor = Color.FromArgb(255, 205, 70);
 
         private readonly AppCore _core = AppCore.Current;
         private readonly List<KeyValuePair<Rectangle, HeroInfo>> _cells = new List<KeyValuePair<Rectangle, HeroInfo>>();
@@ -236,7 +237,7 @@ namespace Dota_HotKeys.frm
 
             HeroInfo found = Found();
             using (SolidBrush shade = new SolidBrush(Color.FromArgb(190, Ui.Back)))
-            using (SolidBrush star = new SolidBrush(Color.FromArgb(255, 205, 70)))
+            using (SolidBrush star = new SolidBrush(StarColor))
             using (SolidBrush red = new SolidBrush(Ui.Bad))
             using (Pen enemy = new Pen(Ui.Bad, 3))
             using (Pen cross = new Pen(Color.FromArgb(150, 156, 160), 2))

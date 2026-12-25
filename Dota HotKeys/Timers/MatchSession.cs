@@ -30,6 +30,7 @@ namespace Dota_HotKeys.Timers
         private bool _inMatch;
         private bool _playing;
         private bool _drafting;
+        private string _draftId;
         private TurboMode _turbo = TurboMode.Auto;
 
         public MatchSession(MatchTimings timings, GameClock clock, Func<double> now)
@@ -60,8 +61,13 @@ namespace Dota_HotKeys.Timers
         public event Action<string, int> EnemySeen;
         /// <summary>El jugador ya tiene heroe en esta partida.</summary>
         public event Action<string> HeroPicked;
-        /// <summary>Empieza la seleccion de heroes.</summary>
-        public event Action DraftStarted;
+        /// <summary>
+        /// Empieza la seleccion de heroes: verdadero si es otra partida, falso si es volver
+        /// a la misma despues de un corte.
+        /// </summary>
+        public event Action<bool> DraftStarted;
+        /// <summary>El jugador corrigio el reloj esos segundos.</summary>
+        public event Action<int> ClockAdjusted;
         /// <summary>Empezo otra partida.</summary>
         public event Action MatchStarted;
 
@@ -155,9 +161,14 @@ namespace Dota_HotKeys.Timers
         {
             bool before = _drafting;
             _drafting = s.HasMatch && s.GameState == "DOTA_GAMERULES_STATE_HERO_SELECTION";
-            Action started = DraftStarted;
-            if (_drafting && !before && started != null)
-                started();
+            if (!_drafting || before)
+                return;
+            // Con bots la partida es siempre la "0".
+            bool another = s.MatchId != _draftId || s.MatchId == "0";
+            _draftId = s.MatchId;
+            Action<bool> started = DraftStarted;
+            if (started != null)
+                started(another);
         }
 
         /// <summary>El heroe se elige antes de que la partida empiece, asi que se mira aparte.</summary>
@@ -238,6 +249,9 @@ namespace Dota_HotKeys.Timers
                 return;
             Clock.Adjust(seconds);
             Tracker.Shift(seconds);
+            Action<int> adjusted = ClockAdjusted;
+            if (adjusted != null)
+                adjusted(seconds);
         }
 
         public void StopManual()

@@ -1473,6 +1473,12 @@ namespace Tests
             timer.Toggle(300);
             Check.Equal(300, 300 + timer.Seconds(300).Value);
             Check.Equal(false, timer.Seconds(20).HasValue, "otra partida");
+            timer.Toggle(300);
+            timer.Shift(60);
+            Check.Equal(3, timer.Seconds(363).Value, "el reloj iba un minuto atrasado");
+            timer.Clear();
+            timer.Shift(60);
+            Check.Equal(false, timer.Seconds(400).HasValue);
         }
 
         public static void DraftStartsOncePerSelection()
@@ -1480,7 +1486,8 @@ namespace Tests
             double now = 0;
             MatchSession session = new MatchSession(MatchTimings.CreateDefault(), new GameClock(() => now), () => now);
             int drafts = 0;
-            session.DraftStarted += () => drafts++;
+            bool another = false;
+            session.DraftStarted += a => { drafts++; another = a; };
             Func<string, string, GsiSnapshot> at = (state, match) => GsiSnapshot.Parse("{\"map\":{\"matchid\":\"" + match
                 + "\",\"clock_time\":0,\"game_time\":10,\"game_state\":\"DOTA_GAMERULES_STATE_" + state + "\",\"customgamename\":\"\"}}");
             session.Apply(at("HERO_SELECTION", "1"));
@@ -1491,6 +1498,11 @@ namespace Tests
             Check.Equal(1, drafts);
             session.Apply(at("HERO_SELECTION", "2"));
             Check.Equal(2, drafts);
+            Check.Equal(true, another);
+            session.Apply(at("WAIT_FOR_PLAYERS_TO_LOAD", "2"));
+            session.Apply(at("HERO_SELECTION", "2"));
+            Check.Equal(3, drafts, "al volver a entrar se ensena la pagina");
+            Check.Equal(false, another, "pero es la misma partida: lo marcado se queda");
         }
 
         public static void NewHotkeyDoesNotStealKeys()

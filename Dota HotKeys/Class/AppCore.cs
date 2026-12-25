@@ -110,6 +110,7 @@ namespace Dota_HotKeys.Class
             };
             Draft = new DraftBoard();
             Session.DraftStarted += OnDraftStarted;
+            Session.ClockAdjusted += _missing.Shift;
             Session.KillSeen += (id, clock) => LogKill(id, clock, true);
             Session.EnemySeen += (id, clock) => LogEnemy(id, clock, true);
             Session.HeroPicked += OnHeroPicked;
@@ -270,9 +271,10 @@ namespace Dota_HotKeys.Class
 
         // ---- Seleccion de heroes ----
 
-        private void OnDraftStarted()
+        private void OnDraftStarted(bool another)
         {
-            Draft.Clear();
+            if (another)
+                Draft.Clear();
             Action started = DraftStarted;
             if (started != null)
                 started();
@@ -295,7 +297,8 @@ namespace Dota_HotKeys.Class
             HashSet<HeroInfo> mine = MyHeroes();
             if (!mine.Remove(hero))
                 mine.Add(hero);
-            Settings.MyHeroes = mine.OrderBy(h => h.Number).Select(h => h.Key).ToList();
+            // Marcar uno por error y quitarlo no es decir "ninguno": seguiran valiendo los que juegue.
+            Settings.MyHeroes = mine.Count == 0 && History.Records.Count == 0 ? null : mine.OrderBy(h => h.Number).Select(h => h.Key).ToList();
             SaveSettings();
         }
 
