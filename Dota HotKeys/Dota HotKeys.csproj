@@ -61,6 +61,7 @@
     <Compile Include="Class\AppSettings.cs" />
     <Compile Include="Class\Confi.cs" />
     <Compile Include="Class\HeroCatalog.cs" />
+    <Compile Include="Class\DotaTexture.cs" />
     <Compile Include="Class\HeroPictures.cs" />
     <Compile Include="Class\HotkeyManager.cs" />
     <Compile Include="Class\HotkeyText.cs" />
@@ -92,8 +93,12 @@
     <Compile Include="Timers\MatchSession.cs" />
     <Compile Include="Timers\MatchTimings.cs" />
     <Compile Include="Timers\MatchTracker.cs" />
+    <Compile Include="Trainer\ComboTrainer.cs" />
+    <Compile Include="Trainer\Drill.cs" />
+    <Compile Include="Trainer\HeroCombos.cs" />
     <Compile Include="Trainer\InvokerSpells.cs" />
     <Compile Include="Trainer\InvokerTrainer.cs" />
+    <Compile Include="Trainer\PlayerKeys.cs" />
     <Compile Include="frm\HeroMovie.cs" />
     <Compile Include="frm\HeroPainter.cs" />
     <Compile Include="frm\HeroPortrait.cs">
@@ -106,6 +111,15 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="frm\TrainerCanvas.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\ComboCanvas.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\HeroStrip.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\InvokerCanvas.cs">
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="frm\TrainerPage.cs">
@@ -582,6 +596,12 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\122.png" />
+    <None Include="Resources\123.png" />
+    <None Include="Resources\124.png" />
+    <None Include="Resources\125.png" />
+    <None Include="Resources\126.png" />
+    <None Include="Resources\127.png" />
+    <None Include="Resources\128.png" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\Agility.png" />

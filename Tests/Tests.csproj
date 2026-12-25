@@ -31,6 +31,7 @@
     <Compile Include="..\Dota HotKeys\Class\AppSettings.cs" />
     <Compile Include="..\Dota HotKeys\Class\Confi.cs" />
     <Compile Include="..\Dota HotKeys\Class\HeroCatalog.cs" />
+    <Compile Include="..\Dota HotKeys\Class\DotaTexture.cs" />
     <Compile Include="..\Dota HotKeys\Class\HeroPictures.cs" />
     <Compile Include="..\Dota HotKeys\Class\HotkeyManager.cs" />
     <Compile Include="..\Dota HotKeys\Class\HotkeyText.cs" />

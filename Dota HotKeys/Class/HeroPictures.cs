@@ -10,13 +10,14 @@ namespace Dota_HotKeys.Class
     /// <summary>
     /// Las fotos y los videos de los heroes salen del Dota instalado en este PC: son los
     /// mismos del juego, y un heroe nuevo aparece solo. Si no se encuentra Dota, quedan
-    /// las fotos pequenas que trae el programa.
+    /// las fotos fijas que trae el programa.
     /// </summary>
     public sealed class HeroPictures : IDisposable
     {
         private const string CardFolder = "panorama/images/heroes/selection";
         private const string Stamp = "origen.txt";
-        private static readonly byte[] PngStart = { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10 };
+        /// <summary>Al leer mas formatos, subirlo: las fotos guardadas se sacan otra vez.</summary>
+        private const string Reader = "2|";
 
         private readonly string _cache;
         private readonly SynchronizationContext _ui;
@@ -97,7 +98,7 @@ namespace Dota_HotKeys.Class
         public static int Extract(string index, string cache)
         {
             FileInfo source = new FileInfo(index);
-            string origin = source.FullName + "|" + source.Length + "|" + source.LastWriteTimeUtc.Ticks;
+            string origin = Reader + source.FullName + "|" + source.Length + "|" + source.LastWriteTimeUtc.Ticks;
             string stamp = Path.Combine(cache, Stamp);
             if (!File.Exists(stamp) || File.ReadAllText(stamp) != origin)
             {
@@ -112,7 +113,7 @@ namespace Dota_HotKeys.Class
                         File.Delete(old);
                     foreach (KeyValuePair<string, byte[]> card in cards)
                     {
-                        byte[] png = ReadPng(card.Value);
+                        byte[] png = DotaTexture.ToPng(card.Value);
                         if (png != null)
                             File.WriteAllBytes(Path.Combine(cache, heroes[card.Key].Key + ".png"), png);
                     }
@@ -120,22 +121,6 @@ namespace Dota_HotKeys.Class
                 }
             }
             return Directory.GetFiles(cache, "*.png").Length;
-        }
-
-        /// <summary>
-        /// Una textura de Dota es una cabecera, que empieza por su propio tamano, y detras la
-        /// imagen. En las fotos de los heroes la imagen es un PNG normal. Null si no lo es.
-        /// </summary>
-        public static byte[] ReadPng(byte[] texture)
-        {
-            if (texture.Length < 4)
-                return null;
-            long start = BitConverter.ToUInt32(texture, 0);
-            if (start + PngStart.Length > texture.Length || !PngStart.SequenceEqual(texture.Skip((int)start).Take(PngStart.Length)))
-                return null;
-            byte[] png = new byte[texture.Length - start];
-            Buffer.BlockCopy(texture, (int)start, png, 0, png.Length);
-            return png;
         }
 
         /// <summary>

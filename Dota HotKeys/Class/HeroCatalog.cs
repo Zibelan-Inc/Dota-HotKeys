@@ -64,7 +64,7 @@ namespace Dota_HotKeys.Class
             Add("Elder Titan", "elder_titan", HeroAttribute.Strength, HeroRange.Melee, 15);
             Add("Huskar", "huskar", HeroAttribute.Strength, HeroRange.Ranged, 16);
             Add("Kunkka", "kunkka", HeroAttribute.Strength, HeroRange.Melee, 18);
-            Add("Largo", "largo", HeroAttribute.Strength, HeroRange.Melee, 0);
+            Add("Largo", "largo", HeroAttribute.Strength, HeroRange.Melee, 125);
             Add("Legion Commander", "legion_commander", HeroAttribute.Strength, HeroRange.Melee, 19);
             Add("Lifestealer", "life_stealer", HeroAttribute.Strength, HeroRange.Melee, 20);
             Add("Lycan", "lycan", HeroAttribute.Strength, HeroRange.Melee, 21);
@@ -73,7 +73,7 @@ namespace Dota_HotKeys.Class
             Add("Ogre Magi", "ogre_magi", HeroAttribute.Strength, HeroRange.Melee, 102);
             Add("Omniknight", "omniknight", HeroAttribute.Strength, HeroRange.Melee, 26);
             Add("Phoenix", "phoenix", HeroAttribute.Strength, HeroRange.Ranged, 27);
-            Add("Primal Beast", "primal_beast", HeroAttribute.Strength, HeroRange.Melee, 0);
+            Add("Primal Beast", "primal_beast", HeroAttribute.Strength, HeroRange.Melee, 127);
             Add("Pudge", "pudge", HeroAttribute.Strength, HeroRange.Melee, 28);
             Add("Slardar", "slardar", HeroAttribute.Strength, HeroRange.Melee, 30);
             Add("Spirit Breaker", "spirit_breaker", HeroAttribute.Strength, HeroRange.Melee, 32);
@@ -98,7 +98,7 @@ namespace Dota_HotKeys.Class
             Add("Gyrocopter", "gyrocopter", HeroAttribute.Agility, HeroRange.Ranged, 51);
             Add("Hoodwink", "hoodwink", HeroAttribute.Agility, HeroRange.Ranged, 52);
             Add("Juggernaut", "juggernaut", HeroAttribute.Agility, HeroRange.Melee, 53);
-            Add("Kez", "kez", HeroAttribute.Agility, HeroRange.Melee, 0);
+            Add("Kez", "kez", HeroAttribute.Agility, HeroRange.Melee, 124);
             Add("Lone Druid", "lone_druid", HeroAttribute.Agility, HeroRange.Both, 54);
             Add("Luna", "luna", HeroAttribute.Agility, HeroRange.Ranged, 55);
             Add("Medusa", "medusa", HeroAttribute.Agility, HeroRange.Ranged, 56);
@@ -123,7 +123,7 @@ namespace Dota_HotKeys.Class
             Add("Weaver", "weaver", HeroAttribute.Agility, HeroRange.Ranged, 79);
             // Inteligencia
             Add("Ancient Apparition", "ancient_apparition", HeroAttribute.Intelligence, HeroRange.Ranged, 80);
-            Add("Bex", "bex", HeroAttribute.Intelligence, HeroRange.Ranged, 0);
+            Add("Bex", "bex", HeroAttribute.Intelligence, HeroRange.Ranged, 123);
             Add("Chen", "chen", HeroAttribute.Intelligence, HeroRange.Ranged, 83);
             Add("Crystal Maiden", "crystal_maiden", HeroAttribute.Intelligence, HeroRange.Ranged, 84);
             Add("Dark Seer", "dark_seer", HeroAttribute.Intelligence, HeroRange.Melee, 85);
@@ -138,14 +138,14 @@ namespace Dota_HotKeys.Class
             Add("Lich", "lich", HeroAttribute.Intelligence, HeroRange.Ranged, 97);
             Add("Lina", "lina", HeroAttribute.Intelligence, HeroRange.Ranged, 98);
             Add("Lion", "lion", HeroAttribute.Intelligence, HeroRange.Ranged, 99);
-            Add("Muerta", "muerta", HeroAttribute.Intelligence, HeroRange.Ranged, 0);
+            Add("Muerta", "muerta", HeroAttribute.Intelligence, HeroRange.Ranged, 126);
             Add("Necrophos", "necrolyte", HeroAttribute.Intelligence, HeroRange.Ranged, 101);
             Add("Oracle", "oracle", HeroAttribute.Intelligence, HeroRange.Ranged, 103);
             Add("Outworld Destroyer", "obsidian_destroyer", HeroAttribute.Intelligence, HeroRange.Ranged, 104);
             Add("Puck", "puck", HeroAttribute.Intelligence, HeroRange.Ranged, 105);
             Add("Pugna", "pugna", HeroAttribute.Intelligence, HeroRange.Ranged, 106);
             Add("Queen of Pain", "queenofpain", HeroAttribute.Intelligence, HeroRange.Ranged, 107);
-            Add("Ringmaster", "ringmaster", HeroAttribute.Intelligence, HeroRange.Ranged, 0);
+            Add("Ringmaster", "ringmaster", HeroAttribute.Intelligence, HeroRange.Ranged, 128);
             Add("Rubick", "rubick", HeroAttribute.Intelligence, HeroRange.Ranged, 108);
             Add("Shadow Demon", "shadow_demon", HeroAttribute.Intelligence, HeroRange.Ranged, 109);
             Add("Shadow Shaman", "shadow_shaman", HeroAttribute.Intelligence, HeroRange.Ranged, 110);
@@ -201,7 +201,12 @@ namespace Dota_HotKeys.Class
         {
             if (internalName == null || !internalName.StartsWith(Prefix, StringComparison.Ordinal))
                 return null;
-            string key = internalName.Substring(Prefix.Length);
+            return FindKey(internalName.Substring(Prefix.Length));
+        }
+
+        /// <summary>Heroe por ese mismo nombre sin el "npc_dota_hero_", o null.</summary>
+        public static HeroInfo FindKey(string key)
+        {
             return Heroes.Find(h => h.Key == key);
         }
 

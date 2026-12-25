@@ -699,9 +699,7 @@ namespace Tests
             Check.Equal(128, HeroCatalog.All.Select(h => h.Key).Distinct().Count(), "nombres internos");
             Check.True(HeroCatalog.All.Where((h, i) => h.Number != i + 1).Count() == 0, "numerados en orden");
             Check.Equal("36 34 35 23", string.Join(" ", HeroCatalog.All.GroupBy(h => h.Attribute).OrderBy(g => g.Key).Select(g => g.Count())));
-            Check.Equal("Bex Kez Largo Muerta Primal Beast Ringmaster",
-                string.Join(" ", HeroCatalog.All.Where(h => h.Picture == 0).Select(h => h.Name).OrderBy(n => n)), "sin foto propia");
-            Check.Equal(string.Join(",", Enumerable.Range(1, 122)), string.Join(",", HeroCatalog.All.Where(h => h.Picture > 0).Select(h => h.Picture).OrderBy(p => p)), "cada foto, una vez");
+            Check.Equal(string.Join(",", Enumerable.Range(1, 128)), string.Join(",", HeroCatalog.All.Select(h => h.Picture).OrderBy(p => p)), "cada foto, una vez");
             // Cuatro bloques de doce columnas y tres filas.
             Check.True(HeroCatalog.All.GroupBy(h => h.Attribute).All(g => g.Count() <= 36), "caben en la parrilla");
         }
@@ -711,6 +709,7 @@ namespace Tests
             Check.Equal("Zeus", HeroCatalog.Find("npc_dota_hero_zuus").Name);
             Check.Equal("Shadow Fiend", HeroCatalog.Find("npc_dota_hero_nevermore").Name);
             Check.Equal("Muerta", HeroCatalog.Find("npc_dota_hero_muerta").Name);
+            Check.Equal("Zeus", HeroCatalog.FindKey("zuus").Name);
             foreach (string wrong in new[] { null, "", "zuus", "npc_dota_hero_", "npc_dota_hero_nadie" })
                 Check.Equal(null, HeroCatalog.Find(wrong), "" + wrong);
         }
@@ -722,7 +721,7 @@ namespace Tests
             {
                 FakeDota.Create(dota, new byte[] { 1, 2, 3 });
                 string index = Path.Combine(dota, "game", "dota", "pak01_dir.vpk");
-                // El de otra carpeta y el que no es un PNG no cuentan.
+                // El de otra carpeta y el que no se sabe leer no cuentan.
                 Check.Equal(FakeDota.Cards.Length, HeroPictures.Extract(index, cache));
                 foreach (string hero in FakeDota.Cards)
                 {
@@ -744,6 +743,35 @@ namespace Tests
                 Check.True(error != null, "un indice roto se nota");
             }
             finally { Directory.Delete(dota, true); }
+        }
+
+        /// <summary>Muerta va comprimida para la tarjeta grafica, como en el juego de verdad.</summary>
+        public static void CompressedTexturesKeepTheirColors()
+        {
+            using (var image = new System.Drawing.Bitmap(new MemoryStream(DotaTexture.ToPng(FakeDota.Compressed(142, 188)))))
+            {
+                Check.Equal("142x188", image.Width + "x" + image.Height, "aunque no sea multiplo de 4");
+                // Calculado a mano: rojo = luz + naranja - verdoso, verde = luz + verdoso, azul = luz - naranja - verdoso.
+                Check.Equal("102,101,96", Rgb(image.GetPixel(0, 0)), "gris");
+                Check.Equal("202,201,196", Rgb(image.GetPixel(4, 2)), "claro");
+                Check.Equal("168,101,30", Rgb(image.GetPixel(8, 0)), "naranja");
+                Check.Equal("68,100,131", Rgb(image.GetPixel(12, 3)), "azul, con los colores ampliados al doble");
+                Check.Equal("122,121,116", Rgb(image.GetPixel(1, 0)), "luz intermedia de cinco");
+                Check.Equal("187,186,181", Rgb(image.GetPixel(5, 0)), "luz intermedia de siete");
+                Check.Equal("166,121,72", Rgb(image.GetPixel(9, 0)), "color intermedio");
+                Check.Equal("168,101,30", Rgb(image.GetPixel(138, 0)), "penultimo cuadro");
+                Check.Equal("68,100,131", Rgb(image.GetPixel(141, 187)), "ultimo punto");
+            }
+            byte[] cut = FakeDota.Compressed(142, 188);
+            Array.Resize(ref cut, cut.Length - 1);
+            Check.Equal(null, DotaTexture.ToPng(cut), "cortada");
+            for (int length = 0; length < 200; length++)
+                Check.Equal(null, DotaTexture.ToPng(cut.Take(length).ToArray()), "solo " + length + " bytes");
+        }
+
+        private static string Rgb(System.Drawing.Color c)
+        {
+            return c.R + "," + c.G + "," + c.B;
         }
 
         // ---- Glifo y buyback del enemigo ----
@@ -1063,6 +1091,82 @@ namespace Tests
                 Check.Equal(TrainerStep.Done, last);
                 Check.Equal(0, t.Errors);
             }
+        }
+
+        public static void HeroDrillsAreWellMade()
+        {
+            bool spanish = Txt.Spanish;
+            foreach (bool es in new[] { true, false })
+            {
+                Txt.Spanish = es;
+                IList<HeroDrill> drills = HeroDrill.All();
+                Check.Equal(15, drills.Count);
+                List<HeroCombo> combos = drills.SelectMany(d => d.Combos).ToList();
+                Check.Equal(70, combos.Count);
+                IEnumerable<string> ids = combos.Select(c => c.Id).Concat(drills.Select(d => d.SeriesId))
+                    .Concat(InvokerCombo.All.Select(c => c.Id)).Concat(new[] { InvokerTrainer.SeriesId });
+                Check.Equal(15 + 70 + 6, ids.Distinct().Count(), "cada marca se guarda aparte");
+                foreach (HeroDrill drill in drills)
+                {
+                    Check.True(HeroCatalog.FindKey(drill.HeroKey) != null, drill.HeroKey);
+                    Check.True(drill.Combos.Count >= 3 && drill.Combos.Count <= 5, drill.HeroKey + ": caben en la lista");
+                }
+                foreach (HeroCombo combo in combos)
+                {
+                    Check.True(combo.Steps.Count >= 3 && combo.Steps.Count <= 9, combo.Id + ": caben en dos filas");
+                    Check.True(combo.Name.Length <= 29, combo.Name + ": cabe en el boton");
+                    Check.True(combo.When.Length > 0, combo.Id);
+                    foreach (ComboStep step in combo.Steps)
+                        Check.True(step.Name.Length > 2 && step.Name.IndexOfAny("{|}".ToCharArray()) < 0, combo.Id + ": " + step.Name);
+                }
+            }
+            Txt.Spanish = spanish;
+            HeroCombo wraiths = HeroDrill.All()[0].Combos.First(c => c.Id == "arc_double_flux");
+            Check.Equal("Ability1 Ability6 Others Ability1 Ability3 Hero Ability3", string.Join(" ", wraiths.Steps.Select(s => s.Key)));
+        }
+
+        public static void ComboTrainerFollowsTheOrder()
+        {
+            double now = 50;
+            HeroDrill arc = HeroDrill.All().First(d => d.HeroKey == "arc_warden");
+            ComboTrainer t = new ComboTrainer(() => now, new Random(1), arc);
+            t.StartCombo(arc.Combos.First(c => c.Id == "arc_flux_spark"));
+            Check.Equal(TrainerStep.None, t.Press(new GameKey[0]), "una tecla que no es del juego no cuenta");
+            Check.True(!t.Running, "ni pone en marcha el reloj");
+            Check.Equal(TrainerStep.Wrong, t.Press(new[] { GameKey.Ability3 }));
+            now += 1;
+            Check.Equal(TrainerStep.Right, t.Press(new[] { GameKey.Ability1 }));
+            Check.Equal(TrainerStep.Right, t.Press(new[] { GameKey.Item1, GameKey.Ability3 }), "una tecla con dos usos");
+            now += 1;
+            Check.Equal(TrainerStep.Done, t.Press(new[] { GameKey.Attack }));
+            now += 5;
+            Check.Equal("arc_flux_spark 2 1 True", t.ExerciseId + " " + t.Seconds + " " + t.Errors + " " + t.Finished);
+            Check.Equal(TrainerStep.None, t.Press(new[] { GameKey.Attack }), "acabado, no cuenta mas");
+            t.Restart();
+            Check.Equal("arc_flux_spark 0 0 0", t.ExerciseId + " " + t.Seconds + " " + t.Errors + " " + t.Progress);
+
+            foreach (HeroDrill drill in HeroDrill.All())
+            {
+                t = new ComboTrainer(() => now, new Random(7), drill);
+                Check.Equal(drill.SeriesId + " 10", t.ExerciseId + " " + t.Count);
+                for (int i = 1; i < t.Count; i++)
+                    Check.True(t.Steps[i].Key != t.Steps[i - 1].Key, "la misma tecla dos veces");
+            }
+        }
+
+        public static void TrainerUsesThePlayersKeys()
+        {
+            AppSettings s = new AppSettings();
+            Check.Equal("Q W E D F R Z X C A F1 2 Tab 1", string.Join(" ", Enum.GetValues(typeof(GameKey)).Cast<GameKey>().Select(k => PlayerKeys.Text(s, k))), "sin ajustes");
+            s.Keys["Keys1"] = "Alt+T";
+            s.Keys["Keys7"] = "MOUSE4";
+            s.Keys["Keys22"] = "5";
+            Check.Equal("Alt+T Z 5", PlayerKeys.Text(s, GameKey.Ability1) + " " + PlayerKeys.Text(s, GameKey.Item1) + " " + PlayerKeys.Text(s, GameKey.All));
+            s.Keys["Keys14"] = "Space";
+            Check.Equal("All", string.Join(" ", PlayerKeys.Find(s, "Space")));
+            s.Keys["Keys15"] = "W";
+            Check.Equal("Ability2 Attack", string.Join(" ", PlayerKeys.Find(s, "W")), "repetida");
+            Check.Equal(0, PlayerKeys.Find(s, "Q").Length, "ya no es suya");
         }
 
         // ---- Ayudas ----

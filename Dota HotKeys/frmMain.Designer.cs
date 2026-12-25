@@ -142,10 +142,10 @@ namespace Dota_HotKeys
             this.buttonMatches.PressedDepth = 0;
             this.buttonMatches.ShadowDecoration.Color = System.Drawing.Color.Transparent;
             this.buttonMatches.ShadowDecoration.Parent = this.buttonMatches;
-            this.buttonMatches.Size = new System.Drawing.Size(94, 45);
+            this.buttonMatches.Size = new System.Drawing.Size(72, 45);
             this.buttonMatches.TabIndex = 58;
             this.buttonMatches.Text = "MATCHES";
-            this.buttonMatches.TextOffset = new System.Drawing.Point(-20, -1);
+            this.buttonMatches.TextOffset = new System.Drawing.Point(-9, -1);
             this.buttonMatches.Click += new System.EventHandler(this.Menu_Click);
             this.buttonMatches.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
             this.buttonMatches.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
@@ -162,7 +162,7 @@ namespace Dota_HotKeys
             this.buttonTrainer.HoverState.CustomBorderColor = System.Drawing.Color.Transparent;
             this.buttonTrainer.HoverState.FillColor = System.Drawing.Color.Transparent;
             this.buttonTrainer.HoverState.Parent = this.buttonTrainer;
-            this.buttonTrainer.Location = new System.Drawing.Point(586, 0);
+            this.buttonTrainer.Location = new System.Drawing.Point(570, 0);
             this.buttonTrainer.Name = "buttonTrainer";
             this.buttonTrainer.PressedColor = System.Drawing.Color.Transparent;
             this.buttonTrainer.PressedDepth = 0;
@@ -170,8 +170,8 @@ namespace Dota_HotKeys
             this.buttonTrainer.ShadowDecoration.Parent = this.buttonTrainer;
             this.buttonTrainer.Size = new System.Drawing.Size(94, 45);
             this.buttonTrainer.TabIndex = 59;
-            this.buttonTrainer.Text = "INVOKER";
-            this.buttonTrainer.TextOffset = new System.Drawing.Point(-20, -1);
+            this.buttonTrainer.Text = "TRAINER";
+            this.buttonTrainer.TextOffset = new System.Drawing.Point(-3, -1);
             this.buttonTrainer.Click += new System.EventHandler(this.Menu_Click);
             this.buttonTrainer.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
             this.buttonTrainer.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);

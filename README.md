@@ -1,6 +1,6 @@
 # Dota HotKeys
 
-Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. También enseña tus notas al elegir héroe, resume cada partida, trae un entrenador de Invoker y tiene los macros de siempre, que se pueden apagar.
+Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. También enseña tus notas al elegir héroe, resume cada partida, trae un entrenador para los héroes difíciles y tiene los macros de siempre, que se pueden apagar.
 
 ![Aviso en pantalla con Roshan, el Tormentor y dos runas](docs/aviso.png)
 
@@ -34,11 +34,13 @@ El glifo y el buyback se cuentan cuando el juego los anuncia, o con un atajo que
 
 - **Notas:** escríbelas en la página de cada héroe. Salen a la derecha del juego al elegirlo, y Alt+N las quita y las vuelve a poner.
 - **Resumen:** al acabar la partida enseña tu oro y tus last hits por minuto, comparados con tus últimas 20 partidas. La pestaña **MATCHES** guarda hasta 200, en `%AppData%\Dota HotKeys\matches.json`. No salen de tu PC. Necesita la conexión con Dota.
-- **Entrenador:** la pestaña **INVOKER** propone hechizos y combos para practicar con tus teclas, y cuenta el tiempo y los fallos. No envía nada al juego.
+- **Entrenador:** en la pestaña **ENTRENADOR** eliges uno de los 16 héroes difíciles y practicas sus combos con tus teclas. Cuenta el tiempo y los fallos, guarda tu mejor marca y puede esconder las teclas para que las recuerdes. No envía nada al juego.
+  - Invoker tiene su propia práctica, con orbes e invocaciones.
+  - Los demás son Arc Warden, Meepo, Tinker, Lone Druid, Visage, Earth Spirit, Ember Spirit, Storm Spirit, Void Spirit, Brewmaster, Shadow Fiend, Puck, Morphling, Kez y Tiny. Sus 70 combos son del parche 7.42a y están en `Trainer/HeroCombos.cs`; al cambiar un héroe en un parche, hay que repasar los suyos.
 
 ## Fotos animadas
 
-Las fotos y los vídeos de los héroes son los de tu propia instalación de Dota: el programa los lee de ahí y no los incluye. Si no encuentra Dota, usa las fotos fijas de siempre. Para moverlas hace falta [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), que ya viene con Windows 11 y con casi todos los Windows 10.
+Las fotos grandes y los vídeos de los héroes son los de tu propia instalación de Dota: el programa los lee de ahí y no los incluye. Si no encuentra Dota, usa las fotos fijas que trae, una por cada uno de los 128 héroes. Para moverlas hace falta [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), que ya viene con Windows 11 y con casi todos los Windows 10.
 
 ## Ponerlo en marcha
 

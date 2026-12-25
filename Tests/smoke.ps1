@@ -121,6 +121,13 @@ $script:window = $app.MainWindowHandle
 Start-Sleep 3
 Shot '1-heroes'
 
+# Las ascuas del logo: dos capturas seguidas no pueden ser iguales.
+$one = Inside 118 0 94 52
+Start-Sleep -Milliseconds 400
+$embers = Different $one (Inside 118 0 94 52)
+Write-Host "Ascuas del logo: cambia el $embers % en 0,4 segundos."
+if ($embers -lt 3) { throw 'Las ascuas del logo no se mueven.' }
+
 # Al pasar por encima de Axe sale su carta, y el video la tapa y se mueve.
 Point 88 126; Start-Sleep 1; Shot '1b-carta'
 for ($i = 0; $i -lt 20; $i++) {
@@ -198,12 +205,22 @@ if ($summary -lt 60) { throw 'El resumen no se ve.' }
 
 Click 542 20; Shot '6d-partidas'
 Click 630 20; Start-Sleep 1
-$still = Inside 310 210 540 230
+$still = Inside 460 370 430 160
 Keys 0x51; Keys 0x57; Keys 0x57; Keys 0x52   # Q W W R: invoca Tornado
 Shot '6e-entrenador'
-$orbs = Different $still (Inside 310 210 540 230)
+$orbs = Different $still (Inside 460 370 430 160)
 Write-Host "Entrenador: cambia el $orbs % al invocar."
 if ($orbs -lt 2) { throw 'El entrenador no atiende a las teclas.' }
+
+Click 127 93   # Arc Warden: Flux, Spark Wraith y ataque
+$still = Inside 490 250 370 80
+Keys 0x51; Keys 0x45
+Shot '6f-entrenador-arc'
+$steps = Different $still (Inside 490 250 370 80)
+Write-Host "Entrenador de Arc Warden: cambia el $steps % con dos pasos."
+if ($steps -lt 30) { throw 'El combo de Arc Warden no avanza.' }
+Keys 0x41
+Shot '6g-entrenador-acabado'
 
 Click 25 20; Start-Sleep 2; Shot '7-ajustes'
 $app.Refresh()
@@ -227,6 +244,7 @@ if (([regex]::Matches($text, 'El enemigo us. el glifo')).Count -ne 1) { throw 'N
 if ($text -notmatch 'Buyback de un enemigo') { throw 'No conto el buyback.' }
 if ($text -notmatch 'Victoria . Muerta') { throw 'No guardo la partida.' }
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"GoldPerMinute":588') { throw 'La partida no esta en matches.json.' }
+if ((Get-Content (Join-Path $folder 'settings.json') -Raw) -notmatch '"arc_flux_spark":\d+') { throw 'No guardo el mejor tiempo del entrenador.' }
 if ($text -notmatch 'sacadas de Dota: 3, con v.deo: 3') { throw 'No saco las fotos del juego.' }
 if ($text -match 'falta WebView2') { Write-Host 'AVISO: aqui no hay WebView2; las fotos animadas quedan sin probar.' }
 elseif ($moved -lt 3 -or $page -lt 3) { throw "Las fotos no se mueven (carta $moved %, pagina $page %)." }

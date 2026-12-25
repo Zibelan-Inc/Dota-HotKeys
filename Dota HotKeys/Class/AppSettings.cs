@@ -55,8 +55,10 @@ namespace Dota_HotKeys.Class
         public bool NotesOnPick { get; set; }
         /// <summary>Ensenar el resumen encima del juego al acabar.</summary>
         public bool SummaryAtEnd { get; set; }
-        /// <summary>Entrenador de Invoker: mejor tiempo de cada ejercicio, en milisegundos.</summary>
+        /// <summary>Entrenador: mejor tiempo de cada ejercicio, en milisegundos.</summary>
         public Dictionary<string, int> TrainerBest { get; set; }
+        /// <summary>Entrenador: ultimo heroe elegido.</summary>
+        public string TrainerHero { get; set; }
         public bool Sound { get; set; }
         public bool Voice { get; set; }
 

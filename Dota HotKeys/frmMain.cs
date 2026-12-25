@@ -31,6 +31,8 @@ namespace Dota_HotKeys
                 control.Parent = banner;
 
             _core = new AppCore();
+            // Despues de leer los ajustes, que dicen el idioma.
+            buttonTrainer.Text = Txt.Get("ENTRENADOR", "TRAINER");
             _core.WindowToggled += ToggleWindow;
             _core.HeroPicked += ShowPickedHero;
             _embers = new LogoEmbers(banner, new Size(1044, 53), new Rectangle(150, 7, 30, 34), new Rectangle(118, 0, 94, 52), () => !_core.Session.Live);
