@@ -35,6 +35,11 @@ namespace Dota_HotKeys
             this.PanelTop = new Guna.UI2.WinForms.Guna2Panel();
             this.buttonLog = new Guna.UI2.WinForms.Guna2Button();
             this.buttonHeroes = new Guna.UI2.WinForms.Guna2Button();
+            this.buttonTimers = new Guna.UI2.WinForms.Guna2Button();
+            this.buttonMatches = new Guna.UI2.WinForms.Guna2Button();
+            this.buttonTrainer = new Guna.UI2.WinForms.Guna2Button();
+            this.buttonDraft = new Guna.UI2.WinForms.Guna2Button();
+            this.buttonPlayers = new Guna.UI2.WinForms.Guna2Button();
             this.OpenSettings = new System.Windows.Forms.PictureBox();
             this.MiniBox = new Guna.UI2.WinForms.Guna2ControlBox();
             this.CloseBox = new Guna.UI2.WinForms.Guna2ControlBox();
@@ -52,6 +57,11 @@ namespace Dota_HotKeys
             // PanelTop
             // 
             this.PanelTop.BackColor = System.Drawing.Color.Transparent;
+            this.PanelTop.Controls.Add(this.buttonTrainer);
+            this.PanelTop.Controls.Add(this.buttonPlayers);
+            this.PanelTop.Controls.Add(this.buttonDraft);
+            this.PanelTop.Controls.Add(this.buttonMatches);
+            this.PanelTop.Controls.Add(this.buttonTimers);
             this.PanelTop.Controls.Add(this.buttonLog);
             this.PanelTop.Controls.Add(this.buttonHeroes);
             this.PanelTop.Controls.Add(this.OpenSettings);
@@ -91,6 +101,136 @@ namespace Dota_HotKeys
             this.buttonLog.Click += new System.EventHandler(this.Menu_Click);
             this.buttonLog.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
             this.buttonLog.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
+            // 
+            // buttonTimers
+            // 
+            this.buttonTimers.CheckedState.Parent = this.buttonTimers;
+            this.buttonTimers.CustomImages.Parent = this.buttonTimers;
+            this.Transition.SetDecoration(this.buttonTimers, Guna.UI2.AnimatorNS.DecorationType.None);
+            this.buttonTimers.FillColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.Font = new System.Drawing.Font("Segoe UI Emoji", 8.25F, System.Drawing.FontStyle.Bold);
+            this.buttonTimers.ForeColor = System.Drawing.Color.Gray;
+            this.buttonTimers.HoverState.BorderColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.HoverState.CustomBorderColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.HoverState.FillColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.HoverState.Parent = this.buttonTimers;
+            this.buttonTimers.Location = new System.Drawing.Point(404, 0);
+            this.buttonTimers.Name = "buttonTimers";
+            this.buttonTimers.PressedColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.PressedDepth = 0;
+            this.buttonTimers.ShadowDecoration.Color = System.Drawing.Color.Transparent;
+            this.buttonTimers.ShadowDecoration.Parent = this.buttonTimers;
+            this.buttonTimers.Size = new System.Drawing.Size(94, 45);
+            this.buttonTimers.TabIndex = 57;
+            this.buttonTimers.Text = "TIMERS";
+            this.buttonTimers.TextOffset = new System.Drawing.Point(-14, -1);
+            this.buttonTimers.Click += new System.EventHandler(this.Menu_Click);
+            this.buttonTimers.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
+            this.buttonTimers.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
+            // 
+            // buttonMatches
+            // 
+            this.buttonMatches.CheckedState.Parent = this.buttonMatches;
+            this.buttonMatches.CustomImages.Parent = this.buttonMatches;
+            this.Transition.SetDecoration(this.buttonMatches, Guna.UI2.AnimatorNS.DecorationType.None);
+            this.buttonMatches.FillColor = System.Drawing.Color.Transparent;
+            this.buttonMatches.Font = new System.Drawing.Font("Segoe UI Emoji", 8.25F, System.Drawing.FontStyle.Bold);
+            this.buttonMatches.ForeColor = System.Drawing.Color.Gray;
+            this.buttonMatches.HoverState.BorderColor = System.Drawing.Color.Transparent;
+            this.buttonMatches.HoverState.CustomBorderColor = System.Drawing.Color.Transparent;
+            this.buttonMatches.HoverState.FillColor = System.Drawing.Color.Transparent;
+            this.buttonMatches.HoverState.Parent = this.buttonMatches;
+            this.buttonMatches.Location = new System.Drawing.Point(498, 0);
+            this.buttonMatches.Name = "buttonMatches";
+            this.buttonMatches.PressedColor = System.Drawing.Color.Transparent;
+            this.buttonMatches.PressedDepth = 0;
+            this.buttonMatches.ShadowDecoration.Color = System.Drawing.Color.Transparent;
+            this.buttonMatches.ShadowDecoration.Parent = this.buttonMatches;
+            this.buttonMatches.Size = new System.Drawing.Size(72, 45);
+            this.buttonMatches.TabIndex = 58;
+            this.buttonMatches.Text = "MATCHES";
+            this.buttonMatches.TextOffset = new System.Drawing.Point(-9, -1);
+            this.buttonMatches.Click += new System.EventHandler(this.Menu_Click);
+            this.buttonMatches.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
+            this.buttonMatches.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
+            // 
+            // buttonTrainer
+            // 
+            this.buttonTrainer.CheckedState.Parent = this.buttonTrainer;
+            this.buttonTrainer.CustomImages.Parent = this.buttonTrainer;
+            this.Transition.SetDecoration(this.buttonTrainer, Guna.UI2.AnimatorNS.DecorationType.None);
+            this.buttonTrainer.FillColor = System.Drawing.Color.Transparent;
+            this.buttonTrainer.Font = new System.Drawing.Font("Segoe UI Emoji", 8.25F, System.Drawing.FontStyle.Bold);
+            this.buttonTrainer.ForeColor = System.Drawing.Color.Gray;
+            this.buttonTrainer.HoverState.BorderColor = System.Drawing.Color.Transparent;
+            this.buttonTrainer.HoverState.CustomBorderColor = System.Drawing.Color.Transparent;
+            this.buttonTrainer.HoverState.FillColor = System.Drawing.Color.Transparent;
+            this.buttonTrainer.HoverState.Parent = this.buttonTrainer;
+            this.buttonTrainer.Location = new System.Drawing.Point(570, 0);
+            this.buttonTrainer.Name = "buttonTrainer";
+            this.buttonTrainer.PressedColor = System.Drawing.Color.Transparent;
+            this.buttonTrainer.PressedDepth = 0;
+            this.buttonTrainer.ShadowDecoration.Color = System.Drawing.Color.Transparent;
+            this.buttonTrainer.ShadowDecoration.Parent = this.buttonTrainer;
+            this.buttonTrainer.Size = new System.Drawing.Size(94, 45);
+            this.buttonTrainer.TabIndex = 59;
+            this.buttonTrainer.Text = "TRAINER";
+            this.buttonTrainer.TextOffset = new System.Drawing.Point(-3, -1);
+            this.buttonTrainer.Click += new System.EventHandler(this.Menu_Click);
+            this.buttonTrainer.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
+            this.buttonTrainer.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
+            // 
+            // buttonDraft
+            // 
+            this.buttonDraft.CheckedState.Parent = this.buttonDraft;
+            this.buttonDraft.CustomImages.Parent = this.buttonDraft;
+            this.Transition.SetDecoration(this.buttonDraft, Guna.UI2.AnimatorNS.DecorationType.None);
+            this.buttonDraft.FillColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.Font = new System.Drawing.Font("Segoe UI Emoji", 8.25F, System.Drawing.FontStyle.Bold);
+            this.buttonDraft.ForeColor = System.Drawing.Color.Gray;
+            this.buttonDraft.HoverState.BorderColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.HoverState.CustomBorderColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.HoverState.FillColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.HoverState.Parent = this.buttonDraft;
+            this.buttonDraft.Location = new System.Drawing.Point(664, 0);
+            this.buttonDraft.Name = "buttonDraft";
+            this.buttonDraft.PressedColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.PressedDepth = 0;
+            this.buttonDraft.ShadowDecoration.Color = System.Drawing.Color.Transparent;
+            this.buttonDraft.ShadowDecoration.Parent = this.buttonDraft;
+            this.buttonDraft.Size = new System.Drawing.Size(84, 45);
+            this.buttonDraft.TabIndex = 60;
+            this.buttonDraft.Text = "DRAFT";
+            this.buttonDraft.TextOffset = new System.Drawing.Point(-2, -1);
+            this.buttonDraft.Click += new System.EventHandler(this.Menu_Click);
+            this.buttonDraft.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
+            this.buttonDraft.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
+            // 
+            // buttonPlayers
+            // 
+            this.buttonPlayers.CheckedState.Parent = this.buttonPlayers;
+            this.buttonPlayers.CustomImages.Parent = this.buttonPlayers;
+            this.Transition.SetDecoration(this.buttonPlayers, Guna.UI2.AnimatorNS.DecorationType.None);
+            this.buttonPlayers.FillColor = System.Drawing.Color.Transparent;
+            this.buttonPlayers.Font = new System.Drawing.Font("Segoe UI Emoji", 8.25F, System.Drawing.FontStyle.Bold);
+            this.buttonPlayers.ForeColor = System.Drawing.Color.Gray;
+            this.buttonPlayers.HoverState.BorderColor = System.Drawing.Color.Transparent;
+            this.buttonPlayers.HoverState.CustomBorderColor = System.Drawing.Color.Transparent;
+            this.buttonPlayers.HoverState.FillColor = System.Drawing.Color.Transparent;
+            this.buttonPlayers.HoverState.Parent = this.buttonPlayers;
+            this.buttonPlayers.Location = new System.Drawing.Point(750, 0);
+            this.buttonPlayers.Name = "buttonPlayers";
+            this.buttonPlayers.PressedColor = System.Drawing.Color.Transparent;
+            this.buttonPlayers.PressedDepth = 0;
+            this.buttonPlayers.ShadowDecoration.Color = System.Drawing.Color.Transparent;
+            this.buttonPlayers.ShadowDecoration.Parent = this.buttonPlayers;
+            this.buttonPlayers.Size = new System.Drawing.Size(94, 45);
+            this.buttonPlayers.TabIndex = 61;
+            this.buttonPlayers.Text = "JUGADORES";
+            this.buttonPlayers.TextOffset = new System.Drawing.Point(-2, -1);
+            this.buttonPlayers.Click += new System.EventHandler(this.Menu_Click);
+            this.buttonPlayers.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
+            this.buttonPlayers.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
             // 
             // buttonHeroes
             // 
@@ -238,8 +378,8 @@ namespace Dota_HotKeys
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "frmMain";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Form1";
-            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.frmMain_FormClosing);
+            this.Text = "Dota HotKeys";
+            this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.frmMain_FormClosed);
             this.Load += new System.EventHandler(this.frmMain_Load);
             this.PanelTop.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.OpenSettings)).EndInit();
@@ -260,6 +400,11 @@ namespace Dota_HotKeys
         public Guna.UI2.WinForms.Guna2Transition Transition;
         private Guna.UI2.WinForms.Guna2Button buttonHeroes;
         private Guna.UI2.WinForms.Guna2Button buttonLog;
+        private Guna.UI2.WinForms.Guna2Button buttonTimers;
+        private Guna.UI2.WinForms.Guna2Button buttonMatches;
+        private Guna.UI2.WinForms.Guna2Button buttonTrainer;
+        private Guna.UI2.WinForms.Guna2Button buttonDraft;
+        private Guna.UI2.WinForms.Guna2Button buttonPlayers;
         public Guna.UI2.WinForms.Guna2Panel PanelContainer;
         private System.Windows.Forms.NotifyIcon notifyIcon1;
     }
