@@ -54,7 +54,6 @@ namespace Dota_HotKeys.Class
             Settings = AppSettings.Load(AppSettings.DefaultFolder, Path.Combine(AppFolder, "Settings.dat"), out notice);
             if (Settings.Language == "es" || Settings.Language == "en")
                 Txt.Spanish = Settings.Language == "es";
-            AppLog.Open(Path.Combine(AppSettings.DefaultFolder, "log.txt"));
             AppLog.Add("Dota HotKeys " + Application.ProductVersion);
             if (notice != null)
                 AppLog.Add(notice);

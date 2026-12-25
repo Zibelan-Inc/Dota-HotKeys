@@ -25,7 +25,7 @@
     { "Id": "power", "NameEs": "Runa de poder", "NameEn": "Power rune", "First": 360, "Interval": 120 },
     { "Id": "water", "NameEs": "Runa de agua", "NameEn": "Water rune", "First": 120, "Interval": 120, "Last": 240 },
     { "Id": "bounty", "NameEs": "Runa de recompensa", "NameEn": "Bounty rune", "First": 0, "Interval": 240 },
-    { "Id": "wisdom", "NameEs": "Santuario de sabiduría", "NameEn": "Wisdom shrine", "First": 420, "Interval": 420 },
+    { "Id": "wisdom", "NameEs": "Sabiduría", "NameEn": "Wisdom shrine", "First": 420, "Interval": 420 },
     { "Id": "lotus", "NameEs": "Lotos curativos", "NameEn": "Healing lotus", "First": 180, "Interval": 180, "TurboFirst": 90, "TurboInterval": 90 }
   ]
 }

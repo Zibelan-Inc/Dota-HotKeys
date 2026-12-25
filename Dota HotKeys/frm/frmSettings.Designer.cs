@@ -29,18 +29,18 @@ namespace Dota_HotKeys
         /// </summary>
         private void InitializeComponent()
         {
-            UIDC.UI_LabelMaterial AdvancedHotkeys;
-            UIDC.UI_LabelMaterial ResetHotkeys;
+            System.Windows.Forms.Label AdvancedHotkeys;
+            System.Windows.Forms.Label ResetHotkeys;
             Guna.UI2.AnimatorNS.Animation animation1 = new Guna.UI2.AnimatorNS.Animation();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(frmSettings));
             this.PanelTop = new Guna.UI2.WinForms.Guna2Panel();
             this.CloseBox = new System.Windows.Forms.PictureBox();
-            this.SETTINGS = new UIDC.UI_LabelMaterial();
+            this.SETTINGS = new System.Windows.Forms.Label();
             this.guna2Panel1 = new Guna.UI2.WinForms.Guna2Panel();
             this.PanelContainer = new Guna.UI2.WinForms.Guna2Panel();
             this.Transition = new Guna.UI2.WinForms.Guna2Transition();
-            AdvancedHotkeys = new UIDC.UI_LabelMaterial();
-            ResetHotkeys = new UIDC.UI_LabelMaterial();
+            AdvancedHotkeys = new System.Windows.Forms.Label();
+            ResetHotkeys = new System.Windows.Forms.Label();
             this.PanelTop.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.CloseBox)).BeginInit();
             this.guna2Panel1.SuspendLayout();
@@ -196,7 +196,7 @@ namespace Dota_HotKeys
         #endregion
 
         private Guna.UI2.WinForms.Guna2Panel PanelTop;
-        private UIDC.UI_LabelMaterial SETTINGS;
+        private System.Windows.Forms.Label SETTINGS;
         private System.Windows.Forms.PictureBox CloseBox;
         private Guna.UI2.WinForms.Guna2Panel guna2Panel1;
         private Guna.UI2.WinForms.Guna2Panel PanelContainer;

@@ -17,18 +17,18 @@ namespace Dota_HotKeys.frm
         private void InitializeComponent()
         {
             this.guna2Panel1 = new Guna.UI2.WinForms.Guna2Panel();
-            this.typeHero = new UIDC.UI_LabelMaterial();
-            this.rangeHero = new UIDC.UI_LabelMaterial();
-            this.nameHero = new UIDC.UI_LabelMaterial();
+            this.typeHero = new System.Windows.Forms.Label();
+            this.rangeHero = new System.Windows.Forms.Label();
+            this.nameHero = new System.Windows.Forms.Label();
             this.guna2Panel2 = new Guna.UI2.WinForms.Guna2Panel();
             this.guna2Panel4 = new Guna.UI2.WinForms.Guna2Panel();
-            this.nameHeronext = new UIDC.UI_LabelMaterial();
-            this.nameHeroprev = new UIDC.UI_LabelMaterial();
+            this.nameHeronext = new System.Windows.Forms.Label();
+            this.nameHeroprev = new System.Windows.Forms.Label();
             this.nextHero = new Guna.UI2.WinForms.Guna2PictureBox();
             this.previusHero = new Guna.UI2.WinForms.Guna2PictureBox();
             this.guna2Panel3 = new Guna.UI2.WinForms.Guna2Panel();
-            this.Start = new Guna.UI.WinForms.GunaButton();
-            this.uI_LabelMaterial3 = new UIDC.UI_LabelMaterial();
+            this.Start = new Guna.UI2.WinForms.Guna2Button();
+            this.uI_LabelMaterial3 = new System.Windows.Forms.Label();
             this.AutoDeliveryToggle = new Guna.UI2.WinForms.Guna2ToggleSwitch();
             this.guna2Panel1.SuspendLayout();
             this.guna2Panel2.SuspendLayout();
@@ -180,32 +180,20 @@ namespace Dota_HotKeys.frm
             // 
             // Start
             // 
-            this.Start.Animated = true;
-            this.Start.AnimationHoverSpeed = 0.07F;
-            this.Start.AnimationSpeed = 0.03F;
             this.Start.BackColor = System.Drawing.Color.Transparent;
-            this.Start.BaseColor = System.Drawing.Color.Transparent;
             this.Start.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(56)))), ((int)(((byte)(63)))), ((int)(((byte)(69)))));
-            this.Start.BorderSize = 2;
-            this.Start.DialogResult = System.Windows.Forms.DialogResult.None;
-            this.Start.FocusedColor = System.Drawing.Color.Empty;
+            this.Start.BorderRadius = 26;
+            this.Start.BorderThickness = 2;
+            this.Start.FillColor = System.Drawing.Color.Transparent;
             this.Start.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Bold);
-            this.Start.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(56)))), ((int)(((byte)(63)))), ((int)(((byte)(69)))));
-            this.Start.Image = null;
-            this.Start.ImageAlign = System.Windows.Forms.HorizontalAlignment.Center;
-            this.Start.ImageSize = new System.Drawing.Size(20, 20);
+            this.Start.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(150)))), ((int)(((byte)(156)))), ((int)(((byte)(160)))));
+            this.Start.HoverState.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(56)))), ((int)(((byte)(63)))), ((int)(((byte)(69)))));
+            this.Start.HoverState.ForeColor = System.Drawing.Color.White;
             this.Start.Location = new System.Drawing.Point(450, 284);
             this.Start.Name = "Start";
-            this.Start.OnHoverBaseColor = System.Drawing.Color.FromArgb(((int)(((byte)(56)))), ((int)(((byte)(63)))), ((int)(((byte)(69)))));
-            this.Start.OnHoverBorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(56)))), ((int)(((byte)(63)))), ((int)(((byte)(69)))));
-            this.Start.OnHoverForeColor = System.Drawing.Color.White;
-            this.Start.OnHoverImage = null;
-            this.Start.OnPressedColor = System.Drawing.Color.Black;
-            this.Start.Radius = 26;
             this.Start.Size = new System.Drawing.Size(138, 55);
             this.Start.TabIndex = 26;
             this.Start.Text = "Start";
-            this.Start.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
             this.Start.Click += new System.EventHandler(this.Start_Click);
             // 
             // uI_LabelMaterial3
@@ -265,17 +253,17 @@ namespace Dota_HotKeys.frm
 
         private Guna.UI2.WinForms.Guna2Panel guna2Panel1;
         private Guna.UI2.WinForms.Guna2Panel guna2Panel2;
-        private UIDC.UI_LabelMaterial nameHeroprev;
+        private System.Windows.Forms.Label nameHeroprev;
         private Guna.UI2.WinForms.Guna2PictureBox previusHero;
-        private UIDC.UI_LabelMaterial nameHeronext;
+        private System.Windows.Forms.Label nameHeronext;
         private Guna.UI2.WinForms.Guna2PictureBox nextHero;
         private Guna.UI2.WinForms.Guna2Panel guna2Panel4;
-        private UIDC.UI_LabelMaterial nameHero;
-        private UIDC.UI_LabelMaterial typeHero;
-        private UIDC.UI_LabelMaterial rangeHero;
-        private UIDC.UI_LabelMaterial uI_LabelMaterial3;
+        private System.Windows.Forms.Label nameHero;
+        private System.Windows.Forms.Label typeHero;
+        private System.Windows.Forms.Label rangeHero;
+        private System.Windows.Forms.Label uI_LabelMaterial3;
         private Guna.UI2.WinForms.Guna2ToggleSwitch AutoDeliveryToggle;
         private Guna.UI2.WinForms.Guna2Panel guna2Panel3;
-        private Guna.UI.WinForms.GunaButton Start;
+        private Guna.UI2.WinForms.Guna2Button Start;
     }
 }

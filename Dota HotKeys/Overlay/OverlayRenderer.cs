@@ -116,6 +116,9 @@ namespace Dota_HotKeys.Overlay
             switch (id)
             {
                 case MatchTracker.Roshan:
+                    // La cara es gris oscuro: sin un fondo no se distingue.
+                    using (SolidBrush disc = new SolidBrush(Color.FromArgb(176, 62, 30)))
+                        g.FillEllipse(disc, r);
                     if (roshanIcon != null)
                         g.DrawImage(roshanIcon, r);
                     break;

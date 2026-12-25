@@ -2,6 +2,8 @@
 
 Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. También guarda notas por héroe y tiene los macros de siempre, que se pueden apagar.
 
+![Aviso en pantalla con Roshan, el Tormentor y dos runas](docs/aviso.png)
+
 ## Qué muestra
 
 | Objetivo | Cuándo sale (parche 7.42a) |
@@ -12,7 +14,7 @@ Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormen
 | Runas de poder | A los 6:00 y cada 2 minutos. |
 | Runas de agua | A los 2:00 y a los 4:00. |
 | Runas de recompensa | A los 0:00 y cada 4 minutos. |
-| Santuario de sabiduría | A los 7:00 y cada 7 minutos. |
+| Santuarios de sabiduría | A los 7:00 y cada 7 minutos. |
 | Lotos curativos | A los 3:00 y cada 3 minutos. |
 
 En Turbo cambian algunos tiempos. El programa lo deduce del oro pasivo, y también se puede elegir a mano.

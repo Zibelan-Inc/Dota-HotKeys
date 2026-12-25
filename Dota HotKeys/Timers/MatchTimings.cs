@@ -205,7 +205,7 @@ namespace Dota_HotKeys.Timers
                     new ScheduledObjective { Id = "power",  NameEs = "Runa de poder",     NameEn = "Power rune",    First = 6 * 60, Interval = 2 * 60 },
                     new ScheduledObjective { Id = "water",  NameEs = "Runa de agua",      NameEn = "Water rune",    First = 2 * 60, Interval = 2 * 60, Last = 4 * 60 },
                     new ScheduledObjective { Id = "bounty", NameEs = "Runa de recompensa", NameEn = "Bounty rune",  First = 0,      Interval = 4 * 60 },
-                    new ScheduledObjective { Id = "wisdom", NameEs = "Santuario de sabiduría", NameEn = "Wisdom shrine", First = 7 * 60, Interval = 7 * 60 },
+                    new ScheduledObjective { Id = "wisdom", NameEs = "Sabiduría", NameEn = "Wisdom shrine", First = 7 * 60, Interval = 7 * 60 },
                     new ScheduledObjective { Id = "lotus",  NameEs = "Lotos curativos",   NameEn = "Healing lotus", First = 3 * 60, Interval = 3 * 60, TurboFirst = 90, TurboInterval = 90 }
                 }
             };

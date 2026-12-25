@@ -30,7 +30,7 @@ namespace Dota_HotKeys.frm
         private void InitializeComponent()
         {
             this.pictureBox1 = new System.Windows.Forms.PictureBox();
-            this.uI_LabelMaterial1 = new UIDC.UI_LabelMaterial();
+            this.uI_LabelMaterial1 = new System.Windows.Forms.Label();
             this.button1 = new Bunifu.Framework.UI.BunifuImageButton();
             this.button2 = new Bunifu.Framework.UI.BunifuImageButton();
             this.button3 = new Bunifu.Framework.UI.BunifuImageButton();
@@ -110,7 +110,7 @@ namespace Dota_HotKeys.frm
             this.button44 = new Bunifu.Framework.UI.BunifuImageButton();
             this.button43 = new Bunifu.Framework.UI.BunifuImageButton();
             this.button42 = new Bunifu.Framework.UI.BunifuImageButton();
-            this.uI_LabelMaterial2 = new UIDC.UI_LabelMaterial();
+            this.uI_LabelMaterial2 = new System.Windows.Forms.Label();
             this.pictureBox2 = new System.Windows.Forms.PictureBox();
             this.button117 = new Bunifu.Framework.UI.BunifuImageButton();
             this.button116 = new Bunifu.Framework.UI.BunifuImageButton();
@@ -150,7 +150,7 @@ namespace Dota_HotKeys.frm
             this.button82 = new Bunifu.Framework.UI.BunifuImageButton();
             this.button81 = new Bunifu.Framework.UI.BunifuImageButton();
             this.button80 = new Bunifu.Framework.UI.BunifuImageButton();
-            this.uI_LabelMaterial3 = new UIDC.UI_LabelMaterial();
+            this.uI_LabelMaterial3 = new System.Windows.Forms.Label();
             this.pictureBox3 = new System.Windows.Forms.PictureBox();
             this.button118 = new Bunifu.Framework.UI.BunifuImageButton();
             this.button119 = new Bunifu.Framework.UI.BunifuImageButton();
@@ -2329,7 +2329,7 @@ namespace Dota_HotKeys.frm
         #endregion
 
         private System.Windows.Forms.PictureBox pictureBox1;
-        private UIDC.UI_LabelMaterial uI_LabelMaterial1;
+        private System.Windows.Forms.Label uI_LabelMaterial1;
         private Bunifu.Framework.UI.BunifuImageButton button1;
         private Bunifu.Framework.UI.BunifuImageButton button2;
         private Bunifu.Framework.UI.BunifuImageButton button3;
@@ -2409,7 +2409,7 @@ namespace Dota_HotKeys.frm
         private Bunifu.Framework.UI.BunifuImageButton button44;
         private Bunifu.Framework.UI.BunifuImageButton button43;
         private Bunifu.Framework.UI.BunifuImageButton button42;
-        private UIDC.UI_LabelMaterial uI_LabelMaterial2;
+        private System.Windows.Forms.Label uI_LabelMaterial2;
         private System.Windows.Forms.PictureBox pictureBox2;
         private Bunifu.Framework.UI.BunifuImageButton button117;
         private Bunifu.Framework.UI.BunifuImageButton button116;
@@ -2449,7 +2449,7 @@ namespace Dota_HotKeys.frm
         private Bunifu.Framework.UI.BunifuImageButton button82;
         private Bunifu.Framework.UI.BunifuImageButton button81;
         private Bunifu.Framework.UI.BunifuImageButton button80;
-        private UIDC.UI_LabelMaterial uI_LabelMaterial3;
+        private System.Windows.Forms.Label uI_LabelMaterial3;
         private System.Windows.Forms.PictureBox pictureBox3;
         private Bunifu.Framework.UI.BunifuImageButton button118;
         private Bunifu.Framework.UI.BunifuImageButton button119;

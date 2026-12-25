@@ -26,6 +26,7 @@ namespace Dota_HotKeys.Class
                 _path = path;
                 try
                 {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
                     if (File.Exists(path) && new FileInfo(path).Length > MaxFile)
                         File.Delete(path);
                 }

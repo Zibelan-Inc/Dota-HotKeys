@@ -35,6 +35,25 @@ function Shot([string]$name) {
     $g.Dispose(); $image.Dispose()
 }
 
+# Trozo de pantalla donde sale el aviso (0.5 % desde la izquierda, 72 % desde arriba).
+function Overlay() {
+    $size = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+    $image = New-Object System.Drawing.Bitmap 230, 160
+    $g = [System.Drawing.Graphics]::FromImage($image)
+    $g.CopyFromScreen([int]($size.Width * 0.005), [int]($size.Height * 0.72), 0, 0, $image.Size)
+    $g.Dispose()
+    $pixels = @()
+    for ($x = 5; $x -lt 210; $x += 12) { for ($y = 4; $y -lt 156; $y += 8) { $pixels += $image.GetPixel($x, $y).ToArgb() } }
+    $image.Dispose()
+    return $pixels
+}
+
+function Different($a, $b) {
+    $n = 0
+    for ($i = 0; $i -lt $a.Count; $i++) { if ($a[$i] -ne $b[$i]) { $n++ } }
+    return [int](100 * $n / $a.Count)
+}
+
 function Click([int]$x, [int]$y) {
     $r = New-Object Win+Rect
     [Win]::GetWindowRect($script:window, [ref]$r) | Out-Null
@@ -72,11 +91,15 @@ Shot '1-heroes'
 Click 70 160; Shot '2-heroe'
 Click 451 20; Shot '3-timers'
 
+$before = Overlay
 Send 0 ''
 Send 1100 ''
 Send 1101 '{"game_time":1370,"event_type":"roshan_killed","killed_by_team":"dire","killer_player_id":6}'
 Send 1172 ''
 Shot '4-partida'
+$seen = Different $before (Overlay)
+Write-Host "Aviso en pantalla: cambia el $seen % de su zona."
+if ($seen -lt 60) { throw 'El aviso no se ve.' }
 
 Keys 0x12, 0x4A   # Alt+J: Tormentor muerto
 Keys 0x12, 0x48   # Alt+H: el mismo Roshan otra vez, no debe contar

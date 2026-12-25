@@ -8,6 +8,11 @@ namespace Dota_HotKeys
 {
     static class Program
     {
+        private static string LogPath
+        {
+            get { return Path.Combine(AppSettings.DefaultFolder, "log.txt"); }
+        }
+
         /// <summary>
         /// Punto de entrada principal para la aplicación.
         /// </summary>
@@ -24,6 +29,7 @@ namespace Dota_HotKeys
                                             "Dota HotKeys is already running. Look next to the Windows clock."), "Dota HotKeys");
                     return;
                 }
+                AppLog.Open(LogPath);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -40,7 +46,7 @@ namespace Dota_HotKeys
                 return;
             AppLog.Error(Txt.Get("fallo inesperado", "unexpected error"), ex);
             MessageBox.Show(ex.Message + Environment.NewLine + Environment.NewLine
-                + Txt.Get("El detalle está en ", "Details in ") + Path.Combine(AppSettings.DefaultFolder, "log.txt"),
+                + Txt.Get("El detalle está en ", "Details in ") + LogPath,
                 "Dota HotKeys", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }

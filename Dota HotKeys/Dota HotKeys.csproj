@@ -41,9 +41,6 @@
     <Reference Include="Bunifu_UI_v1.5.3">
       <HintPath>..\libs\Bunifu_UI_v1.5.3.dll</HintPath>
     </Reference>
-    <Reference Include="Guna.UI">
-      <HintPath>..\libs\Guna.UI.dll</HintPath>
-    </Reference>
     <Reference Include="Guna.UI2">
       <HintPath>..\libs\Guna.UI2.dll</HintPath>
     </Reference>
@@ -54,9 +51,6 @@
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
-    <Reference Include="UIDC">
-      <HintPath>..\libs\UIDC.dll</HintPath>
-    </Reference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Class\AppCore.cs" />
