@@ -433,6 +433,11 @@ namespace Dota_HotKeys.Class
                 _wasConnected = Session.Connected;
                 AppLog.Add(_wasConnected ? Txt.Get("Dota conectado", "Dota connected")
                                          : Txt.Get("Dota dejó de mandar datos", "Dota stopped sending data"));
+                if (_wasConnected && !Settings.DotaAnswered)
+                {
+                    Settings.DotaAnswered = true;
+                    SaveSettings();
+                }
             }
             if (Session.Live)
             {

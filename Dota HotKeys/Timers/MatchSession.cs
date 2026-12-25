@@ -161,7 +161,7 @@ namespace Dota_HotKeys.Timers
             // Con el reloj ya en hora: segun cuando se elige, salen las notas o no.
             FollowHero(s);
             if (s.EnemiesInSight != null)
-                Enemies.Observe(s.ClockTime, s.EnemiesInSight, s.DeathMarks, s.Team == "radiant" ? s.RadiantKills : s.DireKills, s.Place);
+                Enemies.Observe(s.ClockTime, s.EnemiesInSight, s.DeathMarks, s.Team == "radiant" ? s.RadiantKills : s.DireKills, s.Place, s.HeroDead);
 
             if (_turbo == TurboMode.Auto && s.LooksTurbo.HasValue)
                 Tracker.Turbo = s.LooksTurbo.Value;

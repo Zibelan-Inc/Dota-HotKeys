@@ -55,7 +55,7 @@ El programa no enseña el nombre, el historial ni las rachas de los demás jugad
 ## Notas, resumen y entrenador
 
 - **Notas:** escríbelas en la página de cada héroe. Salen a la derecha del juego al elegirlo, y Alt+N las quita y las vuelve a poner.
-- **Resumen:** al acabar la partida enseña tu oro y tus last hits por minuto, comparados con tus últimas 20 partidas. La pestaña **MATCHES** guarda hasta 200, en `%AppData%\Dota HotKeys\matches.json`. No salen de tu PC. Necesita la conexión con Dota.
+- **Resumen:** al acabar la partida enseña tu oro y tus last hits por minuto, comparados con tus últimas 20 partidas. Las de práctica o con bots se guardan, pero no cuentan para la media. La pestaña **MATCHES** guarda hasta 200, en `%AppData%\Dota HotKeys\matches.json`. No salen de tu PC. Necesita la conexión con Dota.
 - **Entrenador:** en la pestaña **ENTRENADOR** eliges uno de los 16 héroes difíciles y practicas sus combos con tus teclas. Cuenta el tiempo y los fallos, guarda tu mejor marca y puede esconder las teclas para que las recuerdes. No envía nada al juego.
   - Invoker tiene su propia práctica, con orbes e invocaciones.
   - Los demás son Arc Warden, Meepo, Tinker, Lone Druid, Visage, Earth Spirit, Ember Spirit, Storm Spirit, Void Spirit, Brewmaster, Shadow Fiend, Puck, Morphling, Kez y Tiny. Sus 70 combos son del parche 7.42a y están en `Trainer/HeroCombos.cs`; al cambiar un héroe en un parche, hay que repasar los suyos.

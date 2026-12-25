@@ -28,6 +28,12 @@ namespace Dota_HotKeys.Timers
         /// <summary>Last hits al minuto 10. Null si no se siguio ese momento.</summary>
         public int? LastHitsAt10 { get; set; }
 
+        /// <summary>Demo, bots y salas propias: Dota les pone siempre el numero 0.</summary>
+        public bool Practice()
+        {
+            return MatchId == "0";
+        }
+
         public double LastHitsPerMinute()
         {
             return Duration > 0 ? LastHits * 60.0 / Duration : 0;
@@ -59,7 +65,7 @@ namespace Dota_HotKeys.Timers
 
         public void Apply(GsiSnapshot s, bool turbo)
         {
-            // Demo y bots usan siempre la partida "0": ahi se nota por el salto atras.
+            // Las de practica llevan todas el mismo numero: ahi se nota por el salto atras.
             if (s.MatchId != _matchId || (s.MatchId == "0" && s.GameTime < _lastGameTime - 30))
             {
                 _matchId = s.MatchId;

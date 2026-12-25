@@ -119,6 +119,7 @@ namespace Dota_HotKeys.Timers
         private HashSet<MapPoint> _marksSeen = new HashSet<MapPoint>();
         private LaneCount _mine = new LaneCount();
         private int? _clock;
+        private bool _dead;
         private int? _kills;
         /// <summary>Muertes del marcador que aun no se sabe de quien son, y de cuando.</summary>
         private int _unknownDead;
@@ -141,15 +142,17 @@ namespace Dota_HotKeys.Timers
             _mine = new LaneCount();
             _clock = _kills = _nobodySaidAt = null;
             _unknownDead = 0;
-            _nobodySaid = false;
+            _nobodySaid = _dead = false;
         }
 
         /// <param name="sights">Los enemigos a la vista. Con ilusiones, uno puede salir varias veces.</param>
         /// <param name="deaths">Las cruces de muerte del minimapa, de los dos equipos.</param>
         /// <param name="kills">Muertes que lleva el equipo del jugador.</param>
         /// <param name="me">Donde esta el jugador, si se sabe.</param>
-        public void Observe(int clock, IList<EnemySight> sights, IList<MapPoint> deaths, int kills, MapPoint? me)
+        /// <param name="dead">El jugador esta muerto.</param>
+        public void Observe(int clock, IList<EnemySight> sights, IList<MapPoint> deaths, int kills, MapPoint? me, bool dead = false)
         {
+            _dead = dead;
             if (_clock.HasValue && (clock > _clock.Value + 20 || clock < _clock.Value))
             {
                 // Hubo un corte: no se sabe si se les vio mientras tanto.
@@ -291,7 +294,8 @@ namespace Dota_HotKeys.Timers
         private List<EnemyNotice> All(int clock)
         {
             List<EnemyNotice> notices = new List<EnemyNotice>();
-            if (!_clock.HasValue || clock < _clock.Value - 1 || clock - _clock.Value > Silence)
+            // Muerto no corre peligro: si al volver sigue igual, se dice entonces.
+            if (_dead || !_clock.HasValue || clock < _clock.Value - 1 || clock - _clock.Value > Silence)
                 return notices;
 
             Lane mine = _mine.Home;

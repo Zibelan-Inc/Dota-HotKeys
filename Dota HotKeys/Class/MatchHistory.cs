@@ -62,7 +62,7 @@ namespace Dota_HotKeys.Class
         /// <summary>Guarda una partida. Falso si ya estaba: pasa al reabrir el programa en el resumen.</summary>
         public bool Add(MatchRecord record)
         {
-            if (record.MatchId != "0" && _records.Exists(r => r.MatchId == record.MatchId))
+            if (!record.Practice() && _records.Exists(r => r.MatchId == record.MatchId))
                 return false;
             _records.Insert(0, record);
             if (_records.Count > Most)
@@ -71,11 +71,14 @@ namespace Dota_HotKeys.Class
             return true;
         }
 
-        /// <summary>Media de las ultimas partidas del mismo modo, o null si no hay ninguna.</summary>
+        /// <summary>
+        /// Media de las ultimas partidas del mismo modo, o null si no hay ninguna. Las de
+        /// bots se guardan, pero no cuentan: suben los numeros.
+        /// </summary>
         /// <param name="except">Partida que no cuenta: la que se compara.</param>
         public MatchAverages Average(bool turbo, MatchRecord except)
         {
-            List<MatchRecord> sample = _records.Where(r => r.Turbo == turbo && r != except).Take(Sample).ToList();
+            List<MatchRecord> sample = _records.Where(r => r.Turbo == turbo && r != except && !r.Practice()).Take(Sample).ToList();
             if (sample.Count == 0)
                 return null;
             return new MatchAverages

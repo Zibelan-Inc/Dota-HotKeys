@@ -19,7 +19,7 @@ namespace Dota_HotKeys.frm
         private Label _clock, _state, _connection, _byKey, _watchState;
         private Guna2Button _connect, _place, _turbo;
         private string _dota;
-        private bool _installed, _oldDota;
+        private bool _installed, _oldDota, _answered;
         private DateTime _lookedAt;
 
         public TimersPage()
@@ -168,6 +168,8 @@ namespace Dota_HotKeys.frm
             else
                 state = Txt.Get("Esperando a Dota", "Waiting for Dota");
             SetText(_state, state);
+            if (_answered != _core.Settings.DotaAnswered)
+                RefreshConnection();
             RefreshEnemies();
 
             Dictionary<string, ObjectiveStatus> statuses = new Dictionary<string, ObjectiveStatus>();
@@ -353,7 +355,8 @@ namespace Dota_HotKeys.frm
             Ui.Heading(this, Txt.Get("CONEXIÓN CON DOTA", "DOTA CONNECTION"), 40, 458);
             _connect = Ui.Button(this, "", 40, 482, 228, Connect);
             _connection = Ui.Label(this, "", 320, 462, 9f, Ui.Muted, false);
-            _connection.MaximumSize = new Size(560, 0);
+            _connection.AutoSize = false;
+            _connection.Size = new Size(556, 64);
             Ui.Button(this, Txt.Get("Copiar opción", "Copy option"), 886, 482, 110, CopyOption);
         }
 
@@ -364,9 +367,14 @@ namespace Dota_HotKeys.frm
             _installed = dota != null && GsiInstaller.IsInstalled(dota, _core.Settings.GsiPort, _core.Settings.GsiToken, _core.Settings.WatchEnemies);
             _connect.Text = _installed ? Txt.Get("Desconectar", "Disconnect") : Txt.Get("Conectar con Dota", "Connect to Dota");
 
+            _answered = _core.Settings.DotaAnswered;
             string text;
             if (_core.GsiError != null)
                 text = Txt.Get("No se puede escuchar en el puerto ", "Cannot listen on port ") + _core.Settings.GsiPort + ": " + _core.GsiError;
+            else if (_installed && _answered)
+                text = Txt.Get(
+                    "Todo listo: el reloj y la muerte de Roshan llegan solos del juego. Para ver el aviso, en Vídeo usa \"Ventana sin bordes\".",
+                    "All set: the clock and Roshan kills come from the game. To see the overlay, in Video use \"Borderless window\".");
             else if (_installed)
                 text = Txt.Get(
                     "Archivo creado en la carpeta de Dota. Falta un paso, una sola vez: en Steam, clic derecho en Dota 2 > Propiedades > Parámetros de lanzamiento, pega " + GsiInstaller.LaunchOption + " y reinicia Dota. En Vídeo, usa \"Ventana sin bordes\".",
@@ -397,6 +405,7 @@ namespace Dota_HotKeys.frm
                 if (GsiInstaller.IsInstalled(dota, s.GsiPort, s.GsiToken, s.WatchEnemies))
                 {
                     GsiInstaller.Uninstall(dota);
+                    s.DotaAnswered = false;
                     AppLog.Add(Txt.Get("Conexión con Dota quitada", "Dota connection removed"));
                 }
                 else

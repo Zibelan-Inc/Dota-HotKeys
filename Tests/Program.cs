@@ -996,13 +996,15 @@ namespace Tests
                 Check.True(h.Add(Record("2", 500, won: false)), "nueva");
                 Check.True(!h.Add(Record("2", 999)), "la misma no se repite");
                 h.Add(Record("3", 900, turbo: true));
+                h.Add(Record("0", 5000));
+                h.Add(Record("0", 5000));
                 h = new MatchHistory(folder, out notice);
                 Check.Equal(null, notice);
-                Check.Equal("3 2 1", string.Join(" ", h.Records.Select(r => r.MatchId)), "la nueva, primero");
-                Check.Equal<bool?>(false, h.Records[1].Won);
-                Check.Equal<int?>(null, h.Records[2].LastHitsAt10);
+                Check.Equal("0 0 3 2 1", string.Join(" ", h.Records.Select(r => r.MatchId)), "la nueva, primero");
+                Check.Equal<bool?>(false, h.Records[3].Won);
+                Check.Equal<int?>(null, h.Records[4].LastHitsAt10);
                 MatchAverages a = h.Average(false, null);
-                Check.Equal("2 1 450 6 50", a.Count + " " + a.Wins + " " + a.GoldPerMinute + " " + a.LastHitsPerMinute + " " + a.LastHitsAt10, "Turbo va aparte");
+                Check.Equal("2 1 450 6 50", a.Count + " " + a.Wins + " " + a.GoldPerMinute + " " + a.LastHitsPerMinute + " " + a.LastHitsAt10, "Turbo va aparte y las de bots no cuentan");
                 for (int i = 10; i < 230; i++)
                     h.Add(Record(i.ToString(), 100));
                 Check.Equal(200, h.Records.Count, "tope");
@@ -1028,6 +1030,8 @@ namespace Tests
                 Check.Equal("Victoria · Axe", first.Title);
                 Check.Equal("30:00 · 4/2/3", first.Subtitle);
                 Check.True(first.Lines.All(l => l.Note == "" && l.Better == null), "nada con que comparar");
+                MatchRecord bots = Record("0", 612);
+                Check.Equal("Partida de práctica o con bots: no cuenta para tu media.", Card.Summary(bots, h.Average(false, bots), "").Footer);
                 h.Add(Record("1", 500));
                 h.Add(mine);
                 Card card = Card.Summary(mine, h.Average(false, mine), "");
@@ -1557,6 +1561,7 @@ namespace Tests
             Check.Equal(Lane.Mid, LaneMap.At(s.EnemiesInSight[0].Place));
             Check.Equal(Lane.Bot, LaneMap.At(s.Place.Value));
             Check.True(GsiSnapshot.Parse(body.Replace("\"team_name\":\"radiant\"", "\"team_name\":\"spectator\"")).EnemiesInSight == null, "de espectador no hay rival");
+            Check.True(!s.HeroDead && GsiSnapshot.Parse(body.Replace("\"xpos\":6191", "\"alive\":false,\"xpos\":6191")).HeroDead, "muerto");
 
             double now = 0;
             MatchSession session = NewSession(() => now);
@@ -1597,6 +1602,15 @@ namespace Tests
             Check.Equal("", Gone(watch, 218, 240));
             Check.Equal(1, watch.Notices(240).Count);
             Check.Equal("Falta Pudge en medio", Gone(watch, 241, 300));
+
+            // Con el jugador muerto se calla; si al volver sigue perdido, lo dice.
+            watch = Laned(200);
+            for (int clock = 201; clock <= 230; clock++)
+            {
+                watch.Observe(clock, new[] { At("lina", BotLane) }, new MapPoint[0], 0, BotLane, true);
+                Check.Equal(0, watch.Notices(clock).Count + watch.TakeAlerts(clock).Count, "muerto, a los " + clock);
+            }
+            Check.Equal("Falta Pudge en medio", Gone(watch, 231, 240));
         }
 
         /// <summary>Solo se ve a Lina entre esas horas; devuelve lo que se dice.</summary>

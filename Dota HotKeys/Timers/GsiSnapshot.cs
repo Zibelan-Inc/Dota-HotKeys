@@ -63,6 +63,8 @@ namespace Dota_HotKeys.Timers
         public int Denies { get; private set; }
         public int GoldPerMinute { get; private set; }
         public int XpPerMinute { get; private set; }
+        /// <summary>El heroe del jugador esta muerto, o aun no ha salido.</summary>
+        public bool HeroDead { get; private set; }
         /// <summary>Donde esta el heroe del jugador, o null si no viene.</summary>
         public MapPoint? Place { get; private set; }
         /// <summary>El mensaje trae el minimapa.</summary>
@@ -162,6 +164,7 @@ namespace Dota_HotKeys.Timers
             s.XpPerMinute = Number(player, "xpm");
             Dictionary<string, object> hero = Child(root, "hero");
             s.Hero = Text(hero, "name") ?? "";
+            s.HeroDead = Flag(hero, "alive") == false;
             s.Place = ReadPlace(hero);
             s.ReadMinimap(Child(root, "minimap"));
 

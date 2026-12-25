@@ -68,6 +68,8 @@ namespace Dota_HotKeys.Class
         /// fabrica: Valve no lo ha aprobado.
         /// </summary>
         public bool WatchEnemies { get; set; }
+        /// <summary>Dota ya mando datos alguna vez: la opcion de Steam esta puesta.</summary>
+        public bool DotaAnswered { get; set; }
         /// <summary>De donde se descargan los datos de heroes.</summary>
         public string MatchupService { get; set; }
         public bool Sound { get; set; }
