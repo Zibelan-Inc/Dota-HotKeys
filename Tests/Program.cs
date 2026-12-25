@@ -114,6 +114,10 @@ namespace Tests
             Check.Equal<int?>(170, odd.NextSpawn(101, false));
             Check.Equal<int?>(200, odd.NextSpawn(171, false));
             Check.Equal<int?>(250, odd.NextSpawn(201, false));
+            ScheduledObjective once = new ScheduledObjective { First = 300, LaterFrom = 1800, LaterInterval = 150 };
+            Check.Equal<int?>(1800, once.NextSpawn(301, false), "una vez, y luego cada 2:30");
+            Check.Equal<int?>(1950, once.NextSpawn(1801, false));
+            Check.Equal<int?>(null, new ScheduledObjective { First = 300 }.NextSpawn(301, false), "solo una vez");
         }
 
         public static void StackIsCalledEveryMinuteFromTheSecond()
@@ -146,6 +150,40 @@ namespace Tests
             t.Enabled.Remove("lotus");
             t.Enabled.Remove("bounty");
             Check.Equal("Runa de poder en 30 segundos|Roshan puede salir en 30 segundos", Said(t, timings, 4050));
+        }
+
+        public static void LongWarningsAreStillJoined()
+        {
+            MatchTimings timings = MatchTimings.CreateDefault();
+            MatchTracker t = new MatchTracker(timings) { WarnSeconds = 120 };
+            t.Enabled.RemoveWhere(id => id != "power" && id != "bounty" && id != "siege" && id != "lotus");
+            Said(t, timings, 1079);
+            Check.Equal("Runa de poder, runa de recompensa y catapulta en 120 segundos", Said(t, timings, 1080));
+            t = new MatchTracker(timings) { WarnSeconds = 120, Turbo = true };
+            t.Enabled.RemoveWhere(id => id != "siege" && id != "lotus");
+            Said(t, timings, 779);
+            Check.Equal("Lotos curativos y catapulta en 120 segundos", Said(t, timings, 780));
+        }
+
+        public static void RewindingRepeatsTheAlerts()
+        {
+            MatchTimings timings = MatchTimings.CreateDefault();
+            MatchTracker t = new MatchTracker(timings);
+            List<string> first = new List<string>(), second = new List<string>();
+            for (int clock = 1000; clock < 1200; clock++)
+                first.Add(Said(t, timings, clock));
+            Check.Equal("", Said(t, timings, 1197), "una correccion pequena no repite nada");
+            for (int clock = 1000; clock < 1200; clock++)
+                second.Add(Said(t, timings, clock));
+            Check.True(first.Any(s => s == "Prepara el stack"), "hay avisos");
+            Check.Equal(string.Join("/", first), string.Join("/", second));
+        }
+
+        public static void ObjectivesWithoutNameUseTheirId()
+        {
+            MatchTimings timings = MatchTimings.CreateDefault();
+            timings.Objectives.Add(new ScheduledObjective { Id = "x", NameEs = "", NameEn = "", First = 600 });
+            Check.Equal("Runa de poder, catapulta y x en 30 segundos", Said(new MatchTracker(timings), timings, 570));
         }
 
         private static string Said(MatchTracker tracker, MatchTimings timings, int clock)
@@ -287,6 +325,26 @@ namespace Tests
             t.RoshanKilled(2200, true);
             Check.Equal<int?>(300, Status(t, MatchTracker.Roshan, 2200).SecondsLeft, "minimo posible, no sabemos cuantas van");
             Check.Equal<int?>(360, Status(t, MatchTracker.Roshan, 2500).SecondsLeft, "maximo posible");
+        }
+
+        public static void FixedRowsStayPutWhenOthersComeAndGo()
+        {
+            var area = new System.Drawing.Rectangle(0, 0, 1920, 1080);
+            foreach (double y in new[] { 0.72, 122 / 1080.0, 0.15 })
+            {
+                IList<OverlayRow> few = new List<OverlayRow> { new OverlayRow { Id = "roshan" }, new OverlayRow { Id = "power" } };
+                IList<OverlayRow> many = new List<OverlayRow>(few);
+                many.Insert(0, new OverlayRow { Id = "stack", Passing = true });
+                many.Insert(0, new OverlayRow { Id = "siege", Passing = true });
+                Check.Equal(RoshanTop(few, area, y), RoshanTop(many, area, y), "altura " + y);
+            }
+        }
+
+        private static int RoshanTop(IList<OverlayRow> rows, System.Drawing.Rectangle area, double y)
+        {
+            int top = OverlayRenderer.Place(ref rows, area, 0.005, y, 1).Y;
+            int row = rows.IndexOf(rows.First(r => r.Id == "roshan"));
+            return top + row * (OverlayRenderer.Measure(2, 1).Height - OverlayRenderer.Measure(1, 1).Height);
         }
 
         // ---- Reloj ----

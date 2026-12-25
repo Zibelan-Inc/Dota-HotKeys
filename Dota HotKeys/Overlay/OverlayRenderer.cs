@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
+using System.Linq;
 using Dota_HotKeys.Timers;
 
 namespace Dota_HotKeys.Overlay
@@ -15,6 +16,8 @@ namespace Dota_HotKeys.Overlay
         public string Detail;
         public string Value;
         public ObjectivePhase Phase;
+        /// <summary>Solo se ve un rato; las demas estan siempre.</summary>
+        public bool Passing;
 
         /// <summary>Dos filas con la misma huella se pintan igual.</summary>
         public string Fingerprint
@@ -48,6 +51,28 @@ namespace Dota_HotKeys.Overlay
             int count = Math.Max(1, rows);
             return new Size((int)Math.Ceiling(RowWidth * scale),
                             (int)Math.Ceiling((count * RowHeight + (count - 1) * Gap) * scale));
+        }
+
+        /// <summary>
+        /// Donde va la esquina de arriba. La posicion guardada marca la de abajo: el aviso
+        /// crece hacia arriba y nunca tapa el minimapa. Si esta tan arriba que no cabe, las
+        /// filas de paso pasan debajo, para que las fijas no se muevan.
+        /// </summary>
+        public static Point Place(ref IList<OverlayRow> rows, Rectangle area, double x, double y, float zoom)
+        {
+            Size size = Measure(rows.Count, zoom);
+            int left = area.X + (int)(x * area.Width);
+            int bottom = area.Y + (int)(y * area.Height);
+            int top = bottom - size.Height;
+            int always = rows.Count(r => !r.Passing);
+            if (top < area.Top && always > 0 && always < rows.Count)
+            {
+                rows = rows.OrderBy(r => r.Passing).ToList();
+                top = bottom - Measure(always, zoom).Height;
+            }
+            return new Point(
+                Math.Max(area.Left, Math.Min(area.Right - size.Width, left)),
+                Math.Max(area.Top, Math.Min(area.Bottom - size.Height, top)));
         }
 
         public static Bitmap Render(IList<OverlayRow> rows, float scale, Image roshanIcon)

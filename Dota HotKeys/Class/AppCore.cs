@@ -22,6 +22,7 @@ namespace Dota_HotKeys.Class
         private GsiServer _gsi;
         private bool _wasConnected;
         private bool _overlayFailed;
+        private DateTime _roshanSoundUntil;
 
         public static AppCore Current { get; private set; }
 
@@ -235,9 +236,19 @@ namespace Dota_HotKeys.Class
                 AppLog.Add(GameClock.Format(Session.Clock.Seconds) + "  " + text);
                 spoken = Settings.Voice && Speaker.Say(text);
             }
-            // Suspense dura 9 segundos: se queda para Roshan, y lo que sale a menudo suena corto.
-            if (!spoken && Settings.Sound)
-                Speaker.Play(alerts.Exists(a => a.Id == MatchTracker.Roshan) ? "Suspense.wav" : "Setting1.wav");
+            if (spoken || !Settings.Sound)
+                return;
+            // Suspense dura 9 segundos: se queda para Roshan, y lo que sale a menudo suena
+            // corto. Solo suena uno a la vez, y el corto no debe cortar el de Roshan.
+            if (alerts.Exists(a => a.Id == MatchTracker.Roshan))
+            {
+                Speaker.Play("Suspense.wav");
+                _roshanSoundUntil = DateTime.UtcNow.AddSeconds(8);
+            }
+            else if (DateTime.UtcNow >= _roshanSoundUntil)
+            {
+                Speaker.Play("Setting1.wav");
+            }
         }
 
         /// <summary>
@@ -258,6 +269,7 @@ namespace Dota_HotKeys.Class
                 OverlayRow row = ToRow(status);
                 if (Session.RoshanOnly)
                     row.Detail = "";
+                row.Passing = !always;
                 if (always)
                     rows.Add(row);
                 else

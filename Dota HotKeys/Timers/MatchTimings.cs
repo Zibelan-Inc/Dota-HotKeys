@@ -42,17 +42,13 @@ namespace Dota_HotKeys.Timers
             {
                 next = first;
             }
-            else if (interval <= 0)
-            {
-                return null;
-            }
             else
             {
-                next = NextInSeries(first, interval, clock);
+                next = interval > 0 ? NextInSeries(first, interval, clock) : int.MaxValue;
             }
             if (LaterFrom > 0 && LaterInterval > 0 && next > LaterFrom)
                 next = clock <= LaterFrom ? LaterFrom : NextInSeries(LaterFrom, LaterInterval, clock);
-            if (Last > 0 && next > Last)
+            if (next == int.MaxValue || (Last > 0 && next > Last))
                 return null;
             return next;
         }

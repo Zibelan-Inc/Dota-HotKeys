@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Dota_HotKeys.Timers
 {
@@ -66,11 +67,13 @@ namespace Dota_HotKeys.Timers
         /// <summary>Valor de <see cref="Since"/> cuando no se sabe nada de la partida.</summary>
         public const int NeverKnown = int.MaxValue / 2;
 
-        private readonly HashSet<string> _fired = new HashSet<string>();
+        // Avisos ya dados, y a que hora.
+        private readonly Dictionary<string, int> _fired = new Dictionary<string, int>();
         private readonly List<int> _roshanDeaths = new List<int>();
         private readonly List<int> _tormentorDeaths = new List<int>();
         private MatchTimings _timings;
         private int? _aegisPickedAt;
+        private int _lastClock;
         // La ultima muerte la apunto el jugador con el atajo, no el juego.
         private bool _roshanByHand;
         private bool _tormentorByHand;
@@ -216,11 +219,18 @@ namespace Dota_HotKeys.Timers
         }
 
         /// <summary>
-        /// Quita las muertes posteriores a la hora actual: pasa si se rebobina una
-        /// repeticion.
+        /// Quita lo posterior a la hora actual: pasa si se rebobina una repeticion o
+        /// se atrasa el reloj a mano. Los avisos de ese rato vuelven a salir.
         /// </summary>
         private void DropFuture(int clock)
         {
+            // Dota corrige el reloj uno o dos segundos: eso no repite avisos.
+            if (clock < _lastClock - 5)
+            {
+                foreach (string key in _fired.Keys.Where(k => _fired[k] >= clock).ToList())
+                    _fired.Remove(key);
+            }
+            _lastClock = clock;
             _roshanDeaths.RemoveAll(t => t > clock);
             _tormentorDeaths.RemoveAll(t => t > clock);
             if (_aegisPickedAt > clock)
@@ -338,9 +348,14 @@ namespace Dota_HotKeys.Timers
 
             foreach (ScheduledObjective o in _timings.Objectives)
             {
-                int? next = o.NextSpawn(clock, Turbo);
-                if (next.HasValue)
+                // Con mucha antelacion caben varias salidas: se miran todas, para que
+                // las que coinciden se avisen a la vez.
+                int? next = o.NextSpawn(clock + 1, Turbo);
+                while (next.HasValue && next.Value - clock <= WarnFor(o.Id))
+                {
                     Before(alerts, o.Id, next.Value, clock);
+                    next = o.NextSpawn(next.Value + 1, Turbo);
+                }
             }
 
             Before(alerts, Tormentor, Bosses.TormentorFirst, clock);
@@ -365,7 +380,7 @@ namespace Dota_HotKeys.Timers
             int left = at - clock;
             if (left <= 0 || left > WarnFor(id))
                 return;
-            Fire(alerts, id, AlertKind.Soon, at, left);
+            Fire(alerts, id, AlertKind.Soon, at, clock, left);
         }
 
         /// <summary>Avisa en el momento justo, con 5 segundos de margen.</summary>
@@ -373,13 +388,15 @@ namespace Dota_HotKeys.Timers
         {
             if (clock < at || clock > at + 5)
                 return;
-            Fire(alerts, id, kind, at, Math.Max(0, left - (clock - at)));
+            Fire(alerts, id, kind, at, clock, Math.Max(0, left - (clock - at)));
         }
 
-        private void Fire(List<ObjectiveAlert> alerts, string id, AlertKind kind, int at, int left)
+        private void Fire(List<ObjectiveAlert> alerts, string id, AlertKind kind, int at, int clock, int left)
         {
-            if (!Enabled.Contains(id) || !_fired.Add(id + "|" + kind + "|" + at))
+            string key = id + "|" + kind + "|" + at;
+            if (!Enabled.Contains(id) || _fired.ContainsKey(key))
                 return;
+            _fired.Add(key, clock);
             alerts.Add(new ObjectiveAlert { Id = id, Kind = kind, SecondsLeft = left });
         }
     }

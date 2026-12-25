@@ -80,14 +80,7 @@ namespace Dota_HotKeys.Overlay
             {
                 Rectangle area = _dota.Area() ?? Screen.PrimaryScreen.Bounds;
                 float zoom = (float)Math.Max(0.6, area.Height / 1080.0 * scale);
-                Size size = OverlayRenderer.Measure(rows.Count, zoom);
-                // La posicion marca la esquina de abajo a la izquierda: el aviso crece
-                // hacia arriba y nunca tapa el minimapa.
-                int left = area.X + (int)(x * area.Width);
-                int bottom = area.Y + (int)(y * area.Height);
-                Point location = new Point(
-                    Math.Max(area.Left, Math.Min(area.Right - size.Width, left)),
-                    Math.Max(area.Top, Math.Min(area.Bottom - size.Height, bottom - size.Height)));
+                Point location = OverlayRenderer.Place(ref rows, area, x, y, zoom);
 
                 StringBuilder key = new StringBuilder();
                 key.Append(location).Append(zoom).Append(opacity);

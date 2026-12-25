@@ -16,7 +16,8 @@ namespace Dota_HotKeys.Overlay
             ScheduledObjective o = timings.Find(id);
             if (o == null)
                 return id;
-            return Txt.Get(o.NameEs, o.NameEn) ?? id;
+            string name = Txt.Get(o.NameEs, o.NameEn);
+            return string.IsNullOrWhiteSpace(name) ? id : name;
         }
 
         /// <summary>Lo que va a la derecha de la fila.</summary>
