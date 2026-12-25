@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{6E0B5C52-6A0C-4D0B-9C1C-2B9B1F6F7A31}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Tests</RootNamespace>
+    <AssemblyName>Tests</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <DebugSymbols>true</DebugSymbols>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\Dota HotKeys\Timers\*.cs" />
+    <Compile Include="..\Dota HotKeys\Overlay\ObjectiveTexts.cs" />
+    <Compile Include="..\Dota HotKeys\Class\AppLog.cs" />
+    <Compile Include="..\Dota HotKeys\Class\AppSettings.cs" />
+    <Compile Include="..\Dota HotKeys\Class\Confi.cs" />
+    <Compile Include="..\Dota HotKeys\Class\HeroCatalog.cs" />
+    <Compile Include="..\Dota HotKeys\Class\HotkeyManager.cs" />
+    <Compile Include="..\Dota HotKeys\Class\HotkeyText.cs" />
+    <Compile Include="..\Dota HotKeys\Class\MacroRunner.cs" />
+    <Compile Include="..\Dota HotKeys\Class\Txt.cs" />
+    <Content Include="Data\Settings.dat">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Dota HotKeys\timings.json">
+      <Link>Data\timings.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

@@ -1,8 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using System;
+using System.IO;
+using System.Threading;
 using System.Windows.Forms;
+using Dota_HotKeys.Class;
 
 namespace Dota_HotKeys
 {
@@ -14,9 +14,34 @@ namespace Dota_HotKeys
         [STAThread]
         static void Main()
         {
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new frmMain());
+            bool first;
+            using (Mutex mutex = new Mutex(true, "Dota HotKeys", out first))
+            {
+                if (!first)
+                {
+                    // Dos a la vez se quitarian los atajos y el puerto la una a la otra.
+                    MessageBox.Show(Txt.Get("Dota HotKeys ya está abierto. Míralo junto al reloj de Windows.",
+                                            "Dota HotKeys is already running. Look next to the Windows clock."), "Dota HotKeys");
+                    return;
+                }
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.ThreadException += (s, e) => Report(e.Exception);
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => Report(e.ExceptionObject as Exception);
+                Application.Run(new frmMain());
+            }
+        }
+
+        /// <summary>Un fallo suelto se apunta y se cuenta, pero no cierra el programa en plena partida.</summary>
+        private static void Report(Exception ex)
+        {
+            if (ex == null)
+                return;
+            AppLog.Error(Txt.Get("fallo inesperado", "unexpected error"), ex);
+            MessageBox.Show(ex.Message + Environment.NewLine + Environment.NewLine
+                + Txt.Get("El detalle está en ", "Details in ") + Path.Combine(AppSettings.DefaultFolder, "log.txt"),
+                "Dota HotKeys", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }

@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using Dota_HotKeys.Timers;
+
+namespace Dota_HotKeys.Overlay
+{
+    public sealed class OverlayRow
+    {
+        public string Id;
+        public string Title;
+        public string Detail;
+        public string Value;
+        public ObjectivePhase Phase;
+
+        /// <summary>Dos filas con la misma huella se pintan igual.</summary>
+        public string Fingerprint
+        {
+            get { return Id + "|" + Title + "|" + Detail + "|" + Value + "|" + Phase; }
+        }
+    }
+
+    /// <summary>Pinta las filas del aviso en una imagen transparente.</summary>
+    public static class OverlayRenderer
+    {
+        private const float RowWidth = 218, RowHeight = 38, Gap = 4, Radius = 7;
+
+        private static readonly Color Back = Color.FromArgb(222, 31, 32, 35);
+        private static readonly Color Muted = Color.FromArgb(175, 180, 186);
+
+        public static Color PhaseColor(ObjectivePhase phase)
+        {
+            switch (phase)
+            {
+                case ObjectivePhase.Soon: return Color.FromArgb(255, 193, 64);
+                case ObjectivePhase.Maybe: return Color.FromArgb(255, 122, 69);
+                case ObjectivePhase.Up: return Color.FromArgb(42, 171, 160);
+                default: return Color.FromArgb(100, 88, 255);
+            }
+        }
+
+        public static Size Measure(int rows, float scale)
+        {
+            int count = Math.Max(1, rows);
+            return new Size((int)Math.Ceiling(RowWidth * scale),
+                            (int)Math.Ceiling((count * RowHeight + (count - 1) * Gap) * scale));
+        }
+
+        public static Bitmap Render(IList<OverlayRow> rows, float scale, Image roshanIcon)
+        {
+            Size size = Measure(rows.Count, scale);
+            Bitmap bitmap = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(bitmap))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                // ClearType no sirve sobre fondo transparente: deja bordes de color.
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                g.ScaleTransform(scale, scale);
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    DrawRow(g, rows[i], roshanIcon);
+                    g.TranslateTransform(0, RowHeight + Gap);
+                }
+            }
+            return bitmap;
+        }
+
+        private static void DrawRow(Graphics g, OverlayRow row, Image roshanIcon)
+        {
+            Color accent = PhaseColor(row.Phase);
+            using (GraphicsPath box = Rounded(new RectangleF(0, 0, RowWidth, RowHeight), Radius))
+            using (SolidBrush back = new SolidBrush(Back))
+            {
+                g.FillPath(back, box);
+                Region previous = g.Clip;
+                g.SetClip(box, CombineMode.Intersect);
+                using (SolidBrush stripe = new SolidBrush(accent))
+                    g.FillRectangle(stripe, 0, 0, 4, RowHeight);
+                g.Clip = previous;
+            }
+
+            DrawIcon(g, row.Id, new RectangleF(11, 7, 24, 24), roshanIcon);
+
+            bool hasDetail = !string.IsNullOrEmpty(row.Detail);
+            using (Font title = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (Font detail = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (Font value = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (SolidBrush white = new SolidBrush(Color.White))
+            using (SolidBrush muted = new SolidBrush(Muted))
+            using (SolidBrush strong = new SolidBrush(row.Phase == ObjectivePhase.Waiting ? Color.White : accent))
+            using (StringFormat left = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter, LineAlignment = StringAlignment.Center })
+            using (StringFormat right = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+            {
+                float valueWidth = g.MeasureString(row.Value, value).Width;
+                RectangleF area = new RectangleF(41, 0, RowWidth - 41 - 6 - valueWidth, RowHeight);
+                if (hasDetail)
+                {
+                    g.DrawString(row.Title, title, white, new RectangleF(area.X, 3, area.Width, 17), left);
+                    g.DrawString(row.Detail, detail, muted, new RectangleF(area.X, 19, area.Width, 15), left);
+                }
+                else
+                {
+                    g.DrawString(row.Title, title, white, area, left);
+                }
+                g.DrawString(row.Value, value, strong, new RectangleF(0, 0, RowWidth - 6, RowHeight), right);
+            }
+        }
+
+        /// <summary>Iconos dibujados aqui mismo: no hace falta ninguna imagen de Valve.</summary>
+        public static void DrawIcon(Graphics g, string id, RectangleF r, Image roshanIcon)
+        {
+            switch (id)
+            {
+                case MatchTracker.Roshan:
+                    if (roshanIcon != null)
+                        g.DrawImage(roshanIcon, r);
+                    break;
+                case MatchTracker.Tormentor:
+                    // Un cubo, como el del mapa.
+                    PointF c = new PointF(r.X + r.Width / 2, r.Y + r.Height / 2);
+                    PointF[] hex = Polygon(c, r.Width / 2, 6, -90);
+                    Fill(g, new[] { c, hex[5], hex[0], hex[1] }, Color.FromArgb(150, 214, 255));
+                    Fill(g, new[] { c, hex[1], hex[2], hex[3] }, Color.FromArgb(58, 124, 200));
+                    Fill(g, new[] { c, hex[3], hex[4], hex[5] }, Color.FromArgb(92, 166, 236));
+                    break;
+                case "bounty":
+                    Rune(g, r, Color.FromArgb(255, 196, 60));
+                    break;
+                case "water":
+                    Rune(g, r, Color.FromArgb(70, 160, 255));
+                    break;
+                case "power":
+                    Rune(g, r, Color.FromArgb(235, 72, 72));
+                    break;
+                case "wisdom":
+                    PointF center = new PointF(r.X + r.Width / 2, r.Y + r.Height / 2);
+                    PointF[] outer = Polygon(center, r.Width / 2, 5, -90);
+                    PointF[] inner = Polygon(center, r.Width / 5, 5, -54);
+                    PointF[] star = new PointF[10];
+                    for (int i = 0; i < 5; i++)
+                    {
+                        star[i * 2] = outer[i];
+                        star[i * 2 + 1] = inner[i];
+                    }
+                    Fill(g, star, Color.FromArgb(190, 120, 255));
+                    break;
+                case "lotus":
+                    using (SolidBrush petal = new SolidBrush(Color.FromArgb(255, 130, 180)))
+                    using (SolidBrush heart = new SolidBrush(Color.FromArgb(255, 226, 140)))
+                    {
+                        float p = r.Width * 0.42f;
+                        foreach (PointF v in Polygon(new PointF(r.X + r.Width / 2, r.Y + r.Height / 2), r.Width * 0.29f, 5, -90))
+                            g.FillEllipse(petal, v.X - p / 2, v.Y - p / 2, p, p);
+                        g.FillEllipse(heart, r.X + r.Width * 0.36f, r.Y + r.Height * 0.36f, r.Width * 0.28f, r.Height * 0.28f);
+                    }
+                    break;
+                default:
+                    using (SolidBrush dot = new SolidBrush(Muted))
+                        g.FillEllipse(dot, r.X + 6, r.Y + 6, r.Width - 12, r.Height - 12);
+                    break;
+            }
+        }
+
+        private static void Rune(Graphics g, RectangleF r, Color color)
+        {
+            float x = r.X + r.Width / 2, y = r.Y + r.Height / 2;
+            float w = r.Width * 0.38f, h = r.Height / 2;
+            Fill(g, new[] { new PointF(x, y - h), new PointF(x + w, y), new PointF(x, y + h), new PointF(x - w, y) }, color);
+            Fill(g, new[] { new PointF(x, y - h), new PointF(x + w, y), new PointF(x, y) }, Color.FromArgb(90, 255, 255, 255));
+            Fill(g, new[] { new PointF(x, y + h), new PointF(x - w, y), new PointF(x, y) }, Color.FromArgb(70, 0, 0, 0));
+        }
+
+        private static void Fill(Graphics g, PointF[] points, Color color)
+        {
+            using (SolidBrush brush = new SolidBrush(color))
+                g.FillPolygon(brush, points);
+        }
+
+        private static PointF[] Polygon(PointF center, float radius, int sides, float startDegrees)
+        {
+            PointF[] points = new PointF[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                double angle = (startDegrees + 360.0 * i / sides) * Math.PI / 180;
+                points[i] = new PointF(center.X + radius * (float)Math.Cos(angle), center.Y + radius * (float)Math.Sin(angle));
+            }
+            return points;
+        }
+
+        private static GraphicsPath Rounded(RectangleF r, float radius)
+        {
+            float d = radius * 2;
+            GraphicsPath path = new GraphicsPath();
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+    }
+}

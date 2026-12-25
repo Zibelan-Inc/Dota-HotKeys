@@ -171,10 +171,6 @@ namespace Dota_HotKeys.frm
             this.Keys25.Size = new System.Drawing.Size(55, 20);
             this.Keys25.TabIndex = 42;
             this.Keys25.Text = "4";
-            this.Keys25.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys25.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys25.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys25.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel12
             // 
@@ -212,10 +208,6 @@ namespace Dota_HotKeys.frm
             this.Keys24.Size = new System.Drawing.Size(55, 20);
             this.Keys24.TabIndex = 40;
             this.Keys24.Text = "3";
-            this.Keys24.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys24.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys24.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys24.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel13
             // 
@@ -253,10 +245,6 @@ namespace Dota_HotKeys.frm
             this.Keys23.Size = new System.Drawing.Size(55, 20);
             this.Keys23.TabIndex = 38;
             this.Keys23.Text = "2";
-            this.Keys23.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys23.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys23.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys23.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel5
             // 
@@ -294,10 +282,6 @@ namespace Dota_HotKeys.frm
             this.Keys22.Size = new System.Drawing.Size(55, 20);
             this.Keys22.TabIndex = 36;
             this.Keys22.Text = "1";
-            this.Keys22.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys22.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys22.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys22.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel11
             // 
@@ -334,10 +318,6 @@ namespace Dota_HotKeys.frm
             this.Keys21.ShadowDecoration.Parent = this.Keys21;
             this.Keys21.Size = new System.Drawing.Size(55, 20);
             this.Keys21.TabIndex = 34;
-            this.Keys21.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys21.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys21.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys21.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel9
             // 
@@ -375,10 +355,6 @@ namespace Dota_HotKeys.frm
             this.Keys20.Size = new System.Drawing.Size(55, 20);
             this.Keys20.TabIndex = 32;
             this.Keys20.Text = "TAB";
-            this.Keys20.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys20.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys20.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys20.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel10
             // 
@@ -435,10 +411,6 @@ namespace Dota_HotKeys.frm
             this.Keys19.Size = new System.Drawing.Size(72, 20);
             this.Keys19.TabIndex = 28;
             this.Keys19.Text = "F5";
-            this.Keys19.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys19.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys19.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys19.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel6
             // 
@@ -476,10 +448,6 @@ namespace Dota_HotKeys.frm
             this.Keys18.Size = new System.Drawing.Size(72, 20);
             this.Keys18.TabIndex = 26;
             this.Keys18.Text = "F3";
-            this.Keys18.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys18.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys18.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys18.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel7
             // 
@@ -517,10 +485,6 @@ namespace Dota_HotKeys.frm
             this.Keys17.Size = new System.Drawing.Size(72, 20);
             this.Keys17.TabIndex = 24;
             this.Keys17.Text = "F2";
-            this.Keys17.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys17.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys17.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys17.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel8
             // 
@@ -577,10 +541,6 @@ namespace Dota_HotKeys.frm
             this.Keys16.Size = new System.Drawing.Size(72, 20);
             this.Keys16.TabIndex = 20;
             this.Keys16.Text = "H";
-            this.Keys16.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys16.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys16.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys16.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel4
             // 
@@ -618,10 +578,6 @@ namespace Dota_HotKeys.frm
             this.Keys15.Size = new System.Drawing.Size(72, 20);
             this.Keys15.TabIndex = 18;
             this.Keys15.Text = "A";
-            this.Keys15.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys15.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys15.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys15.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel3
             // 
@@ -658,10 +614,6 @@ namespace Dota_HotKeys.frm
             this.Keys14.ShadowDecoration.Parent = this.Keys14;
             this.Keys14.Size = new System.Drawing.Size(72, 20);
             this.Keys14.TabIndex = 16;
-            this.Keys14.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys14.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys14.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys14.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel2
             // 
@@ -699,10 +651,6 @@ namespace Dota_HotKeys.frm
             this.Keys13.Size = new System.Drawing.Size(72, 20);
             this.Keys13.TabIndex = 14;
             this.Keys13.Text = "F1";
-            this.Keys13.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys13.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys13.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys13.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // guna2Panel1
             // 
@@ -759,10 +707,6 @@ namespace Dota_HotKeys.frm
             this.Keys12.Size = new System.Drawing.Size(45, 45);
             this.Keys12.TabIndex = 10;
             this.Keys12.Text = "N";
-            this.Keys12.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys12.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys12.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys12.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys11
             // 
@@ -778,10 +722,6 @@ namespace Dota_HotKeys.frm
             this.Keys11.Size = new System.Drawing.Size(45, 45);
             this.Keys11.TabIndex = 9;
             this.Keys11.Text = "B";
-            this.Keys11.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys11.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys11.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys11.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys10
             // 
@@ -797,10 +737,6 @@ namespace Dota_HotKeys.frm
             this.Keys10.Size = new System.Drawing.Size(45, 45);
             this.Keys10.TabIndex = 8;
             this.Keys10.Text = "V";
-            this.Keys10.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys10.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys10.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys10.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys9
             // 
@@ -816,10 +752,6 @@ namespace Dota_HotKeys.frm
             this.Keys9.Size = new System.Drawing.Size(45, 45);
             this.Keys9.TabIndex = 6;
             this.Keys9.Text = "C";
-            this.Keys9.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys9.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys9.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys9.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys8
             // 
@@ -835,10 +767,6 @@ namespace Dota_HotKeys.frm
             this.Keys8.Size = new System.Drawing.Size(45, 45);
             this.Keys8.TabIndex = 5;
             this.Keys8.Text = "X";
-            this.Keys8.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys8.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys8.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys8.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys7
             // 
@@ -854,10 +782,6 @@ namespace Dota_HotKeys.frm
             this.Keys7.Size = new System.Drawing.Size(45, 45);
             this.Keys7.TabIndex = 4;
             this.Keys7.Text = "Z";
-            this.Keys7.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys7.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys7.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys7.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // uI_LabelMaterial2
             // 
@@ -902,10 +826,6 @@ namespace Dota_HotKeys.frm
             this.Keys6.Size = new System.Drawing.Size(45, 45);
             this.Keys6.TabIndex = 5;
             this.Keys6.Text = "R";
-            this.Keys6.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys6.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys6.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys6.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys5
             // 
@@ -921,10 +841,6 @@ namespace Dota_HotKeys.frm
             this.Keys5.Size = new System.Drawing.Size(45, 45);
             this.Keys5.TabIndex = 4;
             this.Keys5.Text = "F";
-            this.Keys5.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys5.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys5.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys5.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys4
             // 
@@ -940,10 +856,6 @@ namespace Dota_HotKeys.frm
             this.Keys4.Size = new System.Drawing.Size(45, 45);
             this.Keys4.TabIndex = 3;
             this.Keys4.Text = "D";
-            this.Keys4.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys4.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys4.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys4.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys3
             // 
@@ -959,10 +871,6 @@ namespace Dota_HotKeys.frm
             this.Keys3.Size = new System.Drawing.Size(45, 45);
             this.Keys3.TabIndex = 2;
             this.Keys3.Text = "E";
-            this.Keys3.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys3.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys3.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys3.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys2
             // 
@@ -978,10 +886,6 @@ namespace Dota_HotKeys.frm
             this.Keys2.Size = new System.Drawing.Size(45, 45);
             this.Keys2.TabIndex = 1;
             this.Keys2.Text = "W";
-            this.Keys2.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys2.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys2.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys2.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // Keys1
             // 
@@ -997,10 +901,6 @@ namespace Dota_HotKeys.frm
             this.Keys1.Size = new System.Drawing.Size(45, 45);
             this.Keys1.TabIndex = 0;
             this.Keys1.Text = "Q";
-            this.Keys1.Click += new System.EventHandler(this.Abilities_Click);
-            this.Keys1.MouseClick += new System.Windows.Forms.MouseEventHandler(this.Key_MouseClick);
-            this.Keys1.MouseLeave += new System.EventHandler(this.Key_MouseLeave);
-            this.Keys1.PreviewKeyDown += new System.Windows.Forms.PreviewKeyDownEventHandler(this.Key_KeyDown);
             // 
             // uI_LabelMaterial1
             // 
@@ -1022,7 +922,6 @@ namespace Dota_HotKeys.frm
             this.Controls.Add(this.PanelContainer);
             this.Name = "Settings1";
             this.Size = new System.Drawing.Size(775, 408);
-            this.Load += new System.EventHandler(this.Settings1_Load);
             this.PanelContainer.ResumeLayout(false);
             this.PanelContainer.PerformLayout();
             this.guna2Panel12.ResumeLayout(false);

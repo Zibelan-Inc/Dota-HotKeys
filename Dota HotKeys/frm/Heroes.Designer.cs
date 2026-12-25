@@ -2196,7 +2196,6 @@ namespace Dota_HotKeys.frm
             this.Controls.Add(this.pictureBox1);
             this.Name = "Heroes";
             this.Size = new System.Drawing.Size(1044, 547);
-            this.Load += new System.EventHandler(this.Heroes_Load);
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox1)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.button1)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.button2)).EndInit();

@@ -1,14 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.IO;
-using System.Windows.Forms;
-using System.Drawing;
+using System;
 
 namespace Dota_HotKeys.Class
 {
+    /// <summary>
+    /// Formato antiguo de Settings.dat. Solo se conserva para recuperar las teclas
+    /// de versiones anteriores; los ajustes de ahora estan en AppSettings.
+    /// </summary>
     [Serializable]
     public class Confi
     {

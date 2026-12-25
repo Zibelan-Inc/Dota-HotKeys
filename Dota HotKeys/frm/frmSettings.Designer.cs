@@ -59,8 +59,8 @@ namespace Dota_HotKeys
             AdvancedHotkeys.TabIndex = 48;
             AdvancedHotkeys.Text = "TO ADVANCED HOTKEYS";
             AdvancedHotkeys.Click += new System.EventHandler(this.AdvancedHotkeys_Click);
-            AdvancedHotkeys.MouseLeave += new System.EventHandler(this.AdvancedHotkeys_MouseLeave);
-            AdvancedHotkeys.MouseMove += new System.Windows.Forms.MouseEventHandler(this.AdvancedHotkeys_MouseMove);
+            AdvancedHotkeys.MouseLeave += new System.EventHandler(this.Link_MouseLeave);
+            AdvancedHotkeys.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Link_MouseMove);
             // 
             // ResetHotkeys
             // 
@@ -75,8 +75,8 @@ namespace Dota_HotKeys
             ResetHotkeys.TabIndex = 47;
             ResetHotkeys.Text = "RESET HOTKEYS...";
             ResetHotkeys.Click += new System.EventHandler(this.ResetHotkeys_Click);
-            ResetHotkeys.MouseLeave += new System.EventHandler(this.ResetHotkeys_MouseLeave);
-            ResetHotkeys.MouseMove += new System.Windows.Forms.MouseEventHandler(this.ResetHotkeys_MouseMove);
+            ResetHotkeys.MouseLeave += new System.EventHandler(this.Link_MouseLeave);
+            ResetHotkeys.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Link_MouseMove);
             // 
             // PanelTop
             // 
@@ -182,7 +182,7 @@ namespace Dota_HotKeys
             this.Name = "frmSettings";
             this.ShowIcon = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "frmSettings";
+            this.Text = "Dota HotKeys";
             this.Load += new System.EventHandler(this.frmSettings_Load);
             this.PanelTop.ResumeLayout(false);
             this.PanelTop.PerformLayout();

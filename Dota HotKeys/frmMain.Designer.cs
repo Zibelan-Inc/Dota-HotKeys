@@ -35,6 +35,7 @@ namespace Dota_HotKeys
             this.PanelTop = new Guna.UI2.WinForms.Guna2Panel();
             this.buttonLog = new Guna.UI2.WinForms.Guna2Button();
             this.buttonHeroes = new Guna.UI2.WinForms.Guna2Button();
+            this.buttonTimers = new Guna.UI2.WinForms.Guna2Button();
             this.OpenSettings = new System.Windows.Forms.PictureBox();
             this.MiniBox = new Guna.UI2.WinForms.Guna2ControlBox();
             this.CloseBox = new Guna.UI2.WinForms.Guna2ControlBox();
@@ -52,6 +53,7 @@ namespace Dota_HotKeys
             // PanelTop
             // 
             this.PanelTop.BackColor = System.Drawing.Color.Transparent;
+            this.PanelTop.Controls.Add(this.buttonTimers);
             this.PanelTop.Controls.Add(this.buttonLog);
             this.PanelTop.Controls.Add(this.buttonHeroes);
             this.PanelTop.Controls.Add(this.OpenSettings);
@@ -91,6 +93,32 @@ namespace Dota_HotKeys
             this.buttonLog.Click += new System.EventHandler(this.Menu_Click);
             this.buttonLog.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
             this.buttonLog.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
+            // 
+            // buttonTimers
+            // 
+            this.buttonTimers.CheckedState.Parent = this.buttonTimers;
+            this.buttonTimers.CustomImages.Parent = this.buttonTimers;
+            this.Transition.SetDecoration(this.buttonTimers, Guna.UI2.AnimatorNS.DecorationType.None);
+            this.buttonTimers.FillColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.Font = new System.Drawing.Font("Segoe UI Emoji", 8.25F, System.Drawing.FontStyle.Bold);
+            this.buttonTimers.ForeColor = System.Drawing.Color.Gray;
+            this.buttonTimers.HoverState.BorderColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.HoverState.CustomBorderColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.HoverState.FillColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.HoverState.Parent = this.buttonTimers;
+            this.buttonTimers.Location = new System.Drawing.Point(404, 0);
+            this.buttonTimers.Name = "buttonTimers";
+            this.buttonTimers.PressedColor = System.Drawing.Color.Transparent;
+            this.buttonTimers.PressedDepth = 0;
+            this.buttonTimers.ShadowDecoration.Color = System.Drawing.Color.Transparent;
+            this.buttonTimers.ShadowDecoration.Parent = this.buttonTimers;
+            this.buttonTimers.Size = new System.Drawing.Size(94, 45);
+            this.buttonTimers.TabIndex = 57;
+            this.buttonTimers.Text = "TIMERS";
+            this.buttonTimers.TextOffset = new System.Drawing.Point(-14, -1);
+            this.buttonTimers.Click += new System.EventHandler(this.Menu_Click);
+            this.buttonTimers.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
+            this.buttonTimers.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
             // 
             // buttonHeroes
             // 
@@ -238,8 +266,8 @@ namespace Dota_HotKeys
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "frmMain";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Form1";
-            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.frmMain_FormClosing);
+            this.Text = "Dota HotKeys";
+            this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.frmMain_FormClosed);
             this.Load += new System.EventHandler(this.frmMain_Load);
             this.PanelTop.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.OpenSettings)).EndInit();
@@ -260,6 +288,7 @@ namespace Dota_HotKeys
         public Guna.UI2.WinForms.Guna2Transition Transition;
         private Guna.UI2.WinForms.Guna2Button buttonHeroes;
         private Guna.UI2.WinForms.Guna2Button buttonLog;
+        private Guna.UI2.WinForms.Guna2Button buttonTimers;
         public Guna.UI2.WinForms.Guna2Panel PanelContainer;
         private System.Windows.Forms.NotifyIcon notifyIcon1;
     }

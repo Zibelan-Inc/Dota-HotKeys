@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Web.Script.Serialization;
+
+namespace Dota_HotKeys.Timers
+{
+    /// <summary>
+    /// Objetivo que sale a horas fijas de la partida (runas, lotos...).
+    /// Todos los tiempos estan en segundos del reloj de la partida.
+    /// </summary>
+    public sealed class ScheduledObjective
+    {
+        public string Id { get; set; }
+        public string NameEs { get; set; }
+        public string NameEn { get; set; }
+        /// <summary>Primera aparicion.</summary>
+        public int First { get; set; }
+        /// <summary>Cada cuanto se repite. 0 = solo una vez.</summary>
+        public int Interval { get; set; }
+        /// <summary>Ultima aparicion. 0 = sin limite.</summary>
+        public int Last { get; set; }
+        /// <summary>Valores para Turbo; 0 = igual que en una partida normal.</summary>
+        public int TurboFirst { get; set; }
+        public int TurboInterval { get; set; }
+
+        /// <summary>Hora de la proxima aparicion, o null si ya no habra mas.</summary>
+        public int? NextSpawn(int clock, bool turbo)
+        {
+            int first = turbo && TurboFirst > 0 ? TurboFirst : First;
+            int interval = turbo && TurboInterval > 0 ? TurboInterval : Interval;
+            int next;
+            if (clock <= first)
+            {
+                next = first;
+            }
+            else if (interval <= 0)
+            {
+                return null;
+            }
+            else
+            {
+                int rounds = (clock - first + interval - 1) / interval;
+                next = first + rounds * interval;
+            }
+            if (Last > 0 && next > Last)
+                return null;
+            return next;
+        }
+    }
+
+    /// <summary>Tiempos de Roshan y el Tormentor en un modo de juego.</summary>
+    public sealed class BossTimings
+    {
+        public int RoshanRespawnMin { get; set; }
+        public int RoshanRespawnMax { get; set; }
+        /// <summary>Segundos que se restan por cada vez que Roshan ya murio.</summary>
+        public int RoshanReductionPerKill { get; set; }
+        /// <summary>El minimo de reaparicion nunca baja de aqui.</summary>
+        public int RoshanRespawnFloor { get; set; }
+        public int AegisDuration { get; set; }
+        public int TormentorFirst { get; set; }
+        public int TormentorRespawn { get; set; }
+
+        /// <summary>
+        /// Ventana de reaparicion, en segundos desde la muerte.
+        /// kills = muertes totales contando la ultima.
+        /// </summary>
+        public void RoshanWindow(int kills, out int min, out int max)
+        {
+            int width = RoshanRespawnMax - RoshanRespawnMin;
+            int reduction = Math.Max(0, kills - 1) * RoshanReductionPerKill;
+            min = Math.Max(RoshanRespawnFloor, RoshanRespawnMin - reduction);
+            max = min + width;
+        }
+
+        public string Validate()
+        {
+            if (RoshanRespawnMin <= 0 || RoshanRespawnMax < RoshanRespawnMin)
+                return "RoshanRespawnMin / RoshanRespawnMax";
+            if (RoshanReductionPerKill < 0 || RoshanRespawnFloor <= 0 || RoshanRespawnFloor > RoshanRespawnMin)
+                return "RoshanReductionPerKill / RoshanRespawnFloor";
+            if (AegisDuration <= 0)
+                return "AegisDuration";
+            if (TormentorFirst <= 0 || TormentorRespawn <= 0)
+                return "TormentorFirst / TormentorRespawn";
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Tiempos del parche. Se guardan en timings.json para poder corregirlos
+    /// cuando Valve los cambie, sin volver a compilar.
+    /// </summary>
+    public sealed class MatchTimings
+    {
+        public string Patch { get; set; }
+        public BossTimings Normal { get; set; }
+        public BossTimings Turbo { get; set; }
+        /// <summary>Duracion del dia y de la noche.</summary>
+        public int DayLength { get; set; }
+        /// <summary>Roshan no cambia de guarida antes de esta hora.</summary>
+        public int RoshanFirstMove { get; set; }
+        /// <summary>De dia (y al empezar) Roshan esta en la guarida de arriba. El Tormentor, en la otra.</summary>
+        public bool RoshanTopByDay { get; set; }
+        public List<ScheduledObjective> Objectives { get; set; }
+
+        public MatchTimings()
+        {
+            Objectives = new List<ScheduledObjective>();
+        }
+
+        public ScheduledObjective Find(string id)
+        {
+            return Objectives.Find(o => o.Id == id);
+        }
+
+        /// <summary>Lado del mapa en el que esta Roshan a esa hora.</summary>
+        public bool RoshanIsTop(int clock)
+        {
+            bool day = clock < RoshanFirstMove || clock / DayLength % 2 == 0;
+            return day == RoshanTopByDay;
+        }
+
+        /// <summary>El Tormentor sale siempre en el lado contrario a Roshan.</summary>
+        public bool TormentorIsTop(int clock)
+        {
+            bool day = Math.Max(0, clock) / DayLength % 2 == 0;
+            return day != RoshanTopByDay;
+        }
+
+        /// <summary>Lee timings.json; si falta o esta mal, usa los valores de fabrica.</summary>
+        public static MatchTimings Load(string path, out string error)
+        {
+            error = null;
+            try
+            {
+                if (File.Exists(path))
+                {
+                    MatchTimings loaded = new JavaScriptSerializer().Deserialize<MatchTimings>(File.ReadAllText(path));
+                    error = loaded == null ? "archivo vacio" : loaded.Validate();
+                    if (error == null)
+                        return loaded;
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+            return CreateDefault();
+        }
+
+        public string Validate()
+        {
+            if (Normal == null || Turbo == null)
+                return "Normal / Turbo";
+            string bosses = Normal.Validate() ?? Turbo.Validate();
+            if (bosses != null)
+                return bosses;
+            if (DayLength <= 0)
+                return "DayLength";
+            if (Objectives == null)
+                return "Objectives";
+            HashSet<string> ids = new HashSet<string>();
+            foreach (ScheduledObjective o in Objectives)
+            {
+                if (o == null || string.IsNullOrEmpty(o.Id) || !ids.Add(o.Id) || o.First < 0 || o.Interval < 0
+                    || o.TurboFirst < 0 || o.TurboInterval < 0)
+                    return "Objectives: " + (o == null ? "null" : o.Id);
+            }
+            return null;
+        }
+
+        /// <summary>Valores comprobados para el parche 7.42a (diciembre de 2026).</summary>
+        public static MatchTimings CreateDefault()
+        {
+            return new MatchTimings
+            {
+                Patch = "7.42a",
+                DayLength = 5 * 60,
+                RoshanFirstMove = 15 * 60,
+                RoshanTopByDay = true,
+                Normal = new BossTimings
+                {
+                    RoshanRespawnMin = 8 * 60,
+                    RoshanRespawnMax = 11 * 60,
+                    RoshanReductionPerKill = 60,
+                    RoshanRespawnFloor = 5 * 60,
+                    AegisDuration = 5 * 60,
+                    TormentorFirst = 15 * 60,
+                    TormentorRespawn = 10 * 60
+                },
+                Turbo = new BossTimings
+                {
+                    RoshanRespawnMin = 4 * 60,
+                    RoshanRespawnMax = 5 * 60 + 30,
+                    RoshanReductionPerKill = 30,
+                    RoshanRespawnFloor = 2 * 60 + 30,
+                    AegisDuration = 4 * 60,
+                    TormentorFirst = 7 * 60 + 30,
+                    TormentorRespawn = 5 * 60
+                },
+                Objectives = new List<ScheduledObjective>
+                {
+                    new ScheduledObjective { Id = "power",  NameEs = "Runa de poder",     NameEn = "Power rune",    First = 6 * 60, Interval = 2 * 60 },
+                    new ScheduledObjective { Id = "water",  NameEs = "Runa de agua",      NameEn = "Water rune",    First = 2 * 60, Interval = 2 * 60, Last = 4 * 60 },
+                    new ScheduledObjective { Id = "bounty", NameEs = "Runa de recompensa", NameEn = "Bounty rune",  First = 0,      Interval = 4 * 60 },
+                    new ScheduledObjective { Id = "wisdom", NameEs = "Santuario de sabiduría", NameEn = "Wisdom shrine", First = 7 * 60, Interval = 7 * 60 },
+                    new ScheduledObjective { Id = "lotus",  NameEs = "Lotos curativos",   NameEn = "Healing lotus", First = 3 * 60, Interval = 3 * 60, TurboFirst = 90, TurboInterval = 90 }
+                }
+            };
+        }
+    }
+}

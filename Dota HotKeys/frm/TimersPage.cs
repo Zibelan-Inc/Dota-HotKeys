@@ -1,0 +1,352 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+using Dota_HotKeys.Class;
+using Dota_HotKeys.Overlay;
+using Dota_HotKeys.Properties;
+using Dota_HotKeys.Timers;
+using Guna.UI2.WinForms;
+
+namespace Dota_HotKeys.frm
+{
+    /// <summary>Pestana TIMERS: partida en curso, que avisar y como.</summary>
+    public sealed class TimersPage : UserControl
+    {
+        private readonly AppCore _core = AppCore.Current;
+        private readonly Dictionary<string, Label> _times = new Dictionary<string, Label>();
+        private readonly ToolTip _tips = new ToolTip();
+        private Label _clock, _state, _connection;
+        private Guna2Button _connect, _place, _turbo;
+
+        public TimersPage()
+        {
+            BackColor = Ui.Back;
+            Size = new Size(1044, 547);
+            SuspendLayout();
+            BuildMatch();
+            BuildObjectives();
+            BuildOptions();
+            BuildConnection();
+            ResumeLayout(false);
+
+            _core.Ticked += RefreshMatch;
+            RefreshConnection();
+            RefreshMatch();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _core.Ticked -= RefreshMatch;
+                if (AppCore.Current != null && _core.PlacingOverlay)
+                    _core.PlacingOverlay = false;
+                _tips.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        // ---- Partida ----
+
+        private void BuildMatch()
+        {
+            Ui.Heading(this, Txt.Get("PARTIDA", "MATCH"), 40, 24);
+            _clock = Ui.Label(this, "--:--", 34, 40, 30f, Color.White, true);
+            _state = Ui.Label(this, "", 40, 100, 9f, Ui.Muted, false);
+
+            Ui.Button(this, Txt.Get("Roshan muerto", "Roshan killed"), 40, 132, 140, () => _core.MarkRoshan());
+            Ui.Button(this, Txt.Get("Deshacer", "Undo"), 188, 132, 80, () => _core.Session.Tracker.UndoRoshan());
+            Ui.Button(this, Txt.Get("Tormentor muerto", "Tormentor killed"), 40, 166, 140, () => _core.MarkTormentor());
+            Ui.Button(this, Txt.Get("Deshacer", "Undo"), 188, 166, 80, () => _core.Session.Tracker.UndoTormentor());
+
+            Ui.Heading(this, Txt.Get("SIN CONEXIÓN CON DOTA", "WITHOUT DOTA CONNECTION"), 40, 218);
+            Ui.Label(this, Txt.Get("Pulsa el botón cuando suene el cuerno (0:00).", "Press the button when the horn sounds (0:00)."), 40, 238, 8.25f, Ui.Muted, false);
+            Ui.Button(this, Txt.Get("Empezar en 0:00", "Start at 0:00"), 40, 260, 140, () => _core.Session.StartManual(0));
+            Ui.Button(this, "-5 s", 188, 260, 38, () => Adjust(-5));
+            Ui.Button(this, "+5 s", 230, 260, 38, () => Adjust(5));
+            Ui.Button(this, "-1 min", 40, 294, 66, () => Adjust(-60));
+            Ui.Button(this, "+1 min", 114, 294, 66, () => Adjust(60));
+            Ui.Button(this, Txt.Get("Parar", "Stop"), 188, 294, 80, StopManual);
+        }
+
+        private void Adjust(int seconds)
+        {
+            _core.Session.AdjustManual(seconds);
+        }
+
+        private void StopManual()
+        {
+            if (_core.Session.Manual)
+                _core.Session.StopManual();
+        }
+
+        private void RefreshMatch()
+        {
+            MatchSession session = _core.Session;
+            bool clockKnown = session.Live && !session.RoshanOnly;
+            SetText(_clock, clockKnown ? GameClock.Format(session.Clock.Seconds) : "--:--");
+            string state;
+            if (session.RoshanOnly)
+                state = Txt.Get("Contando solo a Roshan", "Counting Roshan only");
+            else if (session.Live)
+                state = (session.Manual ? Txt.Get("Reloj a mano", "Manual clock") : Txt.Get("Datos del juego", "Live from Dota"))
+                    + (session.Tracker.Turbo ? " · Turbo" : "")
+                    + (session.Clock.Running ? "" : Txt.Get(" · en pausa", " · paused"));
+            else if (session.Connected)
+                state = Txt.Get("Dota conectado, sin partida", "Dota connected, no match");
+            else
+                state = Txt.Get("Esperando a Dota", "Waiting for Dota");
+            SetText(_state, state);
+
+            Dictionary<string, ObjectiveStatus> statuses = new Dictionary<string, ObjectiveStatus>();
+            if (session.Live)
+            {
+                foreach (ObjectiveStatus status in session.Tracker.GetStatuses(session.Clock.Seconds))
+                    statuses[status.Id] = status;
+            }
+            foreach (KeyValuePair<string, Label> pair in _times)
+            {
+                ObjectiveStatus status;
+                bool show = statuses.TryGetValue(pair.Key, out status) && (clockKnown || pair.Key == MatchTracker.Roshan);
+                SetText(pair.Value, show ? ObjectiveTexts.Value(status) : "");
+                if (show)
+                    pair.Value.ForeColor = status.Phase == ObjectivePhase.Waiting || status.Phase == ObjectivePhase.Unknown ? Color.White : OverlayRenderer.PhaseColor(status.Phase);
+            }
+            string place = _core.PlacingOverlay ? Txt.Get("Listo", "Done") : Txt.Get("Mover el aviso", "Move overlay");
+            if (_place.Text != place)
+                _place.Text = place;
+        }
+
+        /// <summary>Cambiar un texto igual repinta para nada, y parpadea.</summary>
+        private static void SetText(Label label, string text)
+        {
+            if (label.Text != text)
+                label.Text = text;
+        }
+
+        // ---- Que avisar ----
+
+        private void BuildObjectives()
+        {
+            const int x = 320;
+            Ui.Heading(this, Txt.Get("AVISAR DE", "WARN ABOUT"), x, 24);
+            Label always = Ui.Label(this, Txt.Get("Siempre a la vista", "Always visible"), x + 256, 24, 8.25f, Ui.Muted, false);
+            _tips.SetToolTip(always, Txt.Get("Apagado: solo aparece cuando está a punto de salir.", "Off: only shows up when it is about to spawn."));
+
+            List<string> ids = new List<string> { MatchTracker.Roshan, MatchTracker.Tormentor };
+            foreach (ScheduledObjective o in _core.Timings.Objectives)
+                ids.Add(o.Id);
+
+            int y = 50;
+            foreach (string item in ids)
+            {
+                string id = item;
+                Ui.Toggle(this, x, y + 4, _core.Settings.Objectives.Contains(id), on => SetMember(_core.Settings.Objectives, id, on));
+                PictureBox icon = new PictureBox { Location = new Point(x + 44, y + 2), Size = new Size(24, 24), BackColor = Color.Transparent };
+                icon.Paint += (s, e) =>
+                {
+                    e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    OverlayRenderer.DrawIcon(e.Graphics, id, new RectangleF(1, 1, 21, 21), Resources.icon_roshan);
+                };
+                Controls.Add(icon);
+                Ui.Label(this, ObjectiveTexts.Name(id, _core.Timings), x + 74, y + 5, 9f, Color.White, false);
+                _times[id] = Ui.Label(this, "", x + 222, y + 4, 9.75f, Color.White, true);
+                Ui.Toggle(this, x + 288, y + 4, _core.Settings.AlwaysVisible.Contains(id), on => SetMember(_core.Settings.AlwaysVisible, id, on));
+                y += 34;
+            }
+
+            Ui.Label(this, Txt.Get("Avisar", "Warn"), x, y + 14, 9f, Color.White, false);
+            NumericUpDown seconds = new NumericUpDown
+            {
+                Location = new Point(x + 52, y + 11),
+                Size = new Size(52, 24),
+                Minimum = 5,
+                Maximum = 120,
+                Increment = 5,
+                Value = _core.Settings.WarnSeconds,
+                BackColor = Ui.Field,
+                ForeColor = Color.White,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9f)
+            };
+            seconds.ValueChanged += (s, e) => { _core.Settings.WarnSeconds = (int)seconds.Value; Apply(); };
+            Controls.Add(seconds);
+            Ui.Label(this, Txt.Get("segundos antes", "seconds before"), x + 110, y + 14, 9f, Color.White, false);
+
+            Ui.Label(this, "Turbo", x, y + 50, 9f, Color.White, false);
+            _turbo = Ui.Button(this, TurboText(), x + 52, y + 46, 110, NextTurbo);
+            Ui.Label(this, Txt.Get("Tiempos del parche ", "Timings for patch ") + _core.Timings.Patch, x, y + 86, 8.25f, Ui.Muted, false);
+        }
+
+        private void SetMember(List<string> list, string id, bool on)
+        {
+            list.Remove(id);
+            if (on)
+                list.Add(id);
+            Apply();
+        }
+
+        private void Apply()
+        {
+            _core.ApplyTimerSettings();
+            _core.SaveSettings();
+        }
+
+        private string TurboText()
+        {
+            switch (_core.Settings.Turbo)
+            {
+                case "on": return Txt.Get("Sí", "On");
+                case "off": return "No";
+                default: return Txt.Get("Automático", "Automatic");
+            }
+        }
+
+        private void NextTurbo()
+        {
+            string now = _core.Settings.Turbo;
+            _core.Settings.Turbo = now == "auto" ? "on" : now == "on" ? "off" : "auto";
+            _turbo.Text = TurboText();
+            Apply();
+        }
+
+        // ---- Como avisar ----
+
+        private void BuildOptions()
+        {
+            const int x = 700;
+            AppSettings s = _core.Settings;
+            Ui.Heading(this, Txt.Get("EN PANTALLA", "ON SCREEN"), x, 24);
+            Ui.Option(this, Txt.Get("Mostrar el aviso", "Show overlay"), x, 50, s.OverlayEnabled, on => { s.OverlayEnabled = on; _core.SaveSettings(); });
+            Ui.Option(this, Txt.Get("Solo con Dota delante", "Only while Dota is in front"), x, 78, s.OverlayOnlyInDota, on => { s.OverlayOnlyInDota = on; _core.SaveSettings(); });
+            Ui.Option(this, Txt.Get("Voz", "Voice"), x, 106, s.Voice, on => { s.Voice = on; _core.SaveSettings(); });
+            Ui.Option(this, Txt.Get("Sonido", "Sound"), x + 110, 106, s.Sound, on => { s.Sound = on; _core.SaveSettings(); });
+
+            _place = Ui.Button(this, Txt.Get("Mover el aviso", "Move overlay"), x, 140, 140, () => _core.PlacingOverlay = !_core.PlacingOverlay);
+            _tips.SetToolTip(_place, Txt.Get("Arrastra el aviso con el ratón y pulsa Listo.", "Drag the overlay with the mouse, then press Done."));
+            Ui.Button(this, "A-", x + 148, 140, 38, () => Resize(-0.1));
+            Ui.Button(this, "A+", x + 190, 140, 38, () => Resize(0.1));
+
+            Ui.Heading(this, Txt.Get("ATAJOS", "HOTKEYS"), x, 192);
+            int y = 214;
+            KeyRow(x, y, Txt.Get("Roshan muerto", "Roshan killed"), AppSettings.RoshanKey);
+            KeyRow(x, y + 30, Txt.Get("Tormentor muerto", "Tormentor killed"), AppSettings.TormentorKey);
+            KeyRow(x, y + 60, Txt.Get("Ver u ocultar el aviso", "Show or hide overlay"), AppSettings.OverlayKey);
+            KeyRow(x, y + 90, Txt.Get("Reloj a 0:00", "Clock to 0:00"), AppSettings.ClockKey);
+            KeyRow(x, y + 120, Txt.Get("Ver u ocultar el programa", "Show or hide this window"), AppSettings.WindowKey);
+        }
+
+        private new void Resize(double step)
+        {
+            _core.Settings.OverlayScale = Math.Round(Math.Max(0.7, Math.Min(2, _core.Settings.OverlayScale + step)), 1);
+            _core.SaveSettings();
+            if (_core.PlacingOverlay)
+                _core.PlacingOverlay = true;
+        }
+
+        private void KeyRow(int x, int y, string text, string name)
+        {
+            Ui.Label(this, text, x, y + 5, 9f, Color.White, false);
+            Guna2Button key = Ui.Button(this, _core.Settings.AppKey(name), x + 186, y, 110, null);
+            _tips.SetToolTip(key, Txt.Get("Clic y pulsa la tecla. Supr la quita.", "Click and press the key. Delete clears it."));
+            KeyCapture.Attach(key, name, false, value =>
+            {
+                _core.Settings.AppKeys[name] = value;
+                _core.SaveSettings();
+            });
+        }
+
+        // ---- Conexion ----
+
+        private void BuildConnection()
+        {
+            Ui.Heading(this, Txt.Get("CONEXIÓN CON DOTA", "DOTA CONNECTION"), 40, 424);
+            _connect = Ui.Button(this, "", 40, 448, 228, Connect);
+            _connection = Ui.Label(this, "", 320, 424, 9f, Ui.Muted, false);
+            _connection.MaximumSize = new Size(560, 0);
+            Ui.Button(this, Txt.Get("Copiar opción", "Copy option"), 886, 448, 110, CopyOption);
+        }
+
+        private void RefreshConnection()
+        {
+            string dota = _core.DotaFolder;
+            bool installed = dota != null && GsiInstaller.IsInstalled(dota, _core.Settings.GsiPort, _core.Settings.GsiToken);
+            _connect.Text = installed ? Txt.Get("Desconectar", "Disconnect") : Txt.Get("Conectar con Dota", "Connect to Dota");
+
+            string text;
+            if (_core.GsiError != null)
+                text = Txt.Get("No se puede escuchar en el puerto ", "Cannot listen on port ") + _core.Settings.GsiPort + ": " + _core.GsiError;
+            else if (installed)
+                text = Txt.Get(
+                    "Archivo creado en la carpeta de Dota. Falta un paso, una sola vez: en Steam, clic derecho en Dota 2 > Propiedades > Parámetros de lanzamiento, pega " + GsiInstaller.LaunchOption + " y reinicia Dota. En Vídeo, usa \"Ventana sin bordes\".",
+                    "File created in the Dota folder. One step left, only once: in Steam, right-click Dota 2 > Properties > Launch options, paste " + GsiInstaller.LaunchOption + " and restart Dota. In Video, use \"Borderless window\".");
+            else if (dota == null)
+                text = Txt.Get("No encuentro Dota 2. Pulsa el botón y elige la carpeta \"dota 2 beta\".", "Dota 2 not found. Press the button and pick the \"dota 2 beta\" folder.");
+            else
+                text = Txt.Get(
+                    "El reloj y la muerte de Roshan llegarán solos del juego, por la vía que ofrece Valve (Game State Integration). No se lee la memoria del juego.",
+                    "The clock and Roshan kills will come from the game itself, through Valve's Game State Integration. Game memory is never read.");
+            _connection.Text = text;
+        }
+
+        private void Connect()
+        {
+            AppSettings s = _core.Settings;
+            try
+            {
+                string dota = _core.DotaFolder;
+                if (dota == null)
+                {
+                    dota = AskFolder();
+                    if (dota == null)
+                        return;
+                    s.DotaFolder = dota;
+                }
+                if (GsiInstaller.IsInstalled(dota, s.GsiPort, s.GsiToken))
+                {
+                    GsiInstaller.Uninstall(dota);
+                    AppLog.Add(Txt.Get("Conexión con Dota quitada", "Dota connection removed"));
+                }
+                else
+                {
+                    AppLog.Add(Txt.Get("Creado ", "Created ") + GsiInstaller.Install(dota, s.GsiPort, s.GsiToken));
+                }
+                _core.SaveSettings();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error(Txt.Get("conectar con Dota", "connecting to Dota"), ex);
+                MessageBox.Show(this, ex.Message, "Dota HotKeys", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            RefreshConnection();
+        }
+
+        private string AskFolder()
+        {
+            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
+            {
+                dialog.Description = Txt.Get("Elige la carpeta \"dota 2 beta\" (dentro de steamapps\\common).", "Pick the \"dota 2 beta\" folder (inside steamapps\\common).");
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                    return null;
+                if (GsiInstaller.IsDota(dialog.SelectedPath))
+                    return dialog.SelectedPath;
+            }
+            MessageBox.Show(this, Txt.Get("Ahí no está Dota 2.", "Dota 2 is not there."), "Dota HotKeys", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return null;
+        }
+
+        private void CopyOption()
+        {
+            try
+            {
+                Clipboard.SetText(GsiInstaller.LaunchOption);
+            }
+            catch (Exception ex)
+            {
+                // Otro programa tiene el portapapeles ocupado.
+                AppLog.Error(Txt.Get("portapapeles", "clipboard"), ex);
+            }
+        }
+    }
+}

@@ -1,0 +1,31 @@
+{
+  "Patch": "7.42a",
+  "DayLength": 300,
+  "RoshanFirstMove": 900,
+  "RoshanTopByDay": true,
+  "Normal": {
+    "RoshanRespawnMin": 480,
+    "RoshanRespawnMax": 660,
+    "RoshanReductionPerKill": 60,
+    "RoshanRespawnFloor": 300,
+    "AegisDuration": 300,
+    "TormentorFirst": 900,
+    "TormentorRespawn": 600
+  },
+  "Turbo": {
+    "RoshanRespawnMin": 240,
+    "RoshanRespawnMax": 330,
+    "RoshanReductionPerKill": 30,
+    "RoshanRespawnFloor": 150,
+    "AegisDuration": 240,
+    "TormentorFirst": 450,
+    "TormentorRespawn": 300
+  },
+  "Objectives": [
+    { "Id": "power", "NameEs": "Runa de poder", "NameEn": "Power rune", "First": 360, "Interval": 120 },
+    { "Id": "water", "NameEs": "Runa de agua", "NameEn": "Water rune", "First": 120, "Interval": 120, "Last": 240 },
+    { "Id": "bounty", "NameEs": "Runa de recompensa", "NameEn": "Bounty rune", "First": 0, "Interval": 240 },
+    { "Id": "wisdom", "NameEs": "Santuario de sabiduría", "NameEn": "Wisdom shrine", "First": 420, "Interval": 420 },
+    { "Id": "lotus", "NameEs": "Lotos curativos", "NameEn": "Healing lotus", "First": 180, "Interval": 180, "TurboFirst": 90, "TurboInterval": 90 }
+  ]
+}

@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Formatters.Binary;
+using System.Web.Script.Serialization;
+
+namespace Dota_HotKeys.Class
+{
+    /// <summary>
+    /// Ajustes del programa, en %AppData%\Dota HotKeys\settings.json. La primera vez
+    /// recupera las teclas del Settings.dat de las versiones anteriores.
+    /// </summary>
+    public sealed class AppSettings
+    {
+        public const string RoshanKey = "Roshan";
+        public const string TormentorKey = "Tormentor";
+        public const string OverlayKey = "Overlay";
+        public const string WindowKey = "Window";
+        public const string ClockKey = "Clock";
+
+        /// <summary>Teclas de Dota: Keys1..Keys41, mas Keys42..Keys46 para los combos.</summary>
+        public Dictionary<string, string> Keys { get; set; }
+        /// <summary>Atajos propios del programa.</summary>
+        public Dictionary<string, string> AppKeys { get; set; }
+        public bool AutoDelivery { get; set; }
+        /// <summary>Encendidos de fabrica; se apagan en la pagina de cada heroe.</summary>
+        public bool MacrosEnabled { get; set; }
+        /// <summary>"es", "en" o vacio para usar el idioma de Windows.</summary>
+        public string Language { get; set; }
+
+        public bool GsiEnabled { get; set; }
+        public int GsiPort { get; set; }
+        public string GsiToken { get; set; }
+        /// <summary>Carpeta "dota 2 beta" elegida a mano, si no se encontro sola.</summary>
+        public string DotaFolder { get; set; }
+
+        public List<string> Objectives { get; set; }
+        /// <summary>Los que se ven siempre; el resto solo aparece al acercarse.</summary>
+        public List<string> AlwaysVisible { get; set; }
+        public int WarnSeconds { get; set; }
+        /// <summary>"auto", "on" u "off".</summary>
+        public string Turbo { get; set; }
+        /// <summary>Notas del jugador para cada heroe.</summary>
+        public Dictionary<string, string> HeroNotes { get; set; }
+        public bool Sound { get; set; }
+        public bool Voice { get; set; }
+
+        public bool OverlayEnabled { get; set; }
+        /// <summary>Ver el aviso solo con Dota en primer plano.</summary>
+        public bool OverlayOnlyInDota { get; set; }
+        /// <summary>Posicion como fraccion de la ventana del juego (0 a 1).</summary>
+        public double OverlayX { get; set; }
+        public double OverlayY { get; set; }
+        public double OverlayScale { get; set; }
+        public double OverlayOpacity { get; set; }
+
+        [ScriptIgnore]
+        public string FilePath { get; private set; }
+
+        public AppSettings()
+        {
+            Keys = new Dictionary<string, string>();
+            AppKeys = new Dictionary<string, string>();
+            HeroNotes = new Dictionary<string, string>();
+            Language = "";
+            Turbo = "auto";
+            MacrosEnabled = true;
+            GsiEnabled = true;
+            GsiPort = 47010;
+            WarnSeconds = 30;
+            Sound = true;
+            Voice = true;
+            OverlayEnabled = true;
+            OverlayOnlyInDota = true;
+            // Encima del minimapa, donde el programa ponia antes el aviso de Roshan.
+            OverlayX = 0.005;
+            OverlayY = 0.72;
+            OverlayScale = 1.0;
+            OverlayOpacity = 0.92;
+        }
+
+        public static string DefaultFolder
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dota HotKeys"); }
+        }
+
+        public static Dictionary<string, string> DefaultKeys()
+        {
+            string[] values =
+            {
+                "Q", "W", "E", "D", "F", "R",               // 1-6   habilidades
+                "Z", "X", "C", "V", "B", "N",               // 7-12  objetos
+                "F1", "", "A", "H",                         // 13-16 unidades
+                "F2", "F3", "F5",                           // 17-19 mensajero y compra rapida
+                "Tab", "", "1", "2", "3", "4",              // 20-25 grupos
+                "O", "U", "M", "", "", "S", "", "J", "P", "", "", "", "", "F8", "", "F4", // 26-41 avanzadas
+                "Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5"                         // 42-46 combos
+            };
+            Dictionary<string, string> keys = new Dictionary<string, string>();
+            for (int i = 0; i < values.Length; i++)
+                keys["Keys" + (i + 1)] = values[i];
+            return keys;
+        }
+
+        public static Dictionary<string, string> DefaultAppKeys()
+        {
+            return new Dictionary<string, string>
+            {
+                { WindowKey, "Alt+Home" },
+                { RoshanKey, "Alt+H" },
+                { TormentorKey, "Alt+J" },
+                { OverlayKey, "Alt+K" },
+                { ClockKey, "" }
+            };
+        }
+
+        public string Key(int number)
+        {
+            string value;
+            return Keys.TryGetValue("Keys" + number, out value) ? value ?? "" : "";
+        }
+
+        public string AppKey(string name)
+        {
+            string value;
+            return AppKeys.TryGetValue(name, out value) ? value ?? "" : "";
+        }
+
+        /// <summary>Nombre de la tecla que ya usa ese texto, o null si esta libre.</summary>
+        public string FindConflict(string name, string text)
+        {
+            foreach (KeyValuePair<string, string> pair in Keys)
+            {
+                if (pair.Key != name && HotkeyText.AreSame(pair.Value, text))
+                    return pair.Key;
+            }
+            foreach (KeyValuePair<string, string> pair in AppKeys)
+            {
+                if (pair.Key != name && HotkeyText.AreSame(pair.Value, text))
+                    return pair.Key;
+            }
+            return null;
+        }
+
+        /// <param name="folder">Carpeta de settings.json.</param>
+        /// <param name="legacyFile">Settings.dat antiguo; puede no existir.</param>
+        public static AppSettings Load(string folder, string legacyFile, out string notice)
+        {
+            notice = null;
+            string path = Path.Combine(folder, "settings.json");
+            AppSettings settings = null;
+            if (File.Exists(path))
+            {
+                try
+                {
+                    settings = new JavaScriptSerializer().Deserialize<AppSettings>(File.ReadAllText(path));
+                    if (settings == null)
+                        throw new FormatException(Txt.Get("está vacío", "it is empty"));
+                }
+                catch (Exception ex)
+                {
+                    // No se pisa: el usuario puede querer recuperarlo.
+                    string backup = path + ".bad";
+                    File.Copy(path, backup, true);
+                    notice = Txt.Get("settings.json no se pudo leer (" + ex.Message + "). Copia en " + backup,
+                                     "settings.json could not be read (" + ex.Message + "). Copy at " + backup);
+                }
+            }
+            if (settings == null)
+            {
+                settings = new AppSettings();
+                if (File.Exists(legacyFile))
+                {
+                    try
+                    {
+                        settings.ImportLegacy(legacyFile);
+                        notice = Txt.Get("Teclas recuperadas de " + legacyFile, "Keys imported from " + legacyFile);
+                    }
+                    catch (Exception ex)
+                    {
+                        notice = Txt.Get("No se pudo leer " + legacyFile + ": " + ex.Message, "Could not read " + legacyFile + ": " + ex.Message);
+                    }
+                }
+            }
+            settings.FilePath = path;
+            settings.FillMissing();
+            return settings;
+        }
+
+        /// <summary>Completa lo que falte y corrige valores fuera de rango.</summary>
+        private void FillMissing()
+        {
+            Keys = Merge(Keys, DefaultKeys());
+            AppKeys = Merge(AppKeys, DefaultAppKeys());
+            if (string.IsNullOrEmpty(GsiToken))
+                GsiToken = Guid.NewGuid().ToString("N");
+            if (GsiPort < 1024 || GsiPort > 65535)
+                GsiPort = 47010;
+            if (Objectives == null)
+                Objectives = new List<string> { "roshan", "tormentor", "power", "water", "bounty", "wisdom", "lotus" };
+            if (AlwaysVisible == null)
+                AlwaysVisible = new List<string> { "roshan", "tormentor", "power" };
+            Language = Language ?? "";
+            if (Turbo != "on" && Turbo != "off")
+                Turbo = "auto";
+            HeroNotes = HeroNotes ?? new Dictionary<string, string>();
+            WarnSeconds = Math.Max(5, Math.Min(120, WarnSeconds));
+            OverlayX = Clamp(OverlayX, 0, 1);
+            OverlayY = Clamp(OverlayY, 0, 1);
+            OverlayScale = Clamp(OverlayScale, 0.7, 2);
+            OverlayOpacity = Clamp(OverlayOpacity, 0.3, 1);
+        }
+
+        private static double Clamp(double value, double min, double max)
+        {
+            return double.IsNaN(value) ? min : Math.Max(min, Math.Min(max, value));
+        }
+
+        private static Dictionary<string, string> Merge(Dictionary<string, string> mine, Dictionary<string, string> defaults)
+        {
+            Dictionary<string, string> result = new Dictionary<string, string>(defaults);
+            if (mine != null)
+            {
+                foreach (KeyValuePair<string, string> pair in mine)
+                    result[pair.Key] = pair.Value ?? "";
+            }
+            return result;
+        }
+
+        public void Save()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+            // Se escribe aparte y luego se cambia: un corte de luz no deja el archivo a medias.
+            string temp = FilePath + ".tmp";
+            File.WriteAllText(temp, new JavaScriptSerializer().Serialize(this));
+            if (File.Exists(FilePath))
+                File.Replace(temp, FilePath, null);
+            else
+                File.Move(temp, FilePath);
+        }
+
+        private void ImportLegacy(string file)
+        {
+            Confi old;
+            using (FileStream stream = File.OpenRead(file))
+                old = (Confi)new BinaryFormatter { Binder = new LegacyBinder() }.Deserialize(stream);
+
+            foreach (PropertyInfo property in typeof(Confi).GetProperties())
+            {
+                string value = property.GetValue(old, null) as string;
+                if (property.Name.StartsWith("Keys", StringComparison.Ordinal) && value != null)
+                    Keys[property.Name] = value.Trim();
+            }
+            AutoDelivery = old.AutoDelivery == "True";
+        }
+
+        /// <summary>Solo deja leer la clase Confi: un Settings.dat manipulado no puede crear otra cosa.</summary>
+        private sealed class LegacyBinder : SerializationBinder
+        {
+            public override Type BindToType(string assemblyName, string typeName)
+            {
+                if (typeName == typeof(Confi).FullName)
+                    return typeof(Confi);
+                throw new SerializationException(typeName);
+            }
+        }
+    }
+}
