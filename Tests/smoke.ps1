@@ -138,6 +138,22 @@ $one = Inside 456 147 130 180
 Start-Sleep -Milliseconds 500
 $page = Different $one (Inside 456 147 130 180)
 Write-Host "Pagina del heroe: se mueve el $page % de la foto."
+
+# Con la ventana escondida no debe quedar ningun proceso de WebView2, y al volver sigue el video.
+function Edges() { return @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'Dota HotKeys' }).Count }
+$before = Edges
+Keys 0x12, 0x24   # Alt+Inicio
+for ($i = 0; $i -lt 20 -and (Edges) -gt 0; $i++) { Start-Sleep -Milliseconds 500 }
+$hidden = Edges
+Keys 0x12, 0x24
+Start-Sleep 4
+$one = Inside 456 147 130 180
+Start-Sleep -Milliseconds 500
+$again = Different $one (Inside 456 147 130 180)
+Write-Host "Procesos de WebView2: $before con la ventana, $hidden al esconderla. Al volver se mueve el $again %."
+if ($hidden -gt 0) { throw 'El video sigue en marcha con la ventana escondida.' }
+if ($before -gt 0 -and $again -lt 3) { Shot 'no-vuelve'; throw 'El video no sigue al volver a la ventana.' }
+[Win]::SetForegroundWindow($window) | Out-Null
 Click 451 20; Shot '3-timers'
 
 $before = Overlay

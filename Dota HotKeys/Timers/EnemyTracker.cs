@@ -90,13 +90,16 @@ namespace Dota_HotKeys.Timers
         /// Repasa los usos en orden. La cuenta atras corre mientras falte alguna carga, y
         /// vuelve a empezar con cada una que llega.
         /// </summary>
-        private GlyphState GlyphAt(int clock, MatchTimings timings)
+        /// <param name="emptyAt">Si se da, se cuenta como si a esa hora no tuvieran ninguna.</param>
+        private GlyphState GlyphAt(int clock, MatchTimings timings, int? emptyAt = null)
         {
-            GlyphState s = new GlyphState { Charges = timings.GlyphCharges };
+            GlyphState s = new GlyphState { Charges = emptyAt.HasValue ? 0 : timings.GlyphCharges, NextAt = emptyAt + timings.GlyphRecharge };
             foreach (Use use in _glyphs)
             {
                 if (use.Clock > clock)
                     break;
+                if (use.Clock < emptyAt)
+                    continue;
                 Recharge(s, use.Clock, timings);
                 // Si lo usan cuando creiamos que no tenian, la cuenta iba tarde: empieza ahora.
                 if (s.Charges == 0 || !s.NextAt.HasValue)
@@ -130,7 +133,7 @@ namespace Dota_HotKeys.Timers
         /// Las filas que tienen algo que decir: si el enemigo tiene todas las cargas y
         /// todos los buybacks, ninguna.
         /// </summary>
-        /// <param name="since">Hora desde la que se mira la partida.</param>
+        /// <param name="since">Hora desde la que se ve la partida sin cortes.</param>
         public IEnumerable<ObjectiveStatus> Statuses(int clock, int since, int warn, MatchTimings timings)
         {
             GlyphState glyph = GlyphAt(clock, timings);
@@ -143,10 +146,10 @@ namespace Dota_HotKeys.Timers
                     At = glyph.NextAt,
                     SecondsLeft = left,
                     Count = glyph.Charges,
-                    // Se cuenta desde el maximo, pero Valve no dice con cuantas se empieza, y al
-                    // entrar tarde pudieron gastar alguna antes. Hasta que haya dado tiempo a
-                    // llenarse tienen eso o menos; si salen cero, son cero seguro.
-                    AtMost = glyph.Charges > 0 && _glyphs[0].Clock < Math.Max(0, since) + timings.GlyphCharges * timings.GlyphRecharge,
+                    // Se cuenta desde el maximo, pero Valve no dice con cuantas se empieza, y lo
+                    // que paso sin verlo pudo gastar alguna. Si aun empezando de cero salen las
+                    // mismas, son esas seguro.
+                    AtMost = GlyphAt(clock, timings, Math.Max(0, since)).Charges < glyph.Charges,
                     Phase = glyph.Charges > 0 ? ObjectivePhase.Waiting : left <= warn ? ObjectivePhase.Soon : ObjectivePhase.Chance
                 };
             }

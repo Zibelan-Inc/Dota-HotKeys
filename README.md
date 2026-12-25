@@ -1,6 +1,6 @@
 # Dota HotKeys
 
-Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. También guarda notas por héroe y tiene los macros de siempre, que se pueden apagar.
+Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. También enseña tus notas al elegir héroe, resume cada partida, trae un entrenador de Invoker y tiene los macros de siempre, que se pueden apagar.
 
 ![Aviso en pantalla con Roshan, el Tormentor y dos runas](docs/aviso.png)
 
@@ -19,11 +19,26 @@ Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormen
 | Oleadas con catapulta | A los 5:00 y cada 5 minutos. Desde los 30:00, cada 2:30. |
 | Stackear campamentos | Cada minuto desde el 1:53: los campamentos grandes al segundo 53, los medianos al 54 y los pequeños al 55. |
 
+| Glifo enemigo | Dos cargas, y cada una tarda 6 minutos en volver. |
+| Buyback enemigo | Vuelve a los 8 minutos de usarlo. |
+
 El aviso para stackear sale 10 segundos antes, para que te dé tiempo a llegar. Los segundos se cambian en TIMERS, y ahí también se apaga. Lo que sale a la vez se dice en una sola frase.
 
-En Turbo cambian algunos tiempos. El programa lo deduce del oro pasivo, y también se puede elegir a mano. Valve no publica cuándo salen las catapultas en Turbo: se usan los tiempos normales.
+En Turbo cambian algunos tiempos. El programa lo deduce del oro pasivo, y también se puede elegir a mano. Valve no publica cuándo salen las catapultas en Turbo, ni cuánto tardan ahí el glifo y el buyback: se usan los tiempos normales.
 
 Si Valve cambia los tiempos, basta con corregir `timings.json`, que está al lado del programa. No hace falta volver a compilar.
+
+El glifo y el buyback se cuentan cuando el juego los anuncia, o con un atajo que eliges en TIMERS. El programa no sabe si un enemigo tiene oro para el buyback, solo si ya puede volver a usarlo. Si el primer glifo sale antes del minuto 12, pone "como mucho 1 carga", porque Valve no dice con cuántas se empieza.
+
+## Notas, resumen y entrenador
+
+- **Notas:** escríbelas en la página de cada héroe. Salen a la derecha del juego al elegirlo, y Alt+N las quita y las vuelve a poner.
+- **Resumen:** al acabar la partida enseña tu oro y tus last hits por minuto, comparados con tus últimas 20 partidas. La pestaña **MATCHES** guarda hasta 200, en `%AppData%\Dota HotKeys\matches.json`. No salen de tu PC. Necesita la conexión con Dota.
+- **Entrenador:** la pestaña **INVOKER** propone hechizos y combos para practicar con tus teclas, y cuenta el tiempo y los fallos. No envía nada al juego.
+
+## Fotos animadas
+
+Las fotos y los vídeos de los héroes son los de tu propia instalación de Dota: el programa los lee de ahí y no los incluye. Si no encuentra Dota, usa las fotos fijas de siempre. Para moverlas hace falta [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), que ya viene con Windows 11 y con casi todos los Windows 10.
 
 ## Ponerlo en marcha
 
@@ -42,9 +57,10 @@ Sin ese paso también funciona: pulsa **Empezar en 0:00** cuando suene el cuerno
 | Alt+H | Roshan acaba de morir |
 | Alt+J | El Tormentor acaba de morir |
 | Alt+K | Mostrar u ocultar el aviso |
+| Alt+N | Mostrar u ocultar las notas o el resumen |
 | Alt+Inicio | Mostrar u ocultar la ventana |
 
-Se cambian en TIMERS. Con Dota conectado, el juego avisa solo de la muerte de Roshan. La del Tormentor también debería llegar sola, pero no está comprobado en el parche actual: si no aparece, usa Alt+J.
+Se cambian en TIMERS, donde también puedes poner uno para el glifo y otro para el buyback. Con Dota conectado, el juego avisa solo de la muerte de Roshan. La del Tormentor también debería llegar sola, pero no está comprobado en el parche actual: si no aparece, usa Alt+J.
 
 ## Cuentas y sanciones
 
@@ -56,3 +72,5 @@ Se cambian en TIMERS. Con Dota conectado, el juego avisa solo de la muerte de Ro
 Abre `Dota HotKeys.sln` con Visual Studio 2019 o posterior y .NET Framework 4.7.2. El proyecto `Tests` es un programa de consola: ejecútalo y termina con error si falla alguna prueba.
 
 El macro de Invoker necesita `Invoker_Script.exe` y su carpeta `img` en `Dota HotKeys/Macros/Invoker`. No están en el repositorio; el `.ahk` se compila con AutoHotkey 1.1.
+
+Las DLL de WebView2 que hay en `libs` son de Microsoft, con la licencia de `libs/WebView2-LICENSE.txt`.

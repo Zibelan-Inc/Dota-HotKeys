@@ -107,6 +107,8 @@ namespace Dota_HotKeys.Timers
         public bool Turbo { get; set; }
         /// <summary>Hora desde la que se sigue la partida; lo anterior no se sabe.</summary>
         public int Since { get; set; }
+        /// <summary>Hora a la que volvieron los datos tras el ultimo corte. Null si no hubo.</summary>
+        public int? BackSince { get; set; }
         public HashSet<string> Enabled { get; private set; }
         public int RoshanKills { get { return _roshanDeaths.Count; } }
         public int TormentorKills { get { return _tormentorDeaths.Count; } }
@@ -130,6 +132,7 @@ namespace Dota_HotKeys.Timers
             _aegisPickedAt = null;
             _enemy.Reset();
             Since = 0;
+            BackSince = null;
         }
 
         /// <summary>El reloj estaba mal: todo lo apuntado se corre lo mismo.</summary>
@@ -292,7 +295,7 @@ namespace Dota_HotKeys.Timers
                     row.Phase = ObjectivePhase.Now;
                 rows.Add(row);
             }
-            rows.AddRange(_enemy.Statuses(clock, Since, WarnSeconds, _timings).Where(s => Enabled.Contains(s.Id)));
+            rows.AddRange(_enemy.Statuses(clock, BackSince ?? Since, WarnSeconds, _timings).Where(s => Enabled.Contains(s.Id)));
             return rows;
         }
 

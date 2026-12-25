@@ -15,6 +15,7 @@ namespace Dota_HotKeys.frm
         private readonly AppCore _core = AppCore.Current;
         private readonly InvokerTrainer _trainer;
         private readonly TrainerCanvas _canvas;
+        private readonly Label _help;
         private readonly Dictionary<string, Guna2Button> _buttons = new Dictionary<string, Guna2Button>();
         private readonly Dictionary<string, Label> _bests = new Dictionary<string, Label>();
 
@@ -45,18 +46,25 @@ namespace Dota_HotKeys.frm
                 _canvas.ShowOrbs = on;
                 _canvas.Focus();
             });
-            Label help = Ui.Label(this, Txt.Get(
+            _help = Ui.Label(this, "", 40, y + 84, 8.25f, Ui.Muted, false);
+            _help.MaximumSize = new Size(276, 0);
+            RefreshHelp();
+            // Las teclas se pueden cambiar con esta pagina abierta.
+            _canvas.GotFocus += (s, e) => RefreshHelp();
+
+            Select(InvokerTrainer.SeriesId);
+            RefreshBests();
+        }
+
+        private void RefreshHelp()
+        {
+            _help.Text = Txt.Get(
                 "Usa las mismas teclas que en Dota: " + _canvas.KeyText(InvokerKey.Quas) + ", " + _canvas.KeyText(InvokerKey.Wex) + " y " + _canvas.KeyText(InvokerKey.Exort)
                     + " para los orbes, " + _canvas.KeyText(InvokerKey.Invoke) + " para invocar, y " + _canvas.KeyText(InvokerKey.Slot1) + " y " + _canvas.KeyText(InvokerKey.Slot2)
                     + " para lanzar. Se cambian en la rueda de arriba.\n\nAquí no hay recargas ni maná: es para que los dedos aprendan. No toca el juego.",
                 "Use the same keys as in Dota: " + _canvas.KeyText(InvokerKey.Quas) + ", " + _canvas.KeyText(InvokerKey.Wex) + " and " + _canvas.KeyText(InvokerKey.Exort)
                     + " for the orbs, " + _canvas.KeyText(InvokerKey.Invoke) + " to invoke, and " + _canvas.KeyText(InvokerKey.Slot1) + " and " + _canvas.KeyText(InvokerKey.Slot2)
-                    + " to cast. Change them with the cog above.\n\nThere are no cooldowns or mana here: it is finger practice. It never touches the game."),
-                40, y + 84, 8.25f, Ui.Muted, false);
-            help.MaximumSize = new Size(276, 0);
-
-            Select(InvokerTrainer.SeriesId);
-            RefreshBests();
+                    + " to cast. Change them with the cog above.\n\nThere are no cooldowns or mana here: it is finger practice. It never touches the game.");
         }
 
         protected override void OnLoad(EventArgs e)

@@ -108,8 +108,9 @@ namespace Dota_HotKeys.frm
         protected override void OnMouseEnter(EventArgs e)
         {
             base.OnMouseEnter(e);
-            // La rueda va al control que tiene el foco.
-            Focus();
+            // La rueda va al control que tiene el foco. Con otra ventana delante, cogerlo la taparia.
+            if (Form.ActiveForm != null && Form.ActiveForm == FindForm())
+                Focus();
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)

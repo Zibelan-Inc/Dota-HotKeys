@@ -314,9 +314,15 @@ namespace Dota_HotKeys.Class
                 saved();
         }
 
+        /// <summary>Las que salieron solas se van al empezar la partida, o si se anula.</summary>
+        private bool NotesExpired()
+        {
+            return _cardUntilStart && (!Session.Playing || (Session.Live && Session.Clock.Seconds >= NotesUntil));
+        }
+
         private void RefreshCard(bool inFront)
         {
-            if (_card != null && (DateTime.UtcNow > _cardUntil || (_cardUntilStart && Session.Live && Session.Clock.Seconds >= NotesUntil)))
+            if (_card != null && (DateTime.UtcNow > _cardUntil || NotesExpired()))
                 _card = null;
             if (_card != null && (inFront || !Settings.OverlayOnlyInDota))
                 _cardWindow.Present(_card, Settings.OverlayScale, Settings.OverlayOpacity);

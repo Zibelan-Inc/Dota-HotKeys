@@ -101,13 +101,13 @@ namespace Dota_HotKeys.frm
             nameHeroprev.Text = previous == null ? "" : previous.Name;
             nameHeronext.Text = next == null ? "" : next.Name;
 
-            _portrait.ShowHero(hero);
             string notes;
             _loading = true;
             _notes.Text = _core.Settings.HeroNotes.TryGetValue(hero.Name, out notes) ? notes : "";
             _loading = false;
             _message.Text = "";
             RefreshMacros();
+            _portrait.ShowHero(hero);
         }
 
         /// <summary>Lo escrito vale ya para la tarjeta del juego; el archivo se guarda al salir de la caja.</summary>

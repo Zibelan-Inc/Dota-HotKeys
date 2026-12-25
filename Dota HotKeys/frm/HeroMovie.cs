@@ -12,8 +12,8 @@ namespace Dota_HotKeys.frm
 {
     /// <summary>
     /// Reproduce el video de un heroe encima de su foto. Los videos son los del propio
-    /// juego (WebM), y Windows los sabe leer con WebView2, que viene con Windows 11 y con
-    /// Edge. Si no esta, se queda la foto fija.
+    /// juego (WebM), y Windows los sabe leer con WebView2, que viene con Windows 11 y
+    /// casi siempre con Windows 10. Si no esta, se queda la foto fija.
     /// </summary>
     internal sealed class HeroMovie : IDisposable
     {
@@ -33,8 +33,10 @@ namespace Dota_HotKeys.frm
 
         private readonly Control _parent;
         private readonly HeroPictures _pictures;
+        private readonly AppCore _core = AppCore.Current;
         private WebView2 _view;
         private bool _ready;
+        private bool _allowed;
         private string _wanted = "";
         private Rectangle _bounds;
 
@@ -42,7 +44,13 @@ namespace Dota_HotKeys.frm
         {
             _parent = parent;
             _pictures = pictures;
-            _parent.VisibleChanged += ParentVisibleChanged;
+            _core.Ticked += Follow;
+        }
+
+        /// <summary>Con la ventana a la vista y sin partida en marcha: jugando no gasta nada.</summary>
+        private bool Allowed
+        {
+            get { return _parent.Visible && !_core.Session.Live; }
         }
 
         /// <summary>Empieza el video en ese hueco. La foto se ve hasta que hay imagen.</summary>
@@ -63,7 +71,8 @@ namespace Dota_HotKeys.frm
         {
             if (_view != null)
                 PutAside();
-            if (_broken || (_view == null && _wanted.Length == 0) || !_parent.Visible)
+            _allowed = Allowed;
+            if (_broken || (_view == null && _wanted.Length == 0) || !_allowed)
                 return;
             if (_view == null)
                 Start();
@@ -120,6 +129,21 @@ namespace Dota_HotKeys.frm
                 core.Settings.AreDevToolsEnabled = false;
                 core.Settings.IsStatusBarEnabled = false;
                 core.SetVirtualHostNameToFolderMapping(new Uri(Host).Host, _pictures.MovieFolder, CoreWebView2HostResourceAccessKind.Allow);
+                core.ProcessFailed += (s, e) =>
+                {
+                    bool browser = e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
+                    if (view != _view || (!browser && e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessExited))
+                        return;
+                    // Se cerro Edge por su cuenta: queda la foto, y el proximo video abre otro.
+                    if (browser)
+                        _environment = null;
+                    _ready = false;
+                    _parent.BeginInvoke((Action)(() =>
+                    {
+                        if (view == _view)
+                            Close();
+                    }));
+                };
                 core.NavigationCompleted += (s, e) =>
                 {
                     if (view != _view)
@@ -158,10 +182,17 @@ namespace Dota_HotKeys.frm
                 AppLog.Error(Txt.Get("fotos animadas", "animated pictures"), ex);
         }
 
-        /// <summary>Con la ventana escondida se cierra: son procesos de Edge ocupando memoria.</summary>
-        private void ParentVisibleChanged(object sender, EventArgs e)
+        /// <summary>
+        /// Al esconder la ventana o empezar la partida se cierra: son procesos de Edge
+        /// ocupando memoria. Se mira cada poco porque, al esconder la ventana, los
+        /// controles de dentro no reciben VisibleChanged.
+        /// </summary>
+        private void Follow()
         {
-            if (_parent.Visible)
+            if (Allowed == _allowed)
+                return;
+            _allowed = !_allowed;
+            if (_allowed)
                 Refresh();
             else
                 Close();
@@ -178,7 +209,7 @@ namespace Dota_HotKeys.frm
 
         public void Dispose()
         {
-            _parent.VisibleChanged -= ParentVisibleChanged;
+            _core.Ticked -= Follow;
             _wanted = "";
             Close();
         }

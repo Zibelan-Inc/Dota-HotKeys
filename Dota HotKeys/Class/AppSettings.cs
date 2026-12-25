@@ -212,7 +212,11 @@ namespace Dota_HotKeys.Class
         private void FillMissing()
         {
             Keys = Merge(Keys, DefaultKeys());
+            bool newCard = AppKeys == null || !AppKeys.ContainsKey(CardKey);
             AppKeys = Merge(AppKeys, DefaultAppKeys());
+            // Al actualizar, un atajo nuevo no le quita la tecla a lo que ya la usaba.
+            if (newCard && FindConflict(CardKey, AppKey(CardKey)) != null)
+                AppKeys[CardKey] = "";
             if (string.IsNullOrEmpty(GsiToken))
                 GsiToken = Guid.NewGuid().ToString("N");
             if (GsiPort < 1024 || GsiPort > 65535)

@@ -28,6 +28,7 @@ namespace Dota_HotKeys.Timers
         private string _team = "";
         private int _lastGameTime;
         private bool _inMatch;
+        private bool _playing;
         private TurboMode _turbo = TurboMode.Auto;
 
         public MatchSession(MatchTimings timings, GameClock clock, Func<double> now)
@@ -83,11 +84,27 @@ namespace Dota_HotKeys.Timers
             get { return Clock.Started && (Manual || (Connected && _inMatch)); }
         }
 
+        /// <summary>
+        /// Desde que se eligen heroes hasta que cae el Ancestro. Al cargar, el juego puede
+        /// callarse un rato: eso no cuenta como que la partida acabo.
+        /// </summary>
+        public bool Playing
+        {
+            get { return _playing && _now() - _lastMessage <= 4 * SilenceLimit; }
+        }
+
         public void Apply(GsiSnapshot s)
         {
             _lastMessage = _now();
             _inMatch = s.InMatch;
-            FollowHero(s);
+            _playing = s.HasMatch && !s.Finished;
+            if (s.HasMatch && !s.InMatch)
+            {
+                // Un reloj puesto a mano ya no pinta nada: hay otra partida de verdad.
+                if (Manual)
+                    StopManual();
+                FollowHero(s);
+            }
             if (s.HasMatch)
                 Recorder.Apply(s, _turbo == TurboMode.Auto ? s.LooksTurbo ?? Tracker.Turbo : Tracker.Turbo);
             if (!s.InMatch)
@@ -106,11 +123,18 @@ namespace Dota_HotKeys.Timers
                 if (started != null)
                     started();
             }
+            else if (s.GameTime > _lastGameTime + 20)
+            {
+                // Hubo un corte: lo que paso mientras tanto no se sabe.
+                Tracker.BackSince = s.ClockTime;
+            }
             Manual = false;
             RoshanOnly = false;
             _team = s.Team;
             _lastGameTime = s.GameTime;
             Clock.Sync(s.ClockTime, !s.Paused);
+            // Con el reloj ya en hora: segun cuando se elige, salen las notas o no.
+            FollowHero(s);
 
             if (_turbo == TurboMode.Auto && s.LooksTurbo.HasValue)
                 Tracker.Turbo = s.LooksTurbo.Value;
@@ -126,8 +150,6 @@ namespace Dota_HotKeys.Timers
         /// <summary>El heroe se elige antes de que la partida empiece, asi que se mira aparte.</summary>
         private void FollowHero(GsiSnapshot s)
         {
-            if (!s.HasMatch)
-                return;
             Hero = s.Hero;
             // Mientras se elige viene vacio: asi repetir heroe en la siguiente partida cuenta.
             string picked = s.Hero.Length == 0 ? "" : s.MatchId + "|" + s.Hero;

@@ -78,7 +78,9 @@ namespace Dota_HotKeys.Overlay
                 card.Add(Txt.Get("Muertes en las que estuviste", "Kill participation"), r.KillParticipation().Value * 100,
                     average == null ? null : average.KillParticipation * 100, "0", " %");
             card.Footer = (average == null
-                ? Txt.Get("Primera partida guardada: la próxima se compara con esta.", "First match saved: the next one is compared with it.")
+                ? r.Turbo
+                    ? Txt.Get("Primera partida de Turbo guardada: la próxima se compara con esta.", "First Turbo match saved: the next one is compared with it.")
+                    : Txt.Get("Primera partida normal guardada: la próxima se compara con esta.", "First regular match saved: the next one is compared with it.")
                 : average.Count == 1
                     ? Txt.Get("Comparado con tu partida anterior.", "Compared with your previous match.")
                     : Txt.Get("Comparado con tus " + average.Count + " partidas anteriores.", "Compared with your last " + average.Count + " matches."))

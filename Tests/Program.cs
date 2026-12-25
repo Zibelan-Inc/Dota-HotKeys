@@ -626,6 +626,21 @@ namespace Tests
             finally { Directory.Delete(folder, true); }
         }
 
+        public static void NewHotkeyDoesNotTakeAnotherOnesKey()
+        {
+            string folder = TempFolder();
+            try
+            {
+                string notice, path = Path.Combine(folder, "settings.json");
+                File.WriteAllText(path, "{\"AppKeys\":{\"" + AppSettings.ClockKey + "\":\"Alt+N\"}}");
+                AppSettings s = AppSettings.Load(folder, "", out notice);
+                Check.Equal("Alt+N|", s.AppKey(AppSettings.ClockKey) + "|" + s.AppKey(AppSettings.CardKey));
+                File.WriteAllText(path, "{\"AppKeys\":{}}");
+                Check.Equal("Alt+N", AppSettings.Load(folder, "", out notice).AppKey(AppSettings.CardKey));
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+
         public static void DamagedSettingsAreKeptAside()
         {
             foreach (string text in new[] { "", "{ esto no es json" })
@@ -763,6 +778,10 @@ namespace Tests
             Check.Equal("como mucho 1 carga", ObjectiveTexts.Detail(Status(t, "glyph", 400), timings));
             t.EnemyGlyph(420, true);
             Check.Equal("sin cargas", ObjectiveTexts.Detail(Status(t, "glyph", 420), timings));
+            t = new MatchTracker(timings);
+            t.EnemyGlyph(300, true);
+            t.EnemyGlyph(2400, true);
+            Check.True(!Status(t, "glyph", 2410).AtMost, "a los 17:00 ya las tenian todas otra vez");
             t = new MatchTracker(timings) { Since = 2000 };
             t.EnemyGlyph(2100, true);
             Check.True(Status(t, "glyph", 2100).AtMost, "al entrar tarde pudo gastarlas antes");
@@ -814,6 +833,19 @@ namespace Tests
             Check.Equal(2, Status(session.Tracker, "buyback", session.Clock.Seconds).Count);
         }
 
+        public static void LostConnectionMakesGlyphsUncertain()
+        {
+            double now = 0;
+            MatchSession session = NewSession(() => now);
+            session.Apply(GsiSnapshot.Parse(Payload(1272, 1000, "")));
+            session.Tracker.Since = 0;
+            session.Tracker.EnemyGlyph(1000, true);
+            session.Apply(GsiSnapshot.Parse(Payload(1273, 1001, "")));
+            Check.True(!Status(session.Tracker, "glyph", 1001).AtMost, "visto todo");
+            session.Apply(GsiSnapshot.Parse(Payload(1453, 1181, "")));
+            Check.True(Status(session.Tracker, "glyph", 1181).AtMost, "en el corte pudo usar la otra");
+        }
+
         // ---- Notas y resumen ----
 
         private static string Phase(string state, int clock, string hero, string stats, string winner = "none")
@@ -843,6 +875,28 @@ namespace Tests
             session.Apply(GsiSnapshot.Parse(Phase("HERO_SELECTION", 0, "npc_dota_hero_axe", "").Replace("8612345678", "8612349999")));
             Check.Equal("axe axe", string.Join(" ", picked), "el mismo heroe en otra partida");
             Check.Equal("npc_dota_hero_axe", session.Hero);
+        }
+
+        public static void PickSeesTheClockOfItsOwnMatch()
+        {
+            double now = 0;
+            MatchSession session = NewSession(() => now);
+            List<string> picked = new List<string>();
+            session.HeroPicked += hero => picked.Add((session.Live ? session.Clock.Seconds : -999).ToString());
+            session.Apply(GsiSnapshot.Parse(Phase("GAME_IN_PROGRESS", 2400, "npc_dota_hero_axe", "")));
+            Check.True(session.Playing, "jugando");
+            session.Apply(GsiSnapshot.Parse(Phase("PRE_GAME", -80, "npc_dota_hero_lina", "").Replace("8612345678", "8612349999")));
+            Check.Equal("2400 -80", string.Join(" ", picked), "la hora de la partida nueva, no la de la anterior");
+
+            // Un reloj a mano que quedo en marcha no cuenta en la siguiente partida.
+            session = NewSession(() => now);
+            session.HeroPicked += hero => picked.Add((session.Live ? session.Clock.Seconds : -999).ToString());
+            session.StartManual(500);
+            session.Apply(GsiSnapshot.Parse(Phase("HERO_SELECTION", 0, "npc_dota_hero_axe", "")));
+            Check.Equal("2400 -80 -999", string.Join(" ", picked));
+            Check.True(session.Playing && !session.Manual, "eligiendo");
+            session.Apply(GsiSnapshot.Parse("{\"auth\":{\"token\":\"clave\"}}"));
+            Check.True(!session.Playing, "partida anulada: de vuelta al menu");
         }
 
         public static void FinishedMatchIsRecordedOnce()
@@ -919,6 +973,7 @@ namespace Tests
                 MatchHistory h = new MatchHistory(folder, out notice);
                 MatchRecord mine = Record("9", 612);
                 Card first = Card.Summary(mine, h.Average(false, mine), "Alt+N");
+                Check.Equal("Primera partida normal guardada: la próxima se compara con esta. Alt+N la quita.", first.Footer);
                 Check.Equal("Victoria · Axe", first.Title);
                 Check.Equal("30:00 · 4/2/3", first.Subtitle);
                 Check.True(first.Lines.All(l => l.Note == "" && l.Better == null), "nada con que comparar");

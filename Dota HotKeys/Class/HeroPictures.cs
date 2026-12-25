@@ -87,6 +87,9 @@ namespace Dota_HotKeys.Class
                 changed();
         }
 
+        // La ventana lee las fotos mientras otro hilo puede estar cambiandolas.
+        private static readonly object Files = new object();
+
         /// <summary>
         /// Copia las fotos del juego a la carpeta de cache. Si el juego no cambio desde la
         /// ultima vez, no hace nada. Devuelve cuantas hay.
@@ -101,17 +104,20 @@ namespace Dota_HotKeys.Class
                 Dictionary<string, HeroInfo> heroes = HeroCatalog.All.ToDictionary(h => HeroCatalog.Prefix + h.Key + "_png");
                 Dictionary<string, byte[]> cards = VpkReader.Read(index, "vtex_c", CardFolder, heroes.ContainsKey);
                 Directory.CreateDirectory(cache);
-                // La marca se quita antes y se pone al final: si se corta, se repite entero.
-                File.Delete(stamp);
-                foreach (string old in Directory.GetFiles(cache, "*.png"))
-                    File.Delete(old);
-                foreach (KeyValuePair<string, byte[]> card in cards)
+                lock (Files)
                 {
-                    byte[] png = ReadPng(card.Value);
-                    if (png != null)
-                        File.WriteAllBytes(Path.Combine(cache, heroes[card.Key].Key + ".png"), png);
+                    // La marca se quita antes y se pone al final: si se corta, se repite entero.
+                    File.Delete(stamp);
+                    foreach (string old in Directory.GetFiles(cache, "*.png"))
+                        File.Delete(old);
+                    foreach (KeyValuePair<string, byte[]> card in cards)
+                    {
+                        byte[] png = ReadPng(card.Value);
+                        if (png != null)
+                            File.WriteAllBytes(Path.Combine(cache, heroes[card.Key].Key + ".png"), png);
+                    }
+                    File.WriteAllText(stamp, origin);
                 }
-                File.WriteAllText(stamp, origin);
             }
             return Directory.GetFiles(cache, "*.png").Length;
         }
@@ -149,11 +155,14 @@ namespace Dota_HotKeys.Class
             string file = Path.Combine(_cache, hero.Key + ".png");
             try
             {
-                if (File.Exists(file))
+                lock (Files)
                 {
-                    // Copia: abrirla del archivo lo dejaria bloqueado.
-                    using (Image image = Image.FromFile(file))
-                        return new Bitmap(image);
+                    if (File.Exists(file))
+                    {
+                        // Copia: abrirla del archivo lo dejaria bloqueado.
+                        using (Image image = Image.FromFile(file))
+                            return new Bitmap(image);
+                    }
                 }
             }
             catch (Exception ex)

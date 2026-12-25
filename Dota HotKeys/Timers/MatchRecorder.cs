@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace Dota_HotKeys.Timers
 {
@@ -59,7 +60,7 @@ namespace Dota_HotKeys.Timers
         public void Apply(GsiSnapshot s, bool turbo)
         {
             // Demo y bots usan siempre la partida "0": ahi se nota por el salto atras.
-            if (s.MatchId != _matchId || s.GameTime < _lastGameTime - 30)
+            if (s.MatchId != _matchId || (s.MatchId == "0" && s.GameTime < _lastGameTime - 30))
             {
                 _matchId = s.MatchId;
                 _lastHitsAt10 = null;
@@ -89,7 +90,7 @@ namespace Dota_HotKeys.Timers
             return new MatchRecord
             {
                 MatchId = s.MatchId,
-                EndedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                EndedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
                 Hero = s.Hero,
                 Won = s.Winner.Length == 0 || s.Team.Length == 0 ? (bool?)null : s.Winner == s.Team,
                 Turbo = turbo,
