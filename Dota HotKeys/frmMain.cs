@@ -27,13 +27,14 @@ namespace Dota_HotKeys
         private void frmMain_Load(object sender, EventArgs e)
         {
             // Los botones van sobre la imagen: asi su fondo transparente la deja ver.
-            foreach (Control control in new Control[] { OpenSettings, buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, MiniBox, CloseBox })
+            foreach (Control control in new Control[] { OpenSettings, buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, MiniBox, CloseBox })
                 control.Parent = banner;
 
             _core = new AppCore();
             // Despues de leer los ajustes, que dicen el idioma.
             buttonTrainer.Text = Txt.Get("ENTRENADOR", "TRAINER");
             _core.WindowToggled += ToggleWindow;
+            _core.DraftStarted += ShowDraft;
             _core.HeroPicked += ShowPickedHero;
             _embers = new LogoEmbers(banner, new Size(1044, 53), new Rectangle(150, 7, 30, 34), new Rectangle(118, 0, 94, 52), () => !_core.Session.Live);
             OpenTab(buttonHeroes);
@@ -50,7 +51,7 @@ namespace Dota_HotKeys
         private void OpenTab(Guna2Button tab)
         {
             _tab = tab;
-            foreach (Guna2Button button in new[] { buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer })
+            foreach (Guna2Button button in new[] { buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft })
                 button.ForeColor = button == tab ? Color.White : Color.Gray;
 
             if (tab == buttonHeroes)
@@ -73,11 +74,23 @@ namespace Dota_HotKeys
                 banner.Image = Resources.M4;
                 ShowPage(new MatchesPage());
             }
-            else
+            else if (tab == buttonTrainer)
             {
                 banner.Image = Resources.M5;
                 ShowPage(new TrainerPage());
             }
+            else
+            {
+                banner.Image = Resources.M6;
+                ShowPage(new DraftPage());
+            }
+        }
+
+        /// <summary>Al empezar la seleccion de heroes, la pagina que ayuda a elegir.</summary>
+        private void ShowDraft()
+        {
+            if (ActiveForm == null)
+                OpenTab(buttonDraft);
         }
 
         /// <summary>

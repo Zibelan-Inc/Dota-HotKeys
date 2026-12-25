@@ -72,6 +72,10 @@
     <Compile Include="Class\Txt.cs" />
     <Compile Include="Class\Voice.cs" />
     <Compile Include="Class\VpkReader.cs" />
+    <Compile Include="Draft\DraftBoard.cs" />
+    <Compile Include="Draft\MatchupDownload.cs" />
+    <Compile Include="Draft\MatchupStore.cs" />
+    <Compile Include="Draft\MatchupTable.cs" />
     <Compile Include="Overlay\Card.cs" />
     <Compile Include="Overlay\CardWindow.cs">
       <SubType>Form</SubType>
@@ -93,6 +97,7 @@
     <Compile Include="Timers\MatchSession.cs" />
     <Compile Include="Timers\MatchTimings.cs" />
     <Compile Include="Timers\MatchTracker.cs" />
+    <Compile Include="Timers\MissingTimer.cs" />
     <Compile Include="Trainer\ComboTrainer.cs" />
     <Compile Include="Trainer\Drill.cs" />
     <Compile Include="Trainer\HeroCombos.cs" />
@@ -121,6 +126,15 @@
     </Compile>
     <Compile Include="frm\InvokerCanvas.cs">
       <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\DraftGrid.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\DraftList.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\DraftPage.cs">
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="frm\TrainerPage.cs">
       <SubType>UserControl</SubType>
@@ -230,6 +244,7 @@
     <None Include="Resources\M3.png" />
     <None Include="Resources\M4.png" />
     <None Include="Resources\M5.png" />
+    <None Include="Resources\M6.png" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\1.png" />

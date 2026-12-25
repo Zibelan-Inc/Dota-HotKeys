@@ -38,6 +38,7 @@ namespace Dota_HotKeys
             this.buttonTimers = new Guna.UI2.WinForms.Guna2Button();
             this.buttonMatches = new Guna.UI2.WinForms.Guna2Button();
             this.buttonTrainer = new Guna.UI2.WinForms.Guna2Button();
+            this.buttonDraft = new Guna.UI2.WinForms.Guna2Button();
             this.OpenSettings = new System.Windows.Forms.PictureBox();
             this.MiniBox = new Guna.UI2.WinForms.Guna2ControlBox();
             this.CloseBox = new Guna.UI2.WinForms.Guna2ControlBox();
@@ -56,6 +57,7 @@ namespace Dota_HotKeys
             // 
             this.PanelTop.BackColor = System.Drawing.Color.Transparent;
             this.PanelTop.Controls.Add(this.buttonTrainer);
+            this.PanelTop.Controls.Add(this.buttonDraft);
             this.PanelTop.Controls.Add(this.buttonMatches);
             this.PanelTop.Controls.Add(this.buttonTimers);
             this.PanelTop.Controls.Add(this.buttonLog);
@@ -175,6 +177,32 @@ namespace Dota_HotKeys
             this.buttonTrainer.Click += new System.EventHandler(this.Menu_Click);
             this.buttonTrainer.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
             this.buttonTrainer.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
+            // 
+            // buttonDraft
+            // 
+            this.buttonDraft.CheckedState.Parent = this.buttonDraft;
+            this.buttonDraft.CustomImages.Parent = this.buttonDraft;
+            this.Transition.SetDecoration(this.buttonDraft, Guna.UI2.AnimatorNS.DecorationType.None);
+            this.buttonDraft.FillColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.Font = new System.Drawing.Font("Segoe UI Emoji", 8.25F, System.Drawing.FontStyle.Bold);
+            this.buttonDraft.ForeColor = System.Drawing.Color.Gray;
+            this.buttonDraft.HoverState.BorderColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.HoverState.CustomBorderColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.HoverState.FillColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.HoverState.Parent = this.buttonDraft;
+            this.buttonDraft.Location = new System.Drawing.Point(664, 0);
+            this.buttonDraft.Name = "buttonDraft";
+            this.buttonDraft.PressedColor = System.Drawing.Color.Transparent;
+            this.buttonDraft.PressedDepth = 0;
+            this.buttonDraft.ShadowDecoration.Color = System.Drawing.Color.Transparent;
+            this.buttonDraft.ShadowDecoration.Parent = this.buttonDraft;
+            this.buttonDraft.Size = new System.Drawing.Size(84, 45);
+            this.buttonDraft.TabIndex = 60;
+            this.buttonDraft.Text = "DRAFT";
+            this.buttonDraft.TextOffset = new System.Drawing.Point(-2, -1);
+            this.buttonDraft.Click += new System.EventHandler(this.Menu_Click);
+            this.buttonDraft.MouseLeave += new System.EventHandler(this.Menu_MouseLeave);
+            this.buttonDraft.MouseMove += new System.Windows.Forms.MouseEventHandler(this.Menu_MouseMove);
             // 
             // buttonHeroes
             // 
@@ -347,6 +375,7 @@ namespace Dota_HotKeys
         private Guna.UI2.WinForms.Guna2Button buttonTimers;
         private Guna.UI2.WinForms.Guna2Button buttonMatches;
         private Guna.UI2.WinForms.Guna2Button buttonTrainer;
+        private Guna.UI2.WinForms.Guna2Button buttonDraft;
         public Guna.UI2.WinForms.Guna2Panel PanelContainer;
         private System.Windows.Forms.NotifyIcon notifyIcon1;
     }

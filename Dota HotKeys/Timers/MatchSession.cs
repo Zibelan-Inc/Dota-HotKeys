@@ -29,6 +29,7 @@ namespace Dota_HotKeys.Timers
         private int _lastGameTime;
         private bool _inMatch;
         private bool _playing;
+        private bool _drafting;
         private TurboMode _turbo = TurboMode.Auto;
 
         public MatchSession(MatchTimings timings, GameClock clock, Func<double> now)
@@ -59,6 +60,8 @@ namespace Dota_HotKeys.Timers
         public event Action<string, int> EnemySeen;
         /// <summary>El jugador ya tiene heroe en esta partida.</summary>
         public event Action<string> HeroPicked;
+        /// <summary>Empieza la seleccion de heroes.</summary>
+        public event Action DraftStarted;
         /// <summary>Empezo otra partida.</summary>
         public event Action MatchStarted;
 
@@ -98,6 +101,7 @@ namespace Dota_HotKeys.Timers
             _lastMessage = _now();
             _inMatch = s.InMatch;
             _playing = s.HasMatch && !s.Finished;
+            FollowDraft(s);
             if (s.HasMatch && !s.InMatch)
             {
                 // Un reloj puesto a mano ya no pinta nada: hay otra partida de verdad.
@@ -145,6 +149,15 @@ namespace Dota_HotKeys.Timers
                 if (_seenEvents.Add(e.Type + "|" + e.GameTime + "|" + e.Player))
                     ApplyEvent(e, s.ToClock(e.GameTime));
             }
+        }
+
+        private void FollowDraft(GsiSnapshot s)
+        {
+            bool before = _drafting;
+            _drafting = s.HasMatch && s.GameState == "DOTA_GAMERULES_STATE_HERO_SELECTION";
+            Action started = DraftStarted;
+            if (_drafting && !before && started != null)
+                started();
         }
 
         /// <summary>El heroe se elige antes de que la partida empiece, asi que se mira aparte.</summary>

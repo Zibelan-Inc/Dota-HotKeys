@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using Dota_HotKeys.Class;
+using Dota_HotKeys.Draft;
 using Dota_HotKeys.Overlay;
 using Dota_HotKeys.Timers;
 using Dota_HotKeys.Trainer;
@@ -27,6 +28,11 @@ namespace Tests
             {
                 // Lo usa smoke.ps1: una carpeta de Dota con fotos y videos inventados.
                 FakeDota.Create(args[1], File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "heroe.webm")));
+                return 0;
+            }
+            if (args.Length == 2 && args[0] == "--opendota-falso")
+            {
+                FakeOpenDota.Serve(int.Parse(args[1]));
                 return 0;
             }
             int failed = 0, total = 0;
@@ -52,6 +58,12 @@ namespace Tests
 
     static class Check
     {
+        public static void Near(double expected, double actual, double margin, string what = "")
+        {
+            if (!(Math.Abs(expected - actual) <= margin))
+                throw new Exception(what + " esperaba " + expected + " y salio " + actual);
+        }
+
         public static void Equal<T>(T expected, T actual, string what = "")
         {
             if (!EqualityComparer<T>.Default.Equals(expected, actual))
@@ -1171,6 +1183,291 @@ namespace Tests
             s.Keys["Keys15"] = "W";
             Check.Equal("Ability2 Attack", string.Join(" ", PlayerKeys.Find(s, "W")), "repetida");
             Check.Equal(0, PlayerKeys.Find(s, "Q").Length, "ya no es suya");
+        }
+
+        // ---- Elegir heroe ----
+
+        /// <summary>Descarga del servicio falso; el reloj solo avanza al esperar y al contestar.</summary>
+        private static MatchupDownload Download(FakeOpenDota fake, double answer = 1, List<double> waits = null)
+        {
+            double now = 0;
+            MatchupDownload download = new MatchupDownload("http://x/", address => { now += answer; return fake.Reply(address); }, () => now,
+                seconds => { now += seconds; if (waits != null) waits.Add(seconds); return true; });
+            download.Run(new DateTime(2026, 12, 25, 0, 0, 0, DateTimeKind.Utc), () => { });
+            return download;
+        }
+
+        private static HeroInfo Hero(string key)
+        {
+            HeroInfo hero = HeroCatalog.FindKey(key);
+            Check.Equal(true, hero != null, key);
+            return hero;
+        }
+
+        public static void HeroIdsAreUnique()
+        {
+            Check.Equal(128, HeroCatalog.All.Select(h => h.Id).Distinct().Count());
+            Check.Equal("axe", HeroCatalog.FindId(2).Key);
+            Check.Equal("bex", HeroCatalog.FindId(150).Key);
+            Check.Equal(true, HeroCatalog.FindId(9999) == null);
+        }
+
+        public static void DownloadReachesTheTarget()
+        {
+            FakeOpenDota fake = new FakeOpenDota();
+            MatchupDownload download = Download(fake);
+            Check.Equal(null, download.Problem);
+            Check.Equal(true, download.Table.Matches >= MatchupDownload.Target, "partidas " + download.Table.Matches);
+            Check.Equal(true, fake.Windows[1] == 2 * fake.Windows[0], "si va rapido, tramos mas largos");
+        }
+
+        public static void DownloadRespectsThePace()
+        {
+            FakeOpenDota fake = new FakeOpenDota { Slowest = 200000, Density = 5 };
+            double now = 0;
+            List<double> asked = new List<double>();
+            MatchupDownload download = new MatchupDownload("http://x/", a => { asked.Add(now); now += 3; return fake.Reply(a); }, () => now, s => { now += s; return true; });
+            download.Run(DateTime.UtcNow, () => { });
+            Check.Equal(MatchupDownload.MostQueries, asked.Count);
+            Check.Equal(true, asked[4] < 20, "las cinco primeras, seguidas");
+            for (int i = 0; i + 5 < asked.Count; i++)
+                Check.Equal(true, asked[i + 5] - asked[i] >= 60, "nunca seis en un minuto");
+        }
+
+        public static void DownloadStopsAtTheMonth()
+        {
+            FakeOpenDota fake = new FakeOpenDota { Month = 3000000 };
+            MatchupDownload download = Download(fake);
+            Check.Equal(null, download.Problem);
+            Check.Equal(true, download.Table.Matches > 50000 && download.Table.Matches <= 60000, "partidas " + download.Table.Matches);
+        }
+
+        public static void DownloadShortensSlowWindows()
+        {
+            FakeOpenDota fake = new FakeOpenDota { Slowest = 100000 };
+            MatchupDownload download = Download(fake);
+            Check.Equal(null, download.Problem);
+            Check.Equal(true, download.Table.Matches > 10000 && fake.Windows.All(w => w <= 100000), "partidas " + download.Table.Matches);
+            Check.Equal(true, fake.Windows.Count < MatchupDownload.MostQueries, "no pasa del limite de consultas");
+
+            fake = new FakeOpenDota { Slowest = 0 };
+            download = Download(fake);
+            Check.Equal(0, download.Table.Matches);
+            Check.Equal("OpenDota va demasiado lento ahora", download.Problem);
+        }
+
+        public static void DownloadWaitsWhenRefused()
+        {
+            FakeOpenDota fake = new FakeOpenDota();
+            fake.First.Enqueue(new WebReply { Status = 503, Body = "{\"error\":\"busy\"}" });
+            fake.First.Enqueue(new WebReply { Status = 429, Body = "{\"error\":\"minute rate limit exceeded\"}" });
+            fake.First.Enqueue(new WebReply { Status = 502, Body = "<html>" });
+            fake.First.Enqueue(new WebReply { Body = "sin red" });
+            List<double> waits = new List<double>();
+            MatchupDownload download = Download(fake, 1, waits);
+            Check.Equal(null, download.Problem);
+            Check.Equal(true, waits.Contains(60), "espera el minuto");
+            Check.Equal(true, download.Table.Matches >= MatchupDownload.Target);
+        }
+
+        public static void DownloadExplainsFailures()
+        {
+            FakeOpenDota fake = new FakeOpenDota();
+            fake.First.Enqueue(new WebReply { Status = 429, Body = "{\"error\":\"daily api limit exceeded\"}" });
+            Check.Equal("OpenDota no deja hacer más consultas hoy", Download(fake).Problem);
+
+            fake = new FakeOpenDota();
+            fake.First.Enqueue(new WebReply { Status = 400, Body = "{\"err\":\"error: permission denied\",\"rows\":[]}" });
+            Check.Equal("OpenDota no responde bien (HTTP 400, error: permission denied)", Download(fake).Problem);
+
+            fake = new FakeOpenDota();
+            for (int i = 0; i < 9; i++)
+                fake.First.Enqueue(new WebReply { Body = "No se puede resolver el nombre" });
+            Check.Equal("OpenDota no responde bien (No se puede resolver el nombre)", Download(fake).Problem);
+        }
+
+        public static void DownloadKeepsWhatItCounted()
+        {
+            // Se corta la conexion a mitad: lo contado hasta ahi sirve.
+            FakeOpenDota fake = new FakeOpenDota();
+            int calls = 0;
+            double now = 0;
+            MatchupDownload download = new MatchupDownload("http://x/", a => ++calls > 4 ? new WebReply { Body = "sin red" } : fake.Reply(a),
+                () => now, s => { now += s; return true; });
+            int seen = 0;
+            download.Run(DateTime.UtcNow, () => seen++);
+            Check.Equal(3, seen);
+            Check.Equal(true, download.Problem != null && download.Table.Matches > 20000, "partidas " + download.Table.Matches);
+        }
+
+        public static void AdvantageFindsTheTruth()
+        {
+            MatchupTable table = Download(new FakeOpenDota { Density = 200 }).Table;
+            HeroInfo axe = Hero("axe");
+            double worst = 0;
+            foreach (HeroInfo other in HeroCatalog.All.Where(h => h != axe))
+            {
+                Check.Near(-table.Advantage(axe, other), table.Advantage(other, axe), 1e-9, "simetrica con " + other.Name);
+                // La duda acerca la ventaja a cero: se deshace para comparar.
+                int games = table.Games(axe, other);
+                double found = table.Advantage(axe, other) * (games + MatchupTable.PairDoubt) / games;
+                worst = Math.Max(worst, Math.Abs(found - FakeOpenDota.Edge(axe.Id, other.Id)));
+            }
+            Check.Equal(true, worst < 0.015, "peor error " + worst);
+        }
+
+        public static void FewMatchesSayLittle()
+        {
+            MatchupTable table = new MatchupTable();
+            HeroInfo axe = Hero("axe"), pudge = Hero("pudge");
+            Check.Equal(0.0, table.Advantage(axe, pudge), "sin partidas");
+            Check.Near(0.5, table.WinRate(axe), 1e-9);
+            table.Add(axe.Id, pudge.Id, 10, 10);
+            Check.Equal(true, table.Advantage(axe, pudge) > 0 && table.Advantage(axe, pudge) < 0.01, "diez partidas ganadas no son un counter");
+        }
+
+        public static void TableIgnoresNonsense()
+        {
+            MatchupTable table = new MatchupTable();
+            table.Add(2, 14, 5, 6);
+            table.Add(2, 14, -5, 0);
+            table.Add(2, 2, 5, 3);
+            Check.Equal(0, table.Games(Hero("axe"), Hero("pudge")));
+            // Un heroe que aun no conocemos cuenta para el total de partidas y nada mas.
+            table.Add(2, 9999, 250, 100);
+            Check.Equal(10, table.Matches);
+            Check.Near(0.5, table.WinRate(Hero("axe")), 1e-9);
+        }
+
+        public static void TableSurvivesTheFile()
+        {
+            string folder = TempFolder();
+            string path = Path.Combine(folder, "matchups.json");
+            try
+            {
+                Check.Equal(true, MatchupTable.Load(path) == null, "no hay archivo");
+                MatchupTable table = Download(new FakeOpenDota()).Table;
+                table.Save(path);
+                MatchupTable back = MatchupTable.Load(path);
+                Check.Equal(table.Matches, back.Matches);
+                Check.Equal(table.TakenAt, back.TakenAt);
+                Check.Equal(DateTimeKind.Utc, back.TakenAt.Kind);
+                foreach (HeroInfo hero in HeroCatalog.All)
+                {
+                    Check.Near(table.WinRate(hero), back.WinRate(hero), 1e-9, hero.Name);
+                    Check.Near(table.Advantage(hero, Hero("lina")), back.Advantage(hero, Hero("lina")), 1e-9, hero.Name);
+                }
+                foreach (string broken in new[] { "", "{", "[1]", "{\"TakenAt\":\"ayer\",\"Rows\":[]}", "{}" })
+                {
+                    File.WriteAllText(path, broken);
+                    Check.Equal(true, MatchupTable.Load(path) == null, "roto: " + broken);
+                }
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+
+        public static void BoardMovesHeroes()
+        {
+            DraftBoard board = new DraftBoard();
+            int changes = 0;
+            board.Changed += () => changes++;
+            HeroInfo axe = Hero("axe");
+            Check.Equal(true, board.ToggleEnemy(axe));
+            Check.Equal(false, board.IsFree(axe));
+            board.ToggleGone(axe);
+            Check.Equal(0, board.Enemies.Count, "pasa a no disponible");
+            Check.Equal(true, board.IsGone(axe));
+            Check.Equal(true, board.ToggleEnemy(axe));
+            Check.Equal(false, board.IsGone(axe));
+            foreach (HeroInfo hero in HeroCatalog.All.Where(h => h != axe).Take(4))
+                board.ToggleEnemy(hero);
+            Check.Equal(false, board.ToggleEnemy(Hero("zuus")), "el sexto no cabe");
+            Check.Equal(5, board.Enemies.Count);
+            board.ToggleEnemy(axe);
+            Check.Equal(true, board.IsFree(axe));
+            int before = changes;
+            board.Clear();
+            board.Clear();
+            Check.Equal(before + 1, changes, "vaciar lo vacio no avisa");
+        }
+
+        public static void AdvisorPicksCounters()
+        {
+            MatchupTable table = Download(new FakeOpenDota { Density = 200 }).Table;
+            DraftBoard board = new DraftBoard();
+            HeroInfo axe = Hero("axe"), lina = Hero("lina");
+            List<Suggestion> general = DraftAdvisor.Rank(table, board, HeroRole.None);
+            Check.Equal(128, general.Count);
+            Check.Equal(0.0, general[0].Edge);
+            Check.Equal(general.Max(s => s.WinRate), general[0].WinRate, "sin rivales, el que mas gana");
+
+            board.ToggleEnemy(axe);
+            board.ToggleEnemy(lina);
+            board.ToggleGone(Hero("pudge"));
+            List<Suggestion> picks = DraftAdvisor.Rank(table, board, HeroRole.None);
+            Check.Equal(125, picks.Count);
+            Check.Equal(false, picks.Any(s => s.Hero == axe || s.Hero == lina || s.Hero.Key == "pudge"));
+            Suggestion best = picks[0];
+            Check.Equal(2, best.Against.Length);
+            Check.Near(100 * table.Advantage(best.Hero, axe), best.Against[0], 1e-9);
+            Check.Near(best.Against.Sum() + best.WinRate - 50, best.Score, 1e-9);
+            Check.Equal(true, picks.Zip(picks.Skip(1), (a, b) => a.Score >= b.Score).All(ok => ok), "del mejor al peor");
+            Check.Equal(true, DraftAdvisor.Rank(table, board, HeroRole.Support).All(s => (s.Hero.Roles & HeroRole.Support) != 0));
+        }
+
+        public static void MissingTimerCounts()
+        {
+            MissingTimer timer = new MissingTimer();
+            Check.Equal(false, timer.Seconds(100).HasValue);
+            timer.Toggle(100);
+            Check.Equal(0, timer.Seconds(100).Value);
+            Check.Equal(false, timer.TakeWarning(114));
+            Check.Equal(true, timer.TakeWarning(116));
+            Check.Equal(false, timer.TakeWarning(117), "una sola vez");
+            timer.Toggle(120);
+            Check.Equal(false, timer.Seconds(121).HasValue, "aparecio");
+            timer.Toggle(130);
+            Check.Equal(true, timer.TakeWarning(145), "la siguiente vuelve a avisar");
+            Check.Equal(false, timer.Seconds(130 + MissingTimer.Longest + 1).HasValue, "se quita sola");
+            timer.Toggle(300);
+            Check.Equal(300, 300 + timer.Seconds(300).Value);
+            Check.Equal(false, timer.Seconds(20).HasValue, "otra partida");
+        }
+
+        public static void DraftStartsOncePerSelection()
+        {
+            double now = 0;
+            MatchSession session = new MatchSession(MatchTimings.CreateDefault(), new GameClock(() => now), () => now);
+            int drafts = 0;
+            session.DraftStarted += () => drafts++;
+            Func<string, string, GsiSnapshot> at = (state, match) => GsiSnapshot.Parse("{\"map\":{\"matchid\":\"" + match
+                + "\",\"clock_time\":0,\"game_time\":10,\"game_state\":\"DOTA_GAMERULES_STATE_" + state + "\",\"customgamename\":\"\"}}");
+            session.Apply(at("HERO_SELECTION", "1"));
+            session.Apply(at("HERO_SELECTION", "1"));
+            Check.Equal(1, drafts);
+            session.Apply(at("STRATEGY_TIME", "1"));
+            session.Apply(at("GAME_IN_PROGRESS", "1"));
+            Check.Equal(1, drafts);
+            session.Apply(at("HERO_SELECTION", "2"));
+            Check.Equal(2, drafts);
+        }
+
+        public static void NewHotkeyDoesNotStealKeys()
+        {
+            string folder = TempFolder();
+            try
+            {
+                string notice;
+                AppSettings s = AppSettings.Load(folder, "no-existe", out notice);
+                Check.Equal("Alt+T", s.AppKey(AppSettings.MissingKey));
+                Check.Equal(MatchupDownload.Service, s.MatchupService);
+                Check.Equal(true, s.MyHeroes == null);
+                File.WriteAllText(Path.Combine(folder, "settings.json"), "{\"Keys\":{\"Keys7\":\"Alt+T\"},\"AppKeys\":{\"Card\":\"Alt+N\"}}");
+                s = AppSettings.Load(folder, "no-existe", out notice);
+                Check.Equal("", s.AppKey(AppSettings.MissingKey), "ya la usaba un objeto");
+                Check.Equal("Alt+N", s.AppKey(AppSettings.CardKey));
+            }
+            finally { Directory.Delete(folder, true); }
         }
 
         // ---- Ayudas ----

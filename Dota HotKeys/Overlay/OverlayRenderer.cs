@@ -157,6 +157,15 @@ namespace Dota_HotKeys.Overlay
                     Fill(g, new[] { c, hex[1], hex[2], hex[3] }, Color.FromArgb(58, 124, 200));
                     Fill(g, new[] { c, hex[3], hex[4], hex[5] }, Color.FromArgb(92, 166, 236));
                     break;
+                case "missing":
+                    using (SolidBrush disc = new SolidBrush(Color.FromArgb(214, 60, 52)))
+                    using (Font font = new Font("Segoe UI", r.Width * 0.72f, FontStyle.Bold, GraphicsUnit.Pixel))
+                    using (StringFormat middle = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    {
+                        g.FillEllipse(disc, r);
+                        g.DrawString("?", font, Brushes.White, r, middle);
+                    }
+                    break;
                 case "bounty":
                     Rune(g, r, Color.FromArgb(255, 196, 60));
                     break;

@@ -21,8 +21,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="FakeDota.cs" />
+    <Compile Include="FakeOpenDota.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="..\Dota HotKeys\Trainer\*.cs" />
+    <Compile Include="..\Dota HotKeys\Draft\*.cs" />
     <Compile Include="..\Dota HotKeys\Timers\*.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\Card.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\ObjectiveTexts.cs" />

@@ -27,8 +27,11 @@ Remove-Item $folder, $local -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $folder | Out-Null
 $dota = Join-Path $env:TEMP 'dota-falso'
 & $Tests --dota-falso $dota
-@{ Language = 'es'; GsiToken = 'prueba'; OverlayOnlyInDota = $false; DotaFolder = $dota; HeroNotes = @{ Muerta = 'Comprar dos ramas.' } } |
+@{ Language = 'es'; GsiToken = 'prueba'; OverlayOnlyInDota = $false; MatchupService = 'http://localhost:47099/'; DotaFolder = $dota; HeroNotes = @{ Muerta = 'Comprar dos ramas.' } } |
     ConvertTo-Json | Set-Content (Join-Path $folder 'settings.json') -Encoding ascii
+
+# Los datos de heroes salen de un servicio inventado: la prueba no va a OpenDota.
+$service = Start-Process $Tests '--opendota-falso', '47099' -PassThru -WindowStyle Hidden
 
 function Shot([string]$name) {
     $size = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -186,6 +189,11 @@ if ($seen -lt 60) { throw 'El aviso no se ve.' }
 Send 1184 ''
 Shot '4b-stack'
 
+Keys 0x12, 0x54   # Alt+T: rival perdido
+Send 1201 ''
+Shot '4c-rival-perdido'
+Keys 0x12, 0x54
+
 Keys 0x12, 0x4A   # Alt+J: Tormentor muerto
 Keys 0x12, 0x48   # Alt+H: el mismo Roshan otra vez, no debe contar
 Shot '5-atajos'
@@ -222,6 +230,29 @@ if ($steps -lt 30) { throw 'El combo de Arc Warden no avanza.' }
 Keys 0x41
 Shot '6g-entrenador-acabado'
 
+# Con la ventana escondida, al empezar la seleccion se pone sola en DRAFT.
+Keys 0x12, 0x24
+Send 0 '' 'HERO_SELECTION'
+Keys 0x12, 0x24
+Start-Sleep 1
+[Win]::SetForegroundWindow($window) | Out-Null
+Shot '6h-draft'
+Click 962 575   # Descargar
+$saved = Join-Path $local 'matchups.json'
+for ($i = 0; $i -lt 60 -and -not (Test-Path $saved); $i++) { Start-Sleep 1 }
+if (-not (Test-Path $saved)) { Shot 'no-descarga'; throw 'No descargo los datos de heroes.' }
+Write-Host "Datos de heroes: descargados en $i segundos."
+Point 700 590
+$still = Inside 648 100 366 440
+Click 78 132   # Axe, del rival
+[System.Windows.Forms.SendKeys]::SendWait('lina{ENTER}')
+Point 700 590
+Start-Sleep -Milliseconds 500
+Shot '6i-draft-dos-rivales'
+$draft = Different $still (Inside 648 100 366 440)
+Write-Host "Draft: cambia el $draft % de la lista al marcar dos rivales."
+if ($draft -lt 5) { throw 'La lista no cambia al marcar rivales.' }
+
 Click 25 20; Start-Sleep 2; Shot '7-ajustes'
 $app.Refresh()
 if ($app.HasExited) { throw 'El programa se cerro solo.' }
@@ -231,6 +262,7 @@ Click 357 20; Shot '8-registro'
 Click 1020 20
 if (-not $app.WaitForExit(8000)) { Shot 'no-cierra'; $app.Kill(); throw 'El programa no se cierra.' }
 
+Stop-Process $service
 $log = Get-Content (Join-Path $folder 'log.txt') -Encoding UTF8
 $log | Write-Host
 if ($log -match 'ERROR') { throw 'Hay errores en el registro.' }
@@ -238,6 +270,8 @@ $text = $log -join "`n"
 if ($text -notmatch 'Roshan muerto \(lo dijo el juego\)') { throw 'No conto a Roshan.' }
 if ($text -notmatch 'Tormentor muerto \(con el atajo\)') { throw 'El atajo del Tormentor no funciona.' }
 if ($text -notmatch 'Runa de poder, runa de recompensa y catapulta en \d+ segundos') { throw 'No junto los avisos de los 20:00.' }
+if ($text -notmatch 'Datos de h.roes: \d+ partidas de OpenDota') { throw 'No apunto la descarga.' }
+if ($text -notmatch 'Tu rival lleva 15 segundos perdido') { throw 'No aviso del rival perdido.' }
 if ($text -notmatch 'Prepara el stack') { throw 'No aviso para stackear.' }
 if ($text -match 'Roshan muerto \(con el atajo\)') { throw 'Conto dos veces a Roshan.' }
 if (([regex]::Matches($text, 'El enemigo us. el glifo')).Count -ne 1) { throw 'No conto bien el glifo enemigo.' }

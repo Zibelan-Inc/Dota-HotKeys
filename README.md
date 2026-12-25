@@ -1,6 +1,6 @@
 # Dota HotKeys
 
-Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. También enseña tus notas al elegir héroe, resume cada partida, trae un entrenador para los héroes difíciles y tiene los macros de siempre, que se pueden apagar.
+Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. También ayuda a elegir héroe contra el rival, enseña tus notas al elegir héroe, resume cada partida, trae un entrenador para los héroes difíciles y tiene los macros de siempre, que se pueden apagar.
 
 ![Aviso en pantalla con Roshan, el Tormentor y dos runas](docs/aviso.png)
 
@@ -18,7 +18,6 @@ Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormen
 | Lotos curativos | A los 3:00 y cada 3 minutos. |
 | Oleadas con catapulta | A los 5:00 y cada 5 minutos. Desde los 30:00, cada 2:30. |
 | Stackear campamentos | Cada minuto desde el 1:53: los campamentos grandes al segundo 53, los medianos al 54 y los pequeños al 55. |
-
 | Glifo enemigo | Dos cargas, y cada una tarda 6 minutos en volver. |
 | Buyback enemigo | Vuelve a los 8 minutos de usarlo. |
 
@@ -29,6 +28,21 @@ En Turbo cambian algunos tiempos. El programa lo deduce del oro pasivo, y tambi�
 Si Valve cambia los tiempos, basta con corregir `timings.json`, que está al lado del programa. No hace falta volver a compilar.
 
 El glifo y el buyback se cuentan cuando el juego los anuncia, o con un atajo que eliges en TIMERS. El programa no sabe si un enemigo tiene oro para el buyback, solo si ya puede volver a usarlo. Si el primer glifo sale antes del minuto 12, pone "como mucho 1 carga", porque Valve no dice con cuántas se empieza.
+
+**Rival perdido:** pulsa Alt+T cuando dejes de ver a tu rival del carril y el aviso cuenta cuánto lleva sin aparecer. A los 15 segundos te lo dice. Con la misma tecla lo quitas cuando vuelve, y si no, se quita solo a los 90 segundos. El programa no mira la pantalla ni el minimapa: lo apuntas tú.
+
+## Elegir héroe
+
+En la pestaña **DRAFT** marcas los héroes que ya eligió el rival y salen los mejores contra ellos, con los tuyos primero.
+
+- **Marcar:** clic en la foto, o escribe el nombre y pulsa Intro. Con el botón derecho marcas los de tu equipo y los baneados, que ya no salen en la lista. Se limpia sola al empezar otra selección.
+- **Tus héroes:** los marcas con **Mis héroes**. Mientras no marques ninguno, son los que has jugado con el programa abierto.
+- **Los números:** debajo de cada rival van los puntos de victoria que el héroe gana o pierde contra él. El total les suma lo que ese héroe gana en general por encima del 50 %. Con pocas partidas, la ventaja se acerca a cero a propósito.
+- **Los papeles** (Carry, Support, Iniciador) son los que Valve da a cada héroe. Unos pocos no tienen ninguno de los tres y solo salen en **Todos**.
+
+Los datos se cuentan en [OpenDota](https://www.opendota.com/), con las partidas clasificatorias del último mes, hasta 300.000. La primera vez tienes que pulsar **Descargar**; después se renuevan solos cada semana al abrir la pestaña. No se envía tu cuenta ni la de nadie.
+
+El programa no enseña el nombre, el historial ni las rachas de los demás jugadores: Valve [los oculta](https://dev.overwolf.com/ow-native/guides/game-compliance/dota-2/) hasta que acaba la selección.
 
 ## Notas, resumen y entrenador
 
@@ -59,6 +73,7 @@ Sin ese paso también funciona: pulsa **Empezar en 0:00** cuando suene el cuerno
 | Alt+H | Roshan acaba de morir |
 | Alt+J | El Tormentor acaba de morir |
 | Alt+K | Mostrar u ocultar el aviso |
+| Alt+T | Tu rival del carril ha desaparecido, o ya volvió |
 | Alt+N | Mostrar u ocultar las notas o el resumen |
 | Alt+Inicio | Mostrar u ocultar la ventana |
 

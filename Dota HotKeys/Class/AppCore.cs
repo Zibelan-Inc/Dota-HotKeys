@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
+using Dota_HotKeys.Draft;
 using Dota_HotKeys.Overlay;
 using Dota_HotKeys.Properties;
 using Dota_HotKeys.Timers;
@@ -30,6 +32,7 @@ namespace Dota_HotKeys.Class
         private bool _wasConnected;
         private bool _overlayFailed;
         private DateTime _roshanSoundUntil;
+        private readonly MissingTimer _missing = new MissingTimer();
 
         public static AppCore Current { get; private set; }
 
@@ -41,6 +44,10 @@ namespace Dota_HotKeys.Class
         public MacroRunner Macros { get; private set; }
         public MatchHistory History { get; private set; }
         public HeroPictures Pictures { get; private set; }
+        /// <summary>Lo marcado en la seleccion de heroes.</summary>
+        public DraftBoard Draft { get; private set; }
+        /// <summary>Quien gana a quien.</summary>
+        public MatchupStore Matchups { get; private set; }
         /// <summary>Heroe con el que se juega, o null.</summary>
         public HeroInfo Hero { get { return HeroCatalog.Find(Session.Hero); } }
         /// <summary>Por que no se escucha a Dota; null si todo va bien.</summary>
@@ -52,6 +59,8 @@ namespace Dota_HotKeys.Class
         public event Action WindowToggled;
         /// <summary>El jugador eligio heroe en Dota.</summary>
         public event Action<HeroInfo> HeroPicked;
+        /// <summary>Empieza la seleccion de heroes de una partida.</summary>
+        public event Action DraftStarted;
         /// <summary>Se guardo una partida mas.</summary>
         public event Action MatchSaved;
 
@@ -94,7 +103,13 @@ namespace Dota_HotKeys.Class
             Stopwatch watch = Stopwatch.StartNew();
             Func<double> now = () => watch.Elapsed.TotalSeconds;
             Session = new MatchSession(Timings, new GameClock(now), now);
-            Session.MatchStarted += () => AppLog.Add(Txt.Get("Partida nueva", "New match"));
+            Session.MatchStarted += () =>
+            {
+                _missing.Clear();
+                AppLog.Add(Txt.Get("Partida nueva", "New match"));
+            };
+            Draft = new DraftBoard();
+            Session.DraftStarted += OnDraftStarted;
             Session.KillSeen += (id, clock) => LogKill(id, clock, true);
             Session.EnemySeen += (id, clock) => LogEnemy(id, clock, true);
             Session.HeroPicked += OnHeroPicked;
@@ -112,6 +127,7 @@ namespace Dota_HotKeys.Class
             Pictures = new HeroPictures(Path.Combine(LocalFolder, "Heroes"), _ui,
                 number => (Image)Resources.ResourceManager.GetObject(number.ToString()));
             RefreshPictures();
+            Matchups = new MatchupStore(Path.Combine(LocalFolder, "matchups.json"), Settings.MatchupService, _ui);
 
             _timer = new System.Windows.Forms.Timer { Interval = 200 };
             _timer.Tick += (s, e) => Tick();
@@ -144,6 +160,7 @@ namespace Dota_HotKeys.Class
             Bind(AppSettings.OverlayKey, ToggleOverlay);
             Bind(AppSettings.ClockKey, () => Session.StartManual(0));
             Bind(AppSettings.CardKey, ToggleCard);
+            Bind(AppSettings.MissingKey, ToggleMissing);
             Bind(AppSettings.GlyphKey, () => MarkEnemy(EnemyTracker.Glyph));
             Bind(AppSettings.BuybackKey, () => MarkEnemy(EnemyTracker.Buyback));
         }
@@ -226,6 +243,13 @@ namespace Dota_HotKeys.Class
                 LogEnemy(id, clock, false);
         }
 
+        private void ToggleMissing()
+        {
+            if (Session.Live && !Session.RoshanOnly)
+                _missing.Toggle(Session.Clock.Seconds);
+            RefreshOverlay();
+        }
+
         private void LogEnemy(string id, int clock, bool fromGame)
         {
             AppLog.Add(GameClock.Format(clock) + "  " + (id == EnemyTracker.Glyph
@@ -242,6 +266,37 @@ namespace Dota_HotKeys.Class
         {
             string name = ObjectiveTexts.Name(id, Timings);
             AppLog.Add(GameClock.Format(clock) + "  " + Txt.Get(name + " muerto", name + " killed") + Source(fromGame));
+        }
+
+        // ---- Seleccion de heroes ----
+
+        private void OnDraftStarted()
+        {
+            Draft.Clear();
+            Action started = DraftStarted;
+            if (started != null)
+                started();
+        }
+
+        /// <summary>
+        /// Los heroes del jugador: los que marco en DRAFT o, si no marco ninguno, los que ha
+        /// jugado con el programa abierto.
+        /// </summary>
+        public HashSet<HeroInfo> MyHeroes()
+        {
+            IEnumerable<HeroInfo> mine = Settings.MyHeroes != null
+                ? Settings.MyHeroes.Select(HeroCatalog.FindKey)
+                : History.Records.Select(r => HeroCatalog.Find(r.Hero));
+            return new HashSet<HeroInfo>(mine.Where(h => h != null));
+        }
+
+        public void ToggleMyHero(HeroInfo hero)
+        {
+            HashSet<HeroInfo> mine = MyHeroes();
+            if (!mine.Remove(hero))
+                mine.Add(hero);
+            Settings.MyHeroes = mine.OrderBy(h => h.Number).Select(h => h.Key).ToList();
+            SaveSettings();
         }
 
         // ---- Tarjetas: notas al elegir heroe y resumen al acabar ----
@@ -368,11 +423,21 @@ namespace Dota_HotKeys.Class
                     alerts.RemoveAll(a => a.Id != MatchTracker.Roshan);
                 if (alerts.Count > 0)
                     Announce(alerts);
+                if (_missing.TakeWarning(Session.Clock.Seconds))
+                    WarnMissing();
             }
             RefreshOverlay();
             Action ticked = Ticked;
             if (ticked != null)
                 ticked();
+        }
+
+        private void WarnMissing()
+        {
+            string text = Txt.Get("Tu rival lleva " + MissingTimer.WarnAt + " segundos perdido", "Your lane enemy has been missing for " + MissingTimer.WarnAt + " seconds");
+            AppLog.Add(GameClock.Format(Session.Clock.Seconds) + "  " + text);
+            if (!(Settings.Voice && Speaker.Say(text)) && Settings.Sound && DateTime.UtcNow >= _roshanSoundUntil)
+                Speaker.Play("Setting1.wav");
         }
 
         private void Announce(List<ObjectiveAlert> alerts)
@@ -406,6 +471,19 @@ namespace Dota_HotKeys.Class
         {
             List<OverlayRow> rows = new List<OverlayRow>();
             int passing = 0;
+            int? missing = Session.RoshanOnly ? null : _missing.Seconds(Session.Clock.Seconds);
+            if (missing.HasValue)
+            {
+                rows.Add(new OverlayRow
+                {
+                    Id = "missing",
+                    Title = Txt.Get("Rival perdido", "Enemy missing"),
+                    Value = GameClock.Format(missing.Value),
+                    Phase = missing.Value < MissingTimer.WarnAt ? ObjectivePhase.Soon : ObjectivePhase.Maybe,
+                    Passing = true
+                });
+                passing++;
+            }
             foreach (ObjectiveStatus status in Session.Tracker.GetStatuses(Session.Clock.Seconds))
             {
                 if (Session.RoshanOnly && status.Id != MatchTracker.Roshan)
@@ -494,6 +572,7 @@ namespace Dota_HotKeys.Class
             _overlay.Dispose();
             _cardWindow.Dispose();
             Pictures.Dispose();
+            Matchups.Dispose();
             Current = null;
         }
     }

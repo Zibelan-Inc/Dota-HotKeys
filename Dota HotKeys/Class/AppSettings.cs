@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
 using System.Web.Script.Serialization;
+using Dota_HotKeys.Draft;
 
 namespace Dota_HotKeys.Class
 {
@@ -22,6 +23,7 @@ namespace Dota_HotKeys.Class
         public const string GlyphKey = "Glyph";
         public const string BuybackKey = "Buyback";
         public const string CardKey = "Card";
+        public const string MissingKey = "Missing";
 
         /// <summary>Teclas de Dota: Keys1..Keys41, mas Keys42..Keys46 para los combos.</summary>
         public Dictionary<string, string> Keys { get; set; }
@@ -59,6 +61,10 @@ namespace Dota_HotKeys.Class
         public Dictionary<string, int> TrainerBest { get; set; }
         /// <summary>Entrenador: ultimo heroe elegido.</summary>
         public string TrainerHero { get; set; }
+        /// <summary>DRAFT: los heroes que el jugador marco como suyos; null si aun no marco.</summary>
+        public List<string> MyHeroes { get; set; }
+        /// <summary>De donde se descargan los datos de heroes.</summary>
+        public string MatchupService { get; set; }
         public bool Sound { get; set; }
         public bool Voice { get; set; }
 
@@ -133,6 +139,7 @@ namespace Dota_HotKeys.Class
                 { OverlayKey, "Alt+K" },
                 { ClockKey, "" },
                 { CardKey, "Alt+N" },
+                { MissingKey, "Alt+T" },
                 // El juego ya avisa de estos dos: solo hacen falta sin conexion.
                 { GlyphKey, "" },
                 { BuybackKey, "" }
@@ -214,11 +221,14 @@ namespace Dota_HotKeys.Class
         private void FillMissing()
         {
             Keys = Merge(Keys, DefaultKeys());
-            bool newCard = AppKeys == null || !AppKeys.ContainsKey(CardKey);
-            AppKeys = Merge(AppKeys, DefaultAppKeys());
+            Dictionary<string, string> saved = AppKeys ?? new Dictionary<string, string>();
+            AppKeys = Merge(saved, DefaultAppKeys());
             // Al actualizar, un atajo nuevo no le quita la tecla a lo que ya la usaba.
-            if (newCard && FindConflict(CardKey, AppKey(CardKey)) != null)
-                AppKeys[CardKey] = "";
+            foreach (string name in new[] { CardKey, MissingKey })
+            {
+                if (!saved.ContainsKey(name) && FindConflict(name, AppKey(name)) != null)
+                    AppKeys[name] = "";
+            }
             if (string.IsNullOrEmpty(GsiToken))
                 GsiToken = Guid.NewGuid().ToString("N");
             if (GsiPort < 1024 || GsiPort > 65535)
@@ -227,6 +237,8 @@ namespace Dota_HotKeys.Class
             if (AlwaysVisible == null)
                 AlwaysVisible = new List<string> { "roshan", "tormentor", "power" };
             Language = Language ?? "";
+            if (string.IsNullOrEmpty(MatchupService))
+                MatchupService = MatchupDownload.Service;
             if (Turbo != "on" && Turbo != "off")
                 Turbo = "auto";
             HeroNotes = HeroNotes ?? new Dictionary<string, string>();

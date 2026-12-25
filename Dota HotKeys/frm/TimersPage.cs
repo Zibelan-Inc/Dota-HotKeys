@@ -244,13 +244,14 @@ namespace Dota_HotKeys.frm
             Ui.Heading(this, Txt.Get("ATAJOS", "HOTKEYS"), x, 192);
             int y = 214;
             KeyRow(x, y, Txt.Get("Roshan muerto", "Roshan killed"), AppSettings.RoshanKey);
-            KeyRow(x, y + 29, Txt.Get("Tormentor muerto", "Tormentor killed"), AppSettings.TormentorKey);
-            KeyRow(x, y + 58, Txt.Get("Glifo enemigo usado", "Enemy glyph used"), AppSettings.GlyphKey);
-            KeyRow(x, y + 87, Txt.Get("Buyback de un enemigo", "Enemy buyback"), AppSettings.BuybackKey);
-            KeyRow(x, y + 116, Txt.Get("Ver u ocultar el aviso", "Show or hide overlay"), AppSettings.OverlayKey);
-            KeyRow(x, y + 145, Txt.Get("Notas del héroe en el juego", "Hero notes in game"), AppSettings.CardKey);
-            KeyRow(x, y + 174, Txt.Get("Reloj a 0:00", "Clock to 0:00"), AppSettings.ClockKey);
-            KeyRow(x, y + 203, Txt.Get("Ver u ocultar el programa", "Show or hide this window"), AppSettings.WindowKey);
+            KeyRow(x, y + 26, Txt.Get("Tormentor muerto", "Tormentor killed"), AppSettings.TormentorKey);
+            KeyRow(x, y + 52, Txt.Get("Glifo enemigo usado", "Enemy glyph used"), AppSettings.GlyphKey);
+            KeyRow(x, y + 78, Txt.Get("Buyback de un enemigo", "Enemy buyback"), AppSettings.BuybackKey);
+            KeyRow(x, y + 104, Txt.Get("Rival perdido o encontrado", "Lane enemy missing or back"), AppSettings.MissingKey);
+            KeyRow(x, y + 130, Txt.Get("Ver u ocultar el aviso", "Show or hide overlay"), AppSettings.OverlayKey);
+            KeyRow(x, y + 156, Txt.Get("Notas del héroe en el juego", "Hero notes in game"), AppSettings.CardKey);
+            KeyRow(x, y + 182, Txt.Get("Reloj a 0:00", "Clock to 0:00"), AppSettings.ClockKey);
+            KeyRow(x, y + 208, Txt.Get("Ver u ocultar el programa", "Show or hide this window"), AppSettings.WindowKey);
         }
 
         private new void Resize(double step)
@@ -263,8 +264,9 @@ namespace Dota_HotKeys.frm
 
         private void KeyRow(int x, int y, string text, string name)
         {
-            Ui.Label(this, text, x, y + 5, 9f, Color.White, false);
+            Ui.Label(this, text, x, y + 3, 9f, Color.White, false);
             Guna2Button key = Ui.Button(this, _core.Settings.AppKey(name), x + 186, y, 110, null);
+            key.Height = 24;
             _tips.SetToolTip(key, Txt.Get("Clic y pulsa la tecla. Supr la quita.", "Click and press the key. Delete clears it."));
             KeyCapture.Attach(key, name, false, value =>
             {
