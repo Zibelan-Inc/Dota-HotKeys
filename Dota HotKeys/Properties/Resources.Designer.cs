@@ -1463,6 +1463,16 @@ namespace Dota_HotKeys.Properties {
         /// <summary>
         ///   Busca un recurso adaptado de tipo System.Drawing.Bitmap.
         /// </summary>
+        internal static System.Drawing.Bitmap M7 {
+            get {
+                object obj = ResourceManager.GetObject("M7", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Busca un recurso adaptado de tipo System.Drawing.Bitmap.
+        /// </summary>
         internal static System.Drawing.Bitmap powertread {
             get {
                 object obj = ResourceManager.GetObject("powertread", resourceCulture);

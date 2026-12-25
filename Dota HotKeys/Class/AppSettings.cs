@@ -6,6 +6,7 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
 using System.Web.Script.Serialization;
 using Dota_HotKeys.Draft;
+using Dota_HotKeys.Players;
 using Dota_HotKeys.Timers;
 
 namespace Dota_HotKeys.Class
@@ -25,6 +26,7 @@ namespace Dota_HotKeys.Class
         public const string BuybackKey = "Buyback";
         public const string CardKey = "Card";
         public const string MissingKey = "Missing";
+        public const string PlayersKey = "Players";
         public const string AutoRole = "auto";
 
         /// <summary>Teclas de Dota: Keys1..Keys41, mas Keys42..Keys46 para los combos.</summary>
@@ -76,6 +78,19 @@ namespace Dota_HotKeys.Class
         public bool DotaAnswered { get; set; }
         /// <summary>De donde se descargan los datos de heroes.</summary>
         public string MatchupService { get; set; }
+        /// <summary>
+        /// Buscar las rachas del jugador y las de la partida. Apagado de fabrica: para eso hay
+        /// que mandar numeros de cuenta a opendota.com.
+        /// </summary>
+        public bool Streaks { get; set; }
+        /// <summary>Ensenar las rachas encima del juego al acabar la seleccion de heroes.</summary>
+        public bool StreakCard { get; set; }
+        /// <summary>Clave de Steam del jugador, cifrada. Se lee con ReadSteamKey.</summary>
+        public string SteamKey { get; set; }
+        /// <summary>De donde salen los jugadores de la partida.</summary>
+        public string SteamService { get; set; }
+        /// <summary>Numero de cuenta del jugador, que lo dice el juego; 0 si aun no se sabe.</summary>
+        public long AccountId { get; set; }
         public bool Sound { get; set; }
         public bool Voice { get; set; }
 
@@ -99,6 +114,7 @@ namespace Dota_HotKeys.Class
             TrainerBest = new Dictionary<string, int>();
             NotesOnPick = true;
             SummaryAtEnd = true;
+            StreakCard = true;
             Language = "";
             Turbo = "auto";
             Role = AutoRole;
@@ -152,6 +168,7 @@ namespace Dota_HotKeys.Class
                 { ClockKey, "" },
                 { CardKey, "Alt+N" },
                 { MissingKey, "Alt+T" },
+                { PlayersKey, "Alt+P" },
                 // El juego ya avisa de estos dos: solo hacen falta sin conexion.
                 { GlyphKey, "" },
                 { BuybackKey, "" }
@@ -168,6 +185,17 @@ namespace Dota_HotKeys.Class
         {
             string value;
             return AppKeys.TryGetValue(name, out value) ? value ?? "" : "";
+        }
+
+        /// <summary>La clave de Steam, o vacio si no hay o se guardo con otra cuenta de Windows.</summary>
+        public string ReadSteamKey()
+        {
+            return Secret.Show(SteamKey);
+        }
+
+        public void WriteSteamKey(string key)
+        {
+            SteamKey = Secret.Hide(key);
         }
 
         /// <summary>Nombre de la tecla que ya usa ese texto, o null si esta libre.</summary>
@@ -236,7 +264,7 @@ namespace Dota_HotKeys.Class
             Dictionary<string, string> saved = AppKeys ?? new Dictionary<string, string>();
             AppKeys = Merge(saved, DefaultAppKeys());
             // Al actualizar, un atajo nuevo no le quita la tecla a lo que ya la usaba.
-            foreach (string name in new[] { CardKey, MissingKey })
+            foreach (string name in new[] { CardKey, MissingKey, PlayersKey })
             {
                 if (!saved.ContainsKey(name) && FindConflict(name, AppKey(name)) != null)
                     AppKeys[name] = "";
@@ -255,6 +283,8 @@ namespace Dota_HotKeys.Class
             Language = Language ?? "";
             if (string.IsNullOrEmpty(MatchupService))
                 MatchupService = MatchupDownload.Service;
+            if (string.IsNullOrEmpty(SteamService))
+                SteamService = PlayerScout.SteamService;
             if (Turbo != "on" && Turbo != "off")
                 Turbo = "auto";
             HeroNotes = HeroNotes ?? new Dictionary<string, string>();

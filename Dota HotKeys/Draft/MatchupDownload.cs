@@ -7,14 +7,6 @@ using Dota_HotKeys.Class;
 
 namespace Dota_HotKeys.Draft
 {
-    /// <summary>Lo que contesto el servidor.</summary>
-    public sealed class WebReply
-    {
-        /// <summary>Codigo HTTP; 0 si no hubo respuesta.</summary>
-        public int Status { get; set; }
-        public string Body { get; set; }
-    }
-
     /// <summary>
     /// Cuenta en OpenDota quien gana a quien en las partidas clasificatorias del ultimo
     /// mes. Se pide por tramos, del mas nuevo al mas viejo: la suma la hace su base de

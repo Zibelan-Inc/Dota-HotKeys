@@ -8,6 +8,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Dota_HotKeys.Draft;
 using Dota_HotKeys.Overlay;
+using Dota_HotKeys.Players;
 using Dota_HotKeys.Properties;
 using Dota_HotKeys.Timers;
 
@@ -28,6 +29,11 @@ namespace Dota_HotKeys.Class
         // Cuando se quita sola la tarjeta: las notas, al empezar la partida; el resumen, al rato.
         private bool _cardUntilStart;
         private DateTime _cardUntil;
+        private readonly CardWindow _streakWindow;
+        private bool _streaksShown;
+        // La tarjeta de rachas salio sola: se quita al empezar la partida, y no vuelve a salir en esa.
+        private bool _streaksAuto;
+        private string _streaksSeen;
         private GsiServer _gsi;
         private bool _wasConnected;
         private bool _overlayFailed;
@@ -48,6 +54,8 @@ namespace Dota_HotKeys.Class
         public DraftBoard Draft { get; private set; }
         /// <summary>Quien gana a quien.</summary>
         public MatchupStore Matchups { get; private set; }
+        /// <summary>Las rachas del jugador y de los de la partida.</summary>
+        public PlayerScout Scout { get; private set; }
         /// <summary>Heroe con el que se juega, o null.</summary>
         public HeroInfo Hero { get { return HeroCatalog.Find(Session.Hero); } }
         /// <summary>Por que no se escucha a Dota; null si todo va bien.</summary>
@@ -128,7 +136,8 @@ namespace Dota_HotKeys.Class
             Hotkeys = new HotkeyManager();
             Macros = new MacroRunner(Settings, Hotkeys, Path.Combine(AppFolder, "Macros"));
             _overlay = new OverlayWindow(_dota, Resources.icon_roshan);
-            _cardWindow = new CardWindow(_dota);
+            _cardWindow = new CardWindow(_dota, false);
+            _streakWindow = new CardWindow(_dota, true);
             _overlay.Moved += OverlayMoved;
             BindAppKeys();
             RenewConnection();
@@ -137,6 +146,7 @@ namespace Dota_HotKeys.Class
                 number => (Image)Resources.ResourceManager.GetObject(number.ToString()));
             RefreshPictures();
             Matchups = new MatchupStore(Path.Combine(LocalFolder, "matchups.json"), Settings.MatchupService, _ui);
+            Scout = new PlayerScout(Settings, _ui, () => GsiInstaller.SteamFolders(DotaFolder), address => Web.Get(address, 15));
 
             _timer = new System.Windows.Forms.Timer { Interval = 200 };
             _timer.Tick += (s, e) => Tick();
@@ -172,6 +182,7 @@ namespace Dota_HotKeys.Class
             Bind(AppSettings.ClockKey, () => Session.StartManual(0));
             Bind(AppSettings.CardKey, ToggleCard);
             Bind(AppSettings.MissingKey, ToggleMissing);
+            Bind(AppSettings.PlayersKey, ToggleStreaks);
             Bind(AppSettings.GlyphKey, () => MarkEnemy(EnemyTracker.Glyph));
             Bind(AppSettings.BuybackKey, () => MarkEnemy(EnemyTracker.Buyback));
         }
@@ -434,6 +445,62 @@ namespace Dota_HotKeys.Class
                 _cardWindow.HideCard();
         }
 
+        // ---- Rachas ----
+
+        /// <summary>Como viene el jugador, con lo de OpenDota y lo que guardo el programa.</summary>
+        public PlayerForm OwnForm()
+        {
+            return PlayerForm.Own(Scout.Own, History.Records);
+        }
+
+        /// <summary>Los de la partida, o null.</summary>
+        public Roster MatchRoster()
+        {
+            return Scout.Roster == null ? null : Scout.Roster.WithOwn(form => PlayerForm.Own(form, History.Records));
+        }
+
+        public void SetStreaks(bool on)
+        {
+            Settings.Streaks = on;
+            SaveSettings();
+            if (on)
+                Scout.RefreshOwn();
+            else
+                Scout.Stop();
+        }
+
+        private void ToggleStreaks()
+        {
+            _streaksShown = !_streaksShown;
+            _streaksAuto = false;
+            if (_streaksShown)
+                Scout.RefreshOwn();
+            RefreshOverlay();
+        }
+
+        private void RefreshStreaks(bool inFront)
+        {
+            // Los de la partida, solo si son de esta y ya acabo la seleccion.
+            GsiSnapshot now = Session.Connected ? Session.Last : null;
+            string match = now != null && now.PicksOver && Scout.Roster != null && Scout.Roster.MatchId == now.MatchId ? now.MatchId : null;
+            bool started = Session.Live && Session.Clock.Seconds >= NotesUntil;
+            if (match != null && _streaksSeen != match)
+            {
+                _streaksSeen = match;
+                if (Settings.StreakCard && !started && !_streaksShown)
+                    _streaksShown = _streaksAuto = true;
+            }
+            if (_streaksShown && _streaksAuto && (match == null || started))
+                _streaksShown = false;
+            if (!_streaksShown || (!inFront && Settings.OverlayOnlyInDota))
+            {
+                _streakWindow.HideCard();
+                return;
+            }
+            string key = Settings.AppKey(AppSettings.PlayersKey);
+            _streakWindow.Present(match == null ? Card.Own(OwnForm(), key) : Card.Players(MatchRoster(), key), Settings.OverlayScale, Settings.OverlayOpacity);
+        }
+
         // ---- Aviso en pantalla ----
 
         public bool PlacingOverlay
@@ -482,6 +549,7 @@ namespace Dota_HotKeys.Class
                 if (Settings.WatchEnemies)
                     AnnounceEnemies(EnemyTexts.Alerts(Session.Enemies.TakeAlerts(Session.Clock.Seconds)));
             }
+            Scout.Follow(Session.Connected ? Session.Last : null);
             RefreshOverlay();
             Action ticked = Ticked;
             if (ticked != null)
@@ -632,6 +700,7 @@ namespace Dota_HotKeys.Class
                 // Se pregunta siempre: asi se recuerda cual es la ventana de Dota.
                 bool inFront = _dota.IsForeground();
                 RefreshCard(inFront);
+                RefreshStreaks(inFront);
                 bool show = Settings.OverlayEnabled && Session.Live && (inFront || !Settings.OverlayOnlyInDota);
                 if (show)
                     Present(BuildRows());
@@ -662,8 +731,10 @@ namespace Dota_HotKeys.Class
             Speaker.Dispose();
             _overlay.Dispose();
             _cardWindow.Dispose();
+            _streakWindow.Dispose();
             Pictures.Dispose();
             Matchups.Dispose();
+            Scout.Dispose();
             Current = null;
         }
     }

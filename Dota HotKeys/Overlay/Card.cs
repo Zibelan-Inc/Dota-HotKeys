@@ -7,6 +7,7 @@ using System.Drawing.Text;
 using System.Linq;
 using System.Text;
 using Dota_HotKeys.Class;
+using Dota_HotKeys.Players;
 using Dota_HotKeys.Timers;
 
 namespace Dota_HotKeys.Overlay
@@ -20,6 +21,8 @@ namespace Dota_HotKeys.Overlay
         public string Label;
         public string Value;
         public string Note;
+        /// <summary>Texto pequeno debajo, a todo lo ancho; null si no hay.</summary>
+        public string Under;
         /// <summary>Mejor (true) o peor (false) que la media; null si no se compara.</summary>
         public bool? Better;
     }
@@ -43,7 +46,7 @@ namespace Dota_HotKeys.Overlay
                 StringBuilder s = new StringBuilder();
                 s.Append(Title).Append('\n').Append(Subtitle).Append('\n').Append(Body).Append('\n').Append(Footer);
                 foreach (CardLine line in Lines)
-                    s.Append('\n').Append(line.Label).Append('|').Append(line.Value).Append('|').Append(line.Note);
+                    s.Append('\n').Append(line.Label).Append('|').Append(line.Value).Append('|').Append(line.Note).Append('|').Append(line.Under);
                 return s.ToString();
             }
         }
@@ -124,6 +127,69 @@ namespace Dota_HotKeys.Overlay
                 });
         }
 
+        /// <summary>Las rachas de los diez de la partida.</summary>
+        public static Card Players(Roster roster, string key)
+        {
+            Card card = new Card
+            {
+                Title = Txt.Get("Rachas de la partida", "Match streaks"),
+                Subtitle = WinRates(roster),
+                Footer = (Txt.Get("Ganadas y perdidas de sus últimas " + PlayerForm.Sample + ", según OpenDota. ", "Won and lost of their last " + PlayerForm.Sample + ", from OpenDota. ") + CloseHint(key)).Trim()
+            };
+            foreach (bool own in new[] { true, false })
+            {
+                card.Lines.Add(new CardLine { Label = own ? Txt.Get("TU EQUIPO", "YOUR TEAM") : Txt.Get("RIVALES", "ENEMIES") });
+                foreach (ScoutedPlayer p in roster.Side(own))
+                    card.Lines.Add(PlayerLine(p));
+            }
+            return card;
+        }
+
+        private static string WinRates(Roster roster)
+        {
+            double? own = roster.WinRate(true), enemy = roster.WinRate(false);
+            return own == null || enemy == null ? "" : Txt.Get("Tu equipo gana el " + own.Value.ToString("0") + " %; el rival, el " + enemy.Value.ToString("0") + " %",
+                "Your team wins " + own.Value.ToString("0") + " %, the enemy " + enemy.Value.ToString("0") + " %");
+        }
+
+        private static CardLine PlayerLine(ScoutedPlayer p)
+        {
+            CardLine line = new CardLine { Label = p.Self ? Txt.Get("Tú", "You") : p.Player.Name, Value = "", Under = "" };
+            if (p.Failed)
+                line.Note = Txt.Get("sin datos", "no data");
+            else if (p.Form == null)
+                line.Note = Txt.Get("buscando...", "searching...");
+            else if (p.Form.Empty)
+                line.Note = Txt.Get("oculto", "hidden");
+            else
+            {
+                line.Value = PlayerTexts.Score(p.Form);
+                line.Note = PlayerTexts.Short(p.Form);
+                line.Better = PlayerTexts.Mood(p.Form);
+                line.Under = PlayerTexts.Heroes(p.Form, p.Player.HeroId, 2);
+            }
+            return line;
+        }
+
+        /// <summary>La racha del propio jugador y los heroes que mas juega.</summary>
+        public static Card Own(PlayerForm form, string key)
+        {
+            Card card = new Card { Title = Txt.Get("Tu racha", "Your streak"), Footer = CloseHint(key) };
+            if (form.Empty)
+            {
+                card.Body = Txt.Get("Todavía no hay partidas tuyas guardadas.", "None of your matches are saved yet.");
+                return card;
+            }
+            card.Title = PlayerTexts.Streak(form, true);
+            card.Subtitle = form.Recent.Count == 0 ? "" : Txt.Get("Últimas " + form.Recent.Count + ": ", "Last " + form.Recent.Count + ": ") + PlayerTexts.Score(form);
+            List<HeroForm> played = form.Heroes == null ? new List<HeroForm>() : form.Heroes.Where(h => HeroCatalog.FindId(h.HeroId) != null).Take(5).ToList();
+            if (played.Count > 0)
+                card.Lines.Add(new CardLine { Label = Txt.Get("LOS QUE MÁS JUEGAS", "YOUR MOST PLAYED") });
+            foreach (HeroForm h in played)
+                card.Lines.Add(new CardLine { Label = HeroCatalog.FindId(h.HeroId).Name, Value = PlayerTexts.Percent(h), Note = PlayerTexts.Games(h.Games) });
+            return card;
+        }
+
         private void Add(string label, double value, double? average, string format, string unit = "", bool lessIsBetter = false)
         {
             // Se compara lo que se lee: 6,04 y 6,01 son el mismo 6,0.
@@ -146,10 +212,15 @@ namespace Dota_HotKeys.Overlay
     /// <summary>Pinta la tarjeta en una imagen transparente.</summary>
     public static class CardRenderer
     {
-        private const float Width = 330, Padding = 16, LineHeight = 25;
+        private const float Width = 330, Padding = 16, LineHeight = 25, UnderHeight = 15;
         private static readonly Color Good = Color.FromArgb(68, 200, 186), Bad = Color.FromArgb(255, 128, 104);
 
-        /// <param name="maxHeight">En pixeles: un texto mas largo se corta con puntos suspensivos.</param>
+        private static float HeightOf(CardLine line)
+        {
+            return line.Under == null ? LineHeight : LineHeight + UnderHeight;
+        }
+
+        /// <param name="maxHeight">En pixeles: un texto mas largo se corta con puntos suspensivos, y si no caben las lineas se encoge todo.</param>
         public static Bitmap Render(Card card, float scale, int maxHeight)
         {
             using (Font title = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Pixel))
@@ -163,7 +234,7 @@ namespace Dota_HotKeys.Overlay
                 float inner = Width - 2 * Padding;
                 bool hasSubtitle = !string.IsNullOrEmpty(card.Subtitle);
                 float head = 12 + 24 + (hasSubtitle ? 20 : 0) + 8;
-                float footer = 0, text = 0;
+                float footer = 0, text = 0, lines = card.Lines.Sum(l => HeightOf(l));
                 using (Bitmap probe = new Bitmap(1, 1))
                 using (Graphics g = Graphics.FromImage(probe))
                 {
@@ -172,14 +243,16 @@ namespace Dota_HotKeys.Overlay
                         footer = 8 + (float)Math.Ceiling(g.MeasureString(card.Footer, small, (int)inner, wrap).Height);
                     if (!string.IsNullOrEmpty(card.Body))
                     {
-                        float room = maxHeight / scale - head - footer - card.Lines.Count * LineHeight - 12;
+                        float room = maxHeight / scale - head - footer - lines - 12;
                         float line = body.GetHeight(g);
                         // Lineas enteras: media linea se veria cortada.
                         room = Math.Max(line, (float)Math.Floor(room / line) * line);
                         text = Math.Min(room, (float)Math.Ceiling(g.MeasureString(card.Body, body, (int)inner, wrap).Height));
                     }
                 }
-                float height = head + text + card.Lines.Count * LineHeight + footer + 12;
+                float height = head + text + lines + footer + 12;
+                if (card.Lines.Count > 0)
+                    scale = Math.Min(scale, maxHeight / height);
 
                 Bitmap bitmap = new Bitmap((int)Math.Ceiling(Width * scale), (int)Math.Ceiling(height * scale), PixelFormat.Format32bppArgb);
                 using (Graphics g = Graphics.FromImage(bitmap))
@@ -225,7 +298,9 @@ namespace Dota_HotKeys.Overlay
                         g.DrawString(line.Label, body, white, new RectangleF(Padding, y, 190, LineHeight), single);
                         g.DrawString(line.Value, value, white, new RectangleF(Padding, y, 230, LineHeight), right);
                         g.DrawString(line.Note, small, line.Better == null ? muted : line.Better.Value ? good : bad, new RectangleF(Padding, y, inner, LineHeight), right);
-                        y += LineHeight;
+                        if (line.Under != null)
+                            g.DrawString(line.Under, small, muted, new RectangleF(Padding, y + LineHeight - 4, inner, UnderHeight + 2), single);
+                        y += HeightOf(line);
                     }
                     if (footer > 0)
                         g.DrawString(card.Footer, small, muted, new RectangleF(Padding, y + 8, inner, footer), wrap);

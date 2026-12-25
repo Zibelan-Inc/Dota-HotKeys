@@ -82,6 +82,7 @@ namespace Tests
         public static void Serve(int port)
         {
             FakeOpenDota fake = new FakeOpenDota { Density = 200 };
+            FakePlayers players = new FakePlayers { NotReady = 1 };
             using (HttpListener listener = new HttpListener())
             {
                 listener.Prefixes.Add("http://localhost:" + port + "/");
@@ -89,7 +90,10 @@ namespace Tests
                 while (true)
                 {
                     HttpListenerContext context = listener.GetContext();
-                    WebReply reply = fake.Reply(context.Request.RawUrl);
+                    string asked = context.Request.Url.OriginalString;
+                    // "pedidos" es de la prueba: lo que se ha preguntado de jugadores.
+                    WebReply reply = asked.EndsWith("/pedidos", StringComparison.Ordinal) ? new WebReply { Status = 200, Body = string.Join("\n", players.Asked) }
+                        : FakePlayers.Knows(asked) ? players.Reply(asked) : fake.Reply(context.Request.RawUrl);
                     byte[] body = Encoding.UTF8.GetBytes(reply.Body);
                     context.Response.StatusCode = reply.Status;
                     context.Response.ContentType = "application/json; charset=utf-8";

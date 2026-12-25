@@ -90,14 +90,22 @@ namespace Dota_HotKeys.frm
             HeroInfo hero = chosen == null ? null : HeroCatalog.Find(chosen.Hero);
             string with = chosen == null ? "" : Txt.Get(" con ", " as ") + (hero == null ? chosen.Hero : hero.Name);
             _sample.Text = a == null ? "" : (a.Count == 1 ? Txt.Get("1 partida", "1 match")
-                : Txt.Get("Media de las últimas " + a.Count, "Average of the last " + a.Count)) + with
-                + (chosen == null ? Txt.Get(". Pulsa una partida para ver sus muertes.", ". Click a match to see its deaths.") : "");
+                : Txt.Get("Media de las últimas " + a.Count, "Average of the last " + a.Count)) + with + Streak(_core.History.Streak(_turbo, chosen == null ? null : chosen.Hero))
+                + (chosen == null ? Txt.Get(". Pulsa una para ver sus muertes.", ". Click one to see its deaths.") : "");
             _values[0].Text = a == null || a.Decided == 0 ? "-" : (100.0 * a.Wins / a.Decided).ToString("0") + " %";
             _values[1].Text = a == null ? "-" : a.GoldPerMinute.ToString("0");
             _values[2].Text = a == null ? "-" : a.LastHitsPerMinute.ToString("0.0");
             _values[3].Text = a == null || a.LastHitsAt10 == null ? "-" : a.LastHitsAt10.Value.ToString("0");
             _values[4].Text = a == null ? "-" : a.XpPerMinute.ToString("0");
             _values[5].Text = a == null || a.KillParticipation == null ? "-" : (100 * a.KillParticipation.Value).ToString("0") + " %";
+        }
+
+        /// <summary>Una sola no es una racha.</summary>
+        private static string Streak(int n)
+        {
+            if (n > 1)
+                return Txt.Get(". Llevas " + n + " victorias seguidas", ". " + n + " wins in a row");
+            return n < -1 ? Txt.Get(". Llevas " + -n + " derrotas seguidas", ". " + -n + " losses in a row") : "";
         }
     }
 

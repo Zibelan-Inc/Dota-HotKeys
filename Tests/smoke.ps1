@@ -25,9 +25,14 @@ $folder = Join-Path $env:APPDATA 'Dota HotKeys'
 $local = Join-Path $env:LOCALAPPDATA 'Dota HotKeys'
 Remove-Item $folder, $local -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $folder | Out-Null
-$dota = Join-Path $env:TEMP 'dota-falso'
+$steam = Join-Path $env:TEMP 'steam-falso'
+$dota = Join-Path $steam 'steamapps\common\dota 2 beta'
 & $Tests --dota-falso $dota
-@{ Language = 'es'; GsiToken = 'prueba'; OverlayOnlyInDota = $false; Role = 'all'; MatchupService = 'http://localhost:47099/'; DotaFolder = $dota; WatchEnemies = $true; HeroNotes = @{ Muerta = 'Comprar dos ramas.' } } |
+# Lo que apunta Dota al entrar en una partida: el servidor.
+$lobby = Join-Path $steam 'userdata\1003\570\remote\scripts\dota_local_disk_lobby_data.txt'
+New-Item -ItemType Directory -Force (Split-Path $lobby) | Out-Null
+Set-Content $lobby '"lobby" { "version" "1" "timestamp" "1797760000" "connect" "=[A:1:123:1]" }' -Encoding ascii
+@{ Language = 'es'; GsiToken = 'prueba'; OverlayOnlyInDota = $false; Role = 'all'; MatchupService = 'http://localhost:47099/'; SteamService = 'http://localhost:47099/'; DotaFolder = $dota; WatchEnemies = $true; HeroNotes = @{ Muerta = 'Comprar dos ramas.' } } |
     ConvertTo-Json | Set-Content (Join-Path $folder 'settings.json') -Encoding ascii
 
 # Conectado con una version anterior, que no pedia los objetos: el programa lo pone al dia.
@@ -35,7 +40,7 @@ $cfg = Join-Path $dota 'game\dota\cfg\gamestate_integration\gamestate_integratio
 New-Item -ItemType Directory -Force (Split-Path $cfg) | Out-Null
 Set-Content $cfg '"Dota HotKeys" { "data" { "map" "1" } }' -Encoding ascii
 
-# Los datos de heroes salen de un servicio inventado: la prueba no va a OpenDota.
+# Los datos de heroes y de jugadores salen de un servicio inventado: la prueba no va a OpenDota ni a Steam.
 $service = Start-Process $Tests '--opendota-falso', '47099' -PassThru -WindowStyle Hidden
 
 function Shot([string]$name) {
@@ -70,6 +75,15 @@ function Card() {
     $size = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
     return Pixels ([int]($size.Width * 0.99) - 200) ([int]($size.Height * 0.1) + 8) 190 70
 }
+
+# Trozo donde sale la tarjeta de rachas: arriba a la izquierda.
+function Streaks() {
+    $size = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+    return Pixels ([int]($size.Width * 0.01) + 4) ([int]($size.Height * 0.1) + 8) 300 400
+}
+
+# Lo que el programa ha preguntado de jugadores.
+function Asked() { return (Invoke-WebRequest 'http://localhost:47099/pedidos' -UseBasicParsing).Content }
 
 # Trozo de la ventana del programa.
 function Inside([int]$x, [int]$y, [int]$width, [int]$height) {
@@ -124,7 +138,7 @@ function Send([int]$clock, [string]$events, [string]$state = 'GAME_IN_PROGRESS',
     $body = '{"map":{"matchid":"8600000001","game_time":' + ($clock + 270) + ',"clock_time":' + $clock +
         ',"game_state":"DOTA_GAMERULES_STATE_' + $state + '","paused":false,"customgamename":"","win_team":"' + $winner +
         '","radiant_score":31,"dire_score":22},' +
-        '"player":{"team_name":"radiant","activity":"playing","gold_from_income":' + $gold +
+        '"player":{"accountid":"1003","team_name":"radiant","activity":"playing","gold_from_income":' + $gold +
         ',"gold":' + $mine + ',"kills":9,"deaths":' + $deaths + ',"assists":12,"last_hits":' + [int]($clock / 8) + ',"denies":4,"gpm":588,"xpm":655},' +
         '"hero":{"name":"npc_dota_hero_muerta","xpos":5503,"ypos":-5384,"alive":' + $alive + ',"buyback_cost":1480,"buyback_cooldown":0},' +
         $(if ($tp) { '"items":{"slot0":{"name":"item_blink"},"teleport0":{"name":"' + $tp + '"}},' }) +
@@ -191,8 +205,20 @@ Write-Host "Procesos de WebView2: $before con la ventana, $hidden al esconderla.
 if ($hidden -gt 0) { throw 'El video sigue en marcha con la ventana escondida.' }
 if ($before -gt 0 -and $again -lt 3) { Shot 'no-vuelve'; throw 'El video no sigue al volver a la ventana.' }
 [Win]::SetForegroundWindow($window) | Out-Null
+# Rachas: se encienden y se guarda la clave de Steam.
+$key = '0123456789abcdef0123456789ABCDEF'
+Click 797 20
+Click 621 105
+Click 760 138
+[System.Windows.Forms.SendKeys]::SendWait($key)
+Click 865 138
+Shot '2b-jugadores'
+$settings = Get-Content (Join-Path $folder 'settings.json') -Raw
+if ($settings -notmatch '"Streaks":true' -or $settings -notmatch '"SteamKey":"[^"]{40,}"') { Fail 'no-clave' 'No guardo la clave de Steam.' }
+
 Click 451 20; Shot '3-timers'
 
+$bare = Streaks
 $before = Overlay
 $empty = Card
 Send 0 '' 'HERO_SELECTION'
@@ -201,6 +227,26 @@ Shot '3b-notas'
 $notes = Different $empty (Card)
 Write-Host "Notas al elegir heroe: cambia el $notes % de su zona."
 if ($notes -lt 60) { throw 'Las notas no se ven al elegir heroe.' }
+
+# Durante la seleccion solo se busca al propio jugador. Alt+P ensena su racha.
+for ($i = 0; $i -lt 20 -and (Asked) -notmatch 'players/1003/heroes'; $i++) { Start-Sleep -Milliseconds 300 }
+Keys 0x12, 0x50
+Shot '3b2-tu-racha'
+$own = Different $bare (Streaks)
+Keys 0x12, 0x50
+$asked = Asked
+Write-Host "Tu racha con Alt+P: cambia el $own % de su zona."
+if ($own -lt 20) { Fail 'no-racha' 'Alt+P no ensena tu racha.' }
+if ($asked -match 'GetRealtimeStats' -or $asked -match 'players/(?!1003/)') { Fail 'antes-de-tiempo' "Busco a otros jugadores durante la seleccion: $asked" }
+
+# Al acabar la seleccion salen solas las de los diez.
+Send -60 '' 'STRATEGY_TIME'
+for ($i = 0; $i -lt 40 -and (Asked) -notmatch 'players/1010/heroes'; $i++) { Start-Sleep -Milliseconds 300 }
+Start-Sleep -Milliseconds 600
+Shot '3b3-rachas'
+$all = Different $bare (Streaks)
+Write-Host "Rachas de la partida: cambia el $all % de su zona."
+if ($all -lt 80) { Fail 'no-rachas' 'Las rachas no se ven al acabar la seleccion.' }
 Send 0 ''
 Keys 0x12, 0x4E   # Alt+N: quitar las notas
 $notes = Different $empty (Card)
@@ -212,6 +258,7 @@ $lina = Enemy 'lina' 5690 -5150
 # A esas horas no hay aviso de runas ni de stack: lo unico que cambia es la fila de Pudge.
 foreach ($clock in 60, 66, 72, 78, 90, 105, 120, 125) { Send $clock '' -enemies "$pudge,$lina" }
 $calm = Overlay 340
+if ((Different $bare (Streaks)) -gt 5) { Fail 'rachas-pegadas' 'Las rachas no se quitan al empezar la partida.' }
 Send 133 '' -enemies $lina
 Send 141 '' -enemies $lina
 for ($i = 0; $i -lt 10; $i++) {
@@ -281,6 +328,10 @@ Shot '6d2-muertes'
 $deaths = Different $still (Inside 40 439 960 60)
 Write-Host "Muertes de la partida: cambia el $deaths % de su zona."
 if ($deaths -lt 1) { throw 'Las muertes no se ven.' }
+Click 797 20; Shot '6d3-jugadores'
+$team = @(Inside 90 275 380 270 | Sort-Object -Unique).Count
+Write-Host "Pestana JUGADORES: $team colores en tu equipo."
+if ($team -lt 15) { throw 'La pestana JUGADORES no ensena a tu equipo.' }
 Click 630 20; Start-Sleep 1
 $still = Inside 460 370 430 160
 Keys 0x51; Keys 0x57; Keys 0x57; Keys 0x52   # Q W W R: invoca Tornado
@@ -357,6 +408,8 @@ if ($text -match 'Runa de poder y runa de recompensa en 2') { throw 'Aviso de un
 if (([regex]::Matches($text, 'Te quedaste sin oro para el buyback')).Count -ne 1) { throw 'No aviso una vez del buyback.' }
 if (([regex]::Matches($text, 'No llevas TP')).Count -ne 1) { throw 'No aviso una vez de que falta el TP.' }
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"DeathLog":\[\{"At":1901') { throw 'No apunto la muerte.' }
+if (([regex]::Matches($text, 'Rachas: tu equipo gana el \d+ % y el rival el \d+ %')).Count -ne 1) { throw 'No busco una vez las rachas de la partida.' }
+if (Get-ChildItem $folder, $local -Recurse -File | Select-String -SimpleMatch $key -List) { throw 'La clave de Steam esta sin cifrar en un archivo.' }
 if ($text -notmatch 'Victoria . Muerta') { throw 'No guardo la partida.' }
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"GoldPerMinute":588') { throw 'La partida no esta en matches.json.' }
 if ((Get-Content (Join-Path $folder 'settings.json') -Raw) -notmatch '"arc_flux_spark":\d+') { throw 'No guardo el mejor tiempo del entrenador.' }

@@ -50,6 +50,7 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Security" />
     <Reference Include="System.Speech" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
@@ -68,10 +69,12 @@
     <Compile Include="Class\MacroRunner.cs" />
     <Compile Include="Class\MatchHistory.cs" />
     <Compile Include="Class\SafeFile.cs" />
+    <Compile Include="Class\Secret.cs" />
     <Compile Include="Class\Speaker.cs" />
     <Compile Include="Class\Txt.cs" />
     <Compile Include="Class\Voice.cs" />
     <Compile Include="Class\VpkReader.cs" />
+    <Compile Include="Class\Web.cs" />
     <Compile Include="Draft\DraftBoard.cs" />
     <Compile Include="Draft\MatchupDownload.cs" />
     <Compile Include="Draft\MatchupStore.cs" />
@@ -88,8 +91,16 @@
     <Compile Include="Overlay\ObjectiveTexts.cs" />
     <Compile Include="Overlay\EnemyTexts.cs" />
     <Compile Include="Overlay\DeathTexts.cs" />
+    <Compile Include="Overlay\PlayerTexts.cs" />
     <Compile Include="Overlay\OverlayRenderer.cs" />
     <Compile Include="Overlay\OverlayWindow.cs" />
+    <Compile Include="Players\Json.cs" />
+    <Compile Include="Players\LiveMatch.cs" />
+    <Compile Include="Players\LobbyFile.cs" />
+    <Compile Include="Players\PlayerForm.cs" />
+    <Compile Include="Players\PlayerScout.cs" />
+    <Compile Include="Players\PlayerSource.cs" />
+    <Compile Include="Players\RosterSearch.cs" />
     <Compile Include="Timers\EnemyTracker.cs" />
     <Compile Include="Timers\GameClock.cs" />
     <Compile Include="Timers\GsiInstaller.cs" />
@@ -139,6 +150,12 @@
     </Compile>
     <Compile Include="frm\DraftList.cs">
       <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\PlayerViews.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\PlayersPage.cs">
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="frm\DraftPage.cs">
       <SubType>UserControl</SubType>
@@ -252,6 +269,7 @@
     <None Include="Resources\M4.png" />
     <None Include="Resources\M5.png" />
     <None Include="Resources\M6.png" />
+    <None Include="Resources\M7.png" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\1.png" />

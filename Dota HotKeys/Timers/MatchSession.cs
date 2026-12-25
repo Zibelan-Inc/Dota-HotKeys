@@ -47,6 +47,8 @@ namespace Dota_HotKeys.Timers
             Hero = "";
         }
 
+        /// <summary>El ultimo mensaje del juego, o null si aun no llego ninguno.</summary>
+        public GsiSnapshot Last { get; private set; }
         public GameClock Clock { get; private set; }
         public MatchTracker Tracker { get; private set; }
         /// <summary>Guarda los numeros del jugador para el resumen del final.</summary>
@@ -159,6 +161,7 @@ namespace Dota_HotKeys.Timers
         public void Apply(GsiSnapshot s)
         {
             _lastMessage = _now();
+            Last = s;
             _inMatch = s.InMatch;
             _playing = s.HasMatch && !s.Finished;
             FollowDraft(s);

@@ -59,6 +59,7 @@ namespace Dota_HotKeys.frm
             _core.Draft.Changed += BoardChanged;
             _core.Matchups.Changed += RefreshAll;
             _core.MatchSaved += RefreshList;
+            _core.Scout.Changed += RefreshList;
             Mark(DraftMark.Enemy);
             RefreshHint();
             RefreshAll();
@@ -72,6 +73,7 @@ namespace Dota_HotKeys.frm
                 _core.Draft.Changed -= BoardChanged;
                 _core.Matchups.Changed -= RefreshAll;
                 _core.MatchSaved -= RefreshList;
+                _core.Scout.Changed -= RefreshList;
                 _tips.Dispose();
             }
             base.Dispose(disposing);
@@ -166,7 +168,7 @@ namespace Dota_HotKeys.frm
                               "Knowing which hero beats which takes match data. Press Download: last month's ranked matches are counted at opendota.com. It takes a few minutes, the result is kept on your PC and renews itself every week.\n\nNeither your account nor any other player's is sent."));
                 return;
             }
-            _list.Show(_core.Draft.Enemies, DraftAdvisor.Rank(table, _core.Draft, _role), _core.MyHeroes());
+            _list.Show(_core.Draft.Enemies, DraftAdvisor.Rank(table, _core.Draft, _role), _core.MyHeroes(), _core.OwnForm());
         }
     }
 }

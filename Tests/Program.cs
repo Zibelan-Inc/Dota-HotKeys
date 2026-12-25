@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Dota_HotKeys.Class;
 using Dota_HotKeys.Draft;
 using Dota_HotKeys.Overlay;
+using Dota_HotKeys.Players;
 using Dota_HotKeys.Timers;
 using Dota_HotKeys.Trainer;
 
@@ -2185,6 +2186,472 @@ namespace Tests
                 return "{" + string.Join(",", map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + Sorted(p.Value))) + "}";
             object[] list = value as object[];
             return list != null ? "[" + string.Join(",", list.Select(Sorted)) + "]" : Convert.ToString(value);
+        }
+
+        // ---- Rachas ----
+
+        private static string Temp()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "dhk-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            return folder;
+        }
+
+        private static void WriteLobby(string steam, long account, string connect)
+        {
+            string path = LobbyFile.PathIn(steam, account);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, "\"lobby\"\n{\n\t\"version\"\t\t\"1\"\n\t\"timestamp\"\t\t\"1797760000\"\n\t\"connect\"\t\t\"" + connect + "\"\n}\n");
+        }
+
+        public static void LobbyFileSaysTheServer()
+        {
+            string text = "\"lobby\"\n{\n\t\"version\"\t\t\"1\"\n\t\"connect\"\t\t\"=[A:1:123:1]\"\n}";
+            Check.Equal(FakePlayers.Server, LobbyFile.Server(text));
+            Check.Equal(FakePlayers.Server, LobbyFile.Server(text.Replace("=[", "[")), "sin el signo igual");
+            Check.Equal("90071996842377216", LobbyFile.Server(text.Replace("123", "0")), "mismo servidor, cuenta 0");
+            foreach (string bad in new[] { null, "", "\"connect\" \"\"", text.Replace("A:1", "U:1"), text.Replace("123:1", "123:1048576"), text.Replace("123", "9999999999"), text.Replace("123:1", "123") })
+                Check.Equal(null, LobbyFile.Server(bad), "malo: " + bad);
+        }
+
+        public static void LobbyFileOfTheNewestSteam()
+        {
+            string old = Temp(), good = Temp(), empty = Temp();
+            try
+            {
+                WriteLobby(old, 1003, "=[A:1:7:1]");
+                File.SetLastWriteTimeUtc(LobbyFile.PathIn(old, 1003), DateTime.UtcNow.AddDays(-3));
+                WriteLobby(good, 1003, "=[A:1:123:1]");
+                Check.Equal(FakePlayers.Server, LobbyFile.Find(new[] { empty, old, good }, 1003));
+                Check.Equal(FakePlayers.Server, LobbyFile.Find(new[] { good, old }, 1003));
+                Check.Equal(null, LobbyFile.Find(new[] { empty, good }, 1004), "otra cuenta");
+            }
+            finally
+            {
+                foreach (string folder in new[] { old, good, empty })
+                    Directory.Delete(folder, true);
+            }
+        }
+
+        public static void SteamIsWhereDotaIsToo()
+        {
+            string steam = Temp();
+            try
+            {
+                string dota = Path.Combine(steam, "steamapps", "common", "dota 2 beta");
+                Check.Equal(true, GsiInstaller.SteamFolders(dota).Contains(steam));
+                Check.Equal(false, GsiInstaller.SteamFolders(null).Contains(steam));
+                GsiInstaller.SteamFolders("x").ToList();
+            }
+            finally { Directory.Delete(steam, true); }
+        }
+
+        public static void GsiSaysWhenPicksAreOver()
+        {
+            string[] over = { "STRATEGY_TIME", "TEAM_SHOWCASE", "WAIT_FOR_MAP_TO_LOAD", "PRE_GAME", "GAME_IN_PROGRESS" };
+            string[] not = { "INIT", "WAIT_FOR_PLAYERS_TO_LOAD", "CUSTOM_GAME_SETUP", "PLAYER_DRAFT", "HERO_SELECTION", "POST_GAME", "DISCONNECT", "ALGO_NUEVO" };
+            foreach (string state in over)
+                Check.Equal(true, Picks(state, "1").PicksOver, state);
+            foreach (string state in not)
+                Check.Equal(false, Picks(state, "1").PicksOver, state);
+            Check.Equal(FakePlayers.Self, Picks("HERO_SELECTION", "1").Account);
+            Check.Equal(0L, GsiSnapshot.Parse("{\"player\":{\"accountid\":\"x\"}}").Account);
+        }
+
+        private static GsiSnapshot Picks(string state, string match, long account = FakePlayers.Self, string team = "radiant", string custom = "")
+        {
+            return GsiSnapshot.Parse("{\"map\":{\"matchid\":\"" + match + "\",\"clock_time\":-60,\"game_time\":200,\"customgamename\":\"" + custom + "\",\"game_state\":\"DOTA_GAMERULES_STATE_" + state
+                + "\"},\"player\":{\"accountid\":\"" + account + "\",\"team_name\":\"" + team + "\"}}");
+        }
+
+        public static void SteamTellsThePlayersOnlyAfterPicks()
+        {
+            FakePlayers fake = new FakePlayers { Picking = true };
+            string address = "http://x/IDOTA2MatchStats_570/GetRealtimeStats/v1/?key=" + FakePlayers.Key + "&server_steam_id=" + FakePlayers.Server;
+            LiveMatch match = LiveMatch.Parse(fake.Reply(address).Body);
+            Check.Equal("8600000001", match.MatchId);
+            Check.Equal(0, match.Players.Count);
+            fake.Picking = false;
+            match = LiveMatch.Parse(fake.Reply(address).Body);
+            Check.Equal("1001 1002 1003 1004 1005 1006 1007 1008 1009 1010", string.Join(" ", match.Players.Select(p => p.Account)));
+            Check.Equal(5, match.Players.Count(p => p.Radiant));
+            Check.Equal("Jugador 3", match.Players[2].Name);
+            Check.Equal(0, match.Players[2].HeroId);
+            Check.Equal(FakePlayers.HeroOf(1003), LiveMatch.Parse(fake.Reply(address).Body).Players[2].HeroId);
+            foreach (string bad in new[] { null, "", "<html>", "[]", "{}", "{\"match\":3,\"teams\":{\"a\":1}}", "{\"teams\":[null,7,{\"team_number\":2,\"players\":null}]}" })
+                Check.Equal(0, LiveMatch.Parse(bad).Players.Count, "malo: " + bad);
+        }
+
+        public static void StreakFromRecentMatches()
+        {
+            Func<int, bool, bool?, int, string> row = (hour, radiant, radiantWon, lobby) => FakePlayers.Row(9000 + hour, radiant, radiantWon, 1797000000 + hour * 3600, lobby);
+            // Desordenadas; la de bots, la de practica y la que no se sabe no cuentan.
+            PlayerForm form = PlayerForm.FromRecent("[" + string.Join(",", row(1, true, false, 0), row(5, false, false, 7), row(6, true, false, 4), row(7, true, false, 1),
+                row(4, true, true, 7), row(8, true, null, 7), row(2, false, true, 7), row(3, true, true, 0)) + "]");
+            Check.Equal(5, form.Recent.Count);
+            Check.Equal(3, form.Streak);
+            Check.Equal(3, form.Wins);
+            Check.Equal(false, form.Longer);
+            Check.Equal("3-2", PlayerTexts.Score(form));
+            Check.Equal("3 victorias seguidas", PlayerTexts.Streak(form, true));
+            Check.Equal<bool?>(true, PlayerTexts.Mood(form));
+
+            form = PlayerForm.FromRecent("[" + string.Join(",", Enumerable.Range(0, 25).Select(i => row(i, true, false, 7))) + "]");
+            Check.Equal(-20, form.Streak);
+            Check.Equal("20 o más derrotas seguidas", PlayerTexts.Streak(form, true));
+            Check.Equal("20+ perdidas", PlayerTexts.Short(form));
+
+            form = PlayerForm.FromRecent("[]");
+            Check.Equal(true, form.Empty);
+            Check.Equal(0, form.Streak);
+            Check.Equal("Sin partidas recientes", PlayerTexts.Streak(form, true));
+            foreach (string bad in new[] { null, "", "{\"error\":\"x\"}", "<html>" })
+                Check.True(PlayerForm.FromRecent(bad) == null && PlayerForm.ReadHeroes(bad) == null, "malo: " + bad);
+            Check.Equal(0, PlayerForm.FromRecent("[null,3,{}]").Recent.Count);
+        }
+
+        public static void StreakTextsForOneMatch()
+        {
+            PlayerForm won = PlayerForm.FromRecent("[" + FakePlayers.Row(1, true, true, 1797000000, 7) + "]"), lost = PlayerForm.FromRecent("[" + FakePlayers.Row(1, true, false, 1797000000, 7) + "]");
+            Check.Equal("Ganaste la última / Ganó la última / 1 ganada", PlayerTexts.Streak(won, true) + " / " + PlayerTexts.Streak(won, false) + " / " + PlayerTexts.Short(won));
+            Check.Equal("Perdiste la última / Perdió la última / 1 perdida", PlayerTexts.Streak(lost, true) + " / " + PlayerTexts.Streak(lost, false) + " / " + PlayerTexts.Short(lost));
+            Check.Equal<bool?>(null, PlayerTexts.Mood(won));
+        }
+
+        public static void HeroesOfAPlayer()
+        {
+            List<HeroForm> heroes = PlayerForm.ReadHeroes("[{\"hero_id\":\"74\",\"games\":10,\"win\":4},{\"hero_id\":14,\"games\":200,\"win\":110},{\"hero_id\":2,\"games\":0,\"win\":0},{\"hero_id\":99999,\"games\":50,\"win\":0}]");
+            PlayerForm form = PlayerForm.FromRecent("[]").WithHeroes(heroes);
+            Check.Equal(false, form.Empty);
+            Check.Equal("Pudge 200 (55 %) · Invoker 10 (40 %)", PlayerTexts.Heroes(form, 0, 3));
+            Check.Equal("Con Invoker: 10 partidas, gana el 40 %", PlayerTexts.Heroes(form, 74, 3));
+            Check.Equal("Con Axe: primera partida que se le ve", PlayerTexts.Heroes(form, 2, 3));
+            Check.Equal("", PlayerTexts.Heroes(PlayerForm.FromRecent("[]"), 74, 3), "aun no se sabe");
+        }
+
+        private static MatchRecord Record(string id, string hero, bool? won, DateTime ended, bool turbo = false)
+        {
+            return new MatchRecord { MatchId = id, Hero = "npc_dota_hero_" + hero, Won = won, Duration = 1800, EndedAt = ended.ToString("o", System.Globalization.CultureInfo.InvariantCulture), Turbo = turbo };
+        }
+
+        public static void OwnStreakAddsWhatOpenDotaLacks()
+        {
+            DateTime last = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(1797000000);
+            MatchRecord[] saved =
+            {
+                Record("9003", "axe", true, last.AddHours(5)), Record("0", "axe", false, last.AddHours(4)), Record("9002", "axe", null, last.AddHours(3)),
+                Record("9001", "axe", true, last.AddHours(1)), Record("8000", "pudge", false, last.AddDays(-40))
+            };
+            PlayerForm local = PlayerForm.Own(null, saved);
+            Check.Equal(2, local.Streak, "solo con lo guardado");
+            Check.Equal("Axe 2 (100 %) · Pudge 1 (0 %)", PlayerTexts.Heroes(local, 0, 3));
+
+            // OpenDota ya tiene la 9001, y la de hace 40 dias no es nueva.
+            PlayerForm known = PlayerForm.FromRecent("[" + FakePlayers.Row(9001, true, true, 1797000000, 7) + "," + FakePlayers.Row(8999, true, false, 1796990000, 7) + "]")
+                .WithHeroes(PlayerForm.ReadHeroes("[{\"hero_id\":14,\"games\":200,\"win\":110}]"));
+            PlayerForm both = PlayerForm.Own(known, saved);
+            Check.Equal(3, both.Recent.Count);
+            Check.Equal(2, both.Streak);
+            Check.Equal("Pudge 200 (55 %)", PlayerTexts.Heroes(both, 0, 3));
+            Check.Equal(true, PlayerForm.Own(null, new MatchRecord[0]).Empty);
+            // Con el historial oculto en OpenDota valen las guardadas.
+            Check.Equal(2, PlayerForm.Own(PlayerForm.FromRecent("[]").WithHeroes(new List<HeroForm>()), saved).Streak);
+        }
+
+        public static void SavedStreakByModeAndHero()
+        {
+            string folder = Temp();
+            try
+            {
+                string notice;
+                MatchHistory history = new MatchHistory(folder, out notice);
+                DateTime day = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+                Check.Equal(0, history.Streak(false, null));
+                history.Add(Record("1", "pudge", true, day));
+                history.Add(Record("2", "axe", false, day.AddHours(1)));
+                history.Add(Record("3", "axe", false, day.AddHours(2)));
+                history.Add(Record("4", "axe", true, day.AddHours(3), true));
+                Check.Equal(-2, history.Streak(false, null));
+                Check.Equal(1, history.Streak(true, null));
+                Check.Equal(1, history.Streak(false, "npc_dota_hero_pudge"));
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+
+        /// <summary>Una busqueda con reloj inventado. Deja en "seen" cada cosa que fue diciendo.</summary>
+        private static RosterSearch Look(FakePlayers fake, List<Roster> seen, Func<string> server = null, Func<double, bool> also = null, string key = FakePlayers.Key)
+        {
+            double now = 0;
+            Func<double, bool> wait = seconds => { now += seconds; return also == null || also(now); };
+            RosterSearch search = new RosterSearch("8600000001", FakePlayers.Self, server ?? (() => FakePlayers.Server),
+                s => "http://x/IDOTA2MatchStats_570/GetRealtimeStats/v1/?key=" + key + "&server_steam_id=" + s, new PlayerSource("http://y/api/", fake.Reply, wait), fake.Reply, () => now, wait);
+            search.Run(seen.Add);
+            return search;
+        }
+
+        public static void RosterFillsInSteps()
+        {
+            FakePlayers fake = new FakePlayers { NotReady = 3, WithoutHeroes = 2 };
+            List<Roster> seen = new List<Roster>();
+            Check.Equal(null, Look(fake, seen).Problem);
+            Check.Equal(10, seen[0].Players.Count);
+            Check.True(seen[0].Players.All(p => p.Form == null && !p.Failed), "lo primero son los nombres");
+            Roster last = seen.Last();
+            Check.Equal(true, last.Radiant);
+            Check.Equal("1001 1002 1003 1004 1005", string.Join(" ", last.Side(true).Select(p => p.Player.Account)));
+            Check.Equal("1003", string.Join(" ", last.Players.Where(p => p.Self).Select(p => p.Player.Account)));
+            foreach (ScoutedPlayer p in last.Players)
+            {
+                Check.Equal(p.Player.Account == FakePlayers.Hidden, p.Form.Empty, "oculto " + p.Player.Account);
+                Check.Equal(p.Form.Empty ? 0 : FakePlayers.StreakOf(p.Player.Account), p.Form.Streak, "racha " + p.Player.Account);
+                Check.Equal(FakePlayers.HeroOf(p.Player.Account), p.Player.HeroId, "heroe " + p.Player.Account);
+            }
+            Check.True(last.WinRate(true) > 30 && last.WinRate(false) < 70, "porcentajes");
+            Check.Equal(20, fake.Asked.Count(a => a.Contains("players/")), "dos preguntas por jugador");
+            Check.True(!ReferenceEquals(seen[0].Players[0], last.Players[0]) && seen[0].Players[0].Form == null, "lo ya contado no cambia");
+        }
+
+        public static void RosterOfThePreviousMatchIsNotShown()
+        {
+            FakePlayers fake = new FakePlayers { MatchId = "8500000000" };
+            List<Roster> seen = new List<Roster>();
+            RosterSearch search = Look(fake, seen, null, now => { if (now > 30) fake.MatchId = "8600000001"; return true; });
+            Check.Equal(null, search.Problem);
+            Check.True(seen.All(r => r.MatchId == "8600000001"), "es de otra partida");
+            Check.True(seen.Count > 0, "al final sale la buena");
+
+            fake = new FakePlayers { MatchId = "8500000000" };
+            seen.Clear();
+            Check.Equal("Steam no dice quién juega esta partida", Look(fake, seen).Problem);
+            Check.Equal(0, seen.Count);
+            Check.True(fake.Asked.Count < 90, "no insiste sin fin: " + fake.Asked.Count);
+        }
+
+        public static void RosterProblemsAreExplained()
+        {
+            List<Roster> seen = new List<Roster>();
+            FakePlayers fake = new FakePlayers();
+            Check.Equal("Steam no acepta tu clave", Look(fake, seen, null, null, "mala").Problem);
+            Check.Equal(1, fake.Asked.Count, "una clave mala no se repite");
+            Check.Equal("Dota no ha apuntado en qué servidor juegas", Look(new FakePlayers(), seen, () => null).Problem);
+            Check.Equal("Steam no responde bien (HTTP 400)", Look(new FakePlayers { NotReady = 1000 }, seen).Problem);
+            Check.Equal(0, seen.Count);
+
+            fake = new FakePlayers { Down = new WebReply { Status = 500 } };
+            Check.Equal("OpenDota no responde bien (HTTP 500)", Look(fake, seen).Problem);
+            Check.True(seen.Last().Players.All(p => p.Failed), "todos sin datos");
+            Check.Equal(9, fake.Asked.Count(a => a.Contains("players/")), "tres intentos con tres jugadores");
+            fake = new FakePlayers { Down = new WebReply { Status = 429, Body = "{\"error\":\"daily api limit exceeded\"}" } };
+            Check.Equal("OpenDota no deja hacer más consultas hoy", Look(fake, seen).Problem);
+            Check.Equal(1, fake.Asked.Count(a => a.Contains("players/")));
+            fake = new FakePlayers { Down = new WebReply { Status = 200, Body = "<html>" } };
+            Check.Equal("OpenDota no responde bien (HTTP 200)", Look(fake, seen).Problem);
+        }
+
+        public static void RosterSearchCanBeCancelled()
+        {
+            FakePlayers fake = new FakePlayers { NotReady = 1000 };
+            List<Roster> seen = new List<Roster>();
+            Check.Equal(null, Look(fake, seen, null, now => now < 10).Problem);
+            Check.True(fake.Asked.Count <= 5, "sigue preguntando");
+        }
+
+        /// <summary>El hilo de la ventana, para las pruebas: hace lo que le mandan cuando se le dice.</summary>
+        private sealed class Queue : SynchronizationContext
+        {
+            private readonly Queue<Action> _work = new Queue<Action>();
+
+            public override void Post(SendOrPostCallback d, object state)
+            {
+                lock (_work) _work.Enqueue(() => d(state));
+            }
+
+            public void RunUntil(Func<bool> done, string what)
+            {
+                for (int i = 0; i < 1000; i++)
+                {
+                    Action next = null;
+                    lock (_work)
+                        if (_work.Count > 0)
+                            next = _work.Dequeue();
+                    if (next != null)
+                        next();
+                    else if (done())
+                        return;
+                    else
+                        Thread.Sleep(10);
+                }
+                throw new Exception("No llego: " + what);
+            }
+        }
+
+        private static void WithScout(Action<PlayerScout, AppSettings, FakePlayers, Queue> test, string key = FakePlayers.Key)
+        {
+            string folder = Temp();
+            try
+            {
+                WriteLobby(folder, FakePlayers.Self, "=[A:1:123:1]");
+                string notice;
+                AppSettings settings = AppSettings.Load(folder, "", out notice);
+                Check.Equal(false, settings.Streaks, "apagado de fabrica");
+                settings.Streaks = true;
+                settings.WriteSteamKey(key);
+                Queue ui = new Queue();
+                FakePlayers fake = new FakePlayers { WithoutHeroes = 0 };
+                using (PlayerScout scout = new PlayerScout(settings, ui, () => new[] { folder }, fake.Reply))
+                    test(scout, settings, fake, ui);
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+
+        public static void NobodyElseIsLookedUpDuringPicks()
+        {
+            WithScout((scout, settings, fake, ui) =>
+            {
+                // Aunque Steam los diera, durante la seleccion no se pregunta mas que por uno mismo.
+                foreach (string state in new[] { "WAIT_FOR_PLAYERS_TO_LOAD", "HERO_SELECTION", "HERO_SELECTION" })
+                    scout.Follow(Picks(state, "8600000001"));
+                ui.RunUntil(() => scout.Own != null, "la racha propia");
+                scout.Follow(Picks("HERO_SELECTION", "8600000001"));
+                Thread.Sleep(50);
+                Check.Equal("api/players/1003/recentMatches api/players/1003/heroes", string.Join(" ", fake.Asked));
+                Check.Equal(FakePlayers.StreakOf(1003), scout.Own.Streak);
+                Check.True(scout.Roster == null && !scout.Busy, "aun no hay jugadores");
+                Check.Equal(1003L, settings.AccountId);
+
+                scout.Follow(Picks("STRATEGY_TIME", "8600000001"));
+                Check.Equal(true, scout.Busy);
+                ui.RunUntil(() => !scout.Busy, "los de la partida");
+                Check.Equal(null, scout.Problem);
+                Check.Equal(10, scout.Roster.Players.Count);
+                int asked = fake.Asked.Count;
+                foreach (string state in new[] { "PRE_GAME", "GAME_IN_PROGRESS", "POST_GAME" })
+                    scout.Follow(Picks(state, "8600000001"));
+                Check.True(scout.Roster != null && !scout.Busy && fake.Asked.Count == asked, "una busqueda por partida, y al acabar siguen a la vista");
+
+                scout.Follow(Picks("HERO_SELECTION", "8600000002"));
+                Check.True(scout.Roster == null, "los de antes no se ven en la seleccion siguiente");
+            });
+        }
+
+        public static void StreaksAreNotForBotsSpectatorsOrArcade()
+        {
+            WithScout((scout, settings, fake, ui) =>
+            {
+                settings.AccountId = FakePlayers.Self;
+                scout.Follow(Picks("GAME_IN_PROGRESS", "0"));
+                scout.Follow(Picks("GAME_IN_PROGRESS", "8600000001", FakePlayers.Self, "spectator"));
+                scout.Follow(Picks("GAME_IN_PROGRESS", "8600000001", FakePlayers.Self, "radiant", "overthrow"));
+                scout.Follow(Picks("GAME_IN_PROGRESS", "8600000001", 0));
+                scout.Follow(null);
+                Check.Equal(false, scout.Busy);
+                Check.Equal(0, fake.Asked.Count);
+            });
+        }
+
+        public static void StreaksOffAskNothingAndForget()
+        {
+            WithScout((scout, settings, fake, ui) =>
+            {
+                scout.Follow(Picks("PRE_GAME", "8600000001"));
+                ui.RunUntil(() => !scout.Busy && scout.Own != null, "todo");
+                settings.Streaks = false;
+                scout.Stop();
+                int asked = fake.Asked.Count;
+                Check.True(scout.Roster == null && scout.Own == null, "se olvida");
+                scout.Follow(Picks("PRE_GAME", "8600000003"));
+                scout.RefreshOwn();
+                Thread.Sleep(50);
+                Check.Equal(asked, fake.Asked.Count);
+            });
+        }
+
+        public static void StreaksWithoutAKeySaySo()
+        {
+            WithScout((scout, settings, fake, ui) =>
+            {
+                scout.Follow(Picks("PRE_GAME", "8600000001"));
+                Check.Equal("Falta la clave de Steam", scout.Problem);
+                ui.RunUntil(() => scout.Own != null, "la racha propia no necesita clave");
+                settings.WriteSteamKey(FakePlayers.Key);
+                scout.Retry();
+                scout.Follow(Picks("PRE_GAME", "8600000001"));
+                ui.RunUntil(() => !scout.Busy, "con clave ya sale");
+                Check.Equal(10, scout.Roster.Players.Count);
+            }, "");
+        }
+
+        public static void LeavingAMatchStopsTheSearch()
+        {
+            WithScout((scout, settings, fake, ui) =>
+            {
+                fake.NotReady = 1000;
+                scout.Follow(Picks("PRE_GAME", "8600000001"));
+                Check.Equal(true, scout.Busy);
+                scout.Follow(Picks("POST_GAME", "8600000001"));
+                Check.Equal(false, scout.Busy);
+                fake.NotReady = 0;
+                scout.Follow(Picks("PRE_GAME", "8600000004"));
+                fake.MatchId = "8600000004";
+                ui.RunUntil(() => scout.Roster != null, "la siguiente");
+                Check.Equal("8600000004", scout.Roster.MatchId);
+            });
+        }
+
+        public static void SteamKeyIsCheckedAndNeverWritten()
+        {
+            WithScout((scout, settings, fake, ui) =>
+            {
+                Check.Equal(FakePlayers.Key, settings.ReadSteamKey());
+                settings.Save();
+                Check.Equal(false, File.ReadAllText(settings.FilePath).Contains(FakePlayers.Key), "la clave esta sin cifrar");
+                string notice;
+                Check.Equal(FakePlayers.Key, AppSettings.Load(Path.GetDirectoryName(settings.FilePath), "", out notice).ReadSteamKey());
+                string answer = null;
+                bool bad = false;
+                scout.CheckKey(FakePlayers.Key, (rejected, text) => { bad = rejected; answer = text; });
+                ui.RunUntil(() => answer != null, "la prueba");
+                Check.Equal("False La clave funciona", bad + " " + answer);
+                answer = null;
+                scout.CheckKey("ffffffffffffffffffffffffffffffff", (rejected, text) => { bad = rejected; answer = text; });
+                ui.RunUntil(() => answer != null, "la prueba mala");
+                Check.Equal("True Steam no acepta esa clave", bad + " " + answer);
+                settings.SteamKey = "no es base64";
+                Check.Equal("", settings.ReadSteamKey());
+                settings.SteamKey = Convert.ToBase64String(new byte[64]);
+                Check.Equal("", settings.ReadSteamKey());
+                settings.WriteSteamKey("");
+                Check.Equal("", settings.SteamKey);
+            });
+        }
+
+        public static void WebAnswersWithoutTheAddress()
+        {
+            WebReply reply = Web.Get("http://localhost:1/x?key=" + FakePlayers.Key, 2);
+            Check.Equal(0, reply.Status);
+            Check.Equal(false, reply.Body.Contains(FakePlayers.Key));
+        }
+
+        public static void StreakCardsFitOnScreen()
+        {
+            List<Roster> seen = new List<Roster>();
+            Look(new FakePlayers(), seen);
+            Card card = Card.Players(seen.Last(), "Alt+P");
+            Check.Equal(12, card.Lines.Count);
+            Check.True(card.Lines[0].Label == "TU EQUIPO" && card.Lines[6].Label == "RIVALES", "titulos");
+            Check.Equal("Tú", card.Lines[3].Label);
+            Check.Equal("5 ganadas", card.Lines[4].Note);
+            Check.Equal("oculto", card.Lines[8].Note);
+            Check.True(card.Footer.EndsWith("Alt+P la quita."), card.Footer);
+            foreach (float scale in new[] { 0.6f, 1f, 2f })
+                using (System.Drawing.Bitmap image = CardRenderer.Render(card, scale, 648))
+                    Check.True(image.Height <= 649, "alto " + image.Height + " a " + scale);
+            Check.True(Card.Players(seen[0], "").Lines.All(l => l.Value == null || l.Note == "buscando..."), "mientras se busca");
+
+            Card own = Card.Own(seen.Last().Players[2].Form, "Alt+P");
+            Check.Equal("4 derrotas seguidas", own.Title);
+            Check.Equal(6, own.Lines.Count);
+            Check.True(Card.Own(PlayerForm.Own(null, new MatchRecord[0]), "").Body.Length > 0, "sin datos");
         }
     }
 }

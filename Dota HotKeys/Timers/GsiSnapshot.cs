@@ -46,6 +46,8 @@ namespace Dota_HotKeys.Timers
         public bool CustomGame { get; private set; }
         /// <summary>Oro ganado solo por el paso del tiempo.</summary>
         public int PassiveGold { get; private set; }
+        /// <summary>Numero de cuenta del jugador; 0 si no viene.</summary>
+        public long Account { get; private set; }
         /// <summary>"radiant" o "dire"; vacio si se mira de espectador.</summary>
         public string Team { get; private set; }
         /// <summary>Equipo que gano, o vacio mientras no hay ganador.</summary>
@@ -111,6 +113,20 @@ namespace Dota_HotKeys.Timers
             get { return HasMatch && GameState == "DOTA_GAMERULES_STATE_POST_GAME"; }
         }
 
+        /// <summary>
+        /// Ya acabo la seleccion de heroes y la partida no ha terminado. Hasta entonces Valve
+        /// esconde quienes son los demas jugadores, y el programa tampoco lo busca.
+        /// </summary>
+        public bool PicksOver
+        {
+            get
+            {
+                return InMatch || (HasMatch && (GameState == "DOTA_GAMERULES_STATE_STRATEGY_TIME"
+                    || GameState == "DOTA_GAMERULES_STATE_TEAM_SHOWCASE"
+                    || GameState == "DOTA_GAMERULES_STATE_WAIT_FOR_MAP_TO_LOAD"));
+            }
+        }
+
         /// <summary>La partida ya empezo (o esta en los segundos previos al cuerno).</summary>
         public bool InMatch
         {
@@ -168,6 +184,8 @@ namespace Dota_HotKeys.Timers
             Dictionary<string, object> player = Child(root, "player");
             s.PassiveGold = Number(player, "gold_from_income");
             s.Team = TeamName(Text(player, "team_name"));
+            long account;
+            s.Account = long.TryParse(Text(player, "accountid"), NumberStyles.None, CultureInfo.InvariantCulture, out account) ? account : 0;
             s.HasStats = player != null && player.ContainsKey("gpm");
             s.Kills = Number(player, "kills");
             s.Deaths = Number(player, "deaths");

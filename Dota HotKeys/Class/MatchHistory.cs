@@ -105,6 +105,20 @@ namespace Dota_HotKeys.Class
         }
 
         /// <summary>
+        /// Partidas seguidas ganadas en ese modo, o perdidas si es negativo. Con un heroe, solo
+        /// cuentan las suyas.
+        /// </summary>
+        public int Streak(bool turbo, string hero)
+        {
+            List<bool> results = _records.Where(r => r.Turbo == turbo && r.Won.HasValue && !r.Practice() && (hero == null || r.Hero == hero))
+                .Select(r => r.Won.Value).ToList();
+            if (results.Count == 0)
+                return 0;
+            int length = results.TakeWhile(won => won == results[0]).Count();
+            return results[0] ? length : -length;
+        }
+
+        /// <summary>
         /// Con que se compara una partida: con las del mismo heroe si hay bastantes y, si no,
         /// con todas. Un support no farmea como un carry.
         /// </summary>

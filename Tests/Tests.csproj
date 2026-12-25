@@ -16,20 +16,24 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Security" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="FakeDota.cs" />
     <Compile Include="FakeOpenDota.cs" />
+    <Compile Include="FakePlayers.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="..\Dota HotKeys\Trainer\*.cs" />
     <Compile Include="..\Dota HotKeys\Draft\*.cs" />
+    <Compile Include="..\Dota HotKeys\Players\*.cs" />
     <Compile Include="..\Dota HotKeys\Timers\*.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\Card.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\ObjectiveTexts.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\EnemyTexts.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\DeathTexts.cs" />
+    <Compile Include="..\Dota HotKeys\Overlay\PlayerTexts.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\OverlayRenderer.cs" />
     <Compile Include="..\Dota HotKeys\Class\AppLog.cs" />
     <Compile Include="..\Dota HotKeys\Class\AppSettings.cs" />
@@ -42,7 +46,9 @@
     <Compile Include="..\Dota HotKeys\Class\MacroRunner.cs" />
     <Compile Include="..\Dota HotKeys\Class\MatchHistory.cs" />
     <Compile Include="..\Dota HotKeys\Class\SafeFile.cs" />
+    <Compile Include="..\Dota HotKeys\Class\Secret.cs" />
     <Compile Include="..\Dota HotKeys\Class\Txt.cs" />
+    <Compile Include="..\Dota HotKeys\Class\Web.cs" />
     <Compile Include="..\Dota HotKeys\Class\VpkReader.cs" />
     <Content Include="Data\heroe.webm">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

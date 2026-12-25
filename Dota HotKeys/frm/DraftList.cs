@@ -6,6 +6,8 @@ using System.Linq;
 using System.Windows.Forms;
 using Dota_HotKeys.Class;
 using Dota_HotKeys.Draft;
+using Dota_HotKeys.Overlay;
+using Dota_HotKeys.Players;
 
 namespace Dota_HotKeys.frm
 {
@@ -29,6 +31,7 @@ namespace Dota_HotKeys.frm
 
         private readonly HeroPictures _pictures;
         private IList<HeroInfo> _enemies = new HeroInfo[0];
+        private PlayerForm _own;
         private List<Row> _rows = new List<Row>();
         private string _message = "";
         private int _first, _wheel;
@@ -57,8 +60,10 @@ namespace Dota_HotKeys.frm
             Invalidate();
         }
 
-        public void Show(IList<HeroInfo> enemies, List<Suggestion> picks, ICollection<HeroInfo> mine)
+        /// <param name="form">Como le va al jugador con cada heroe.</param>
+        public void Show(IList<HeroInfo> enemies, List<Suggestion> picks, ICollection<HeroInfo> mine, PlayerForm form)
         {
+            _own = form;
             _message = "";
             _enemies = enemies.ToList();
             _rows = new List<Row>();
@@ -153,7 +158,9 @@ namespace Dota_HotKeys.frm
                         g.SmoothingMode = SmoothingMode.Default;
                     }
                     g.DrawString(pick.Hero.Name, bold, Brushes.White, new RectangleF(30, y + 1, EnemyAt - 30, 18), middle);
-                    g.DrawString(Txt.Get("gana el ", "wins ") + pick.WinRate.ToString("0.0") + " %", small, muted, new RectangleF(30, y + 16, EnemyAt - 30, 16), middle);
+                    HeroForm yours = row.Mine ? _own.With(pick.Hero.Id) : null;
+                    g.DrawString(yours != null ? Txt.Get("tú, ", "you, ") + PlayerTexts.Percent(yours) + Txt.Get(" en ", " in ") + yours.Games
+                        : Txt.Get("gana el ", "wins ") + pick.WinRate.ToString("0.0") + " %", small, muted, new RectangleF(30, y + 16, EnemyAt - 30, 16), middle);
                     for (int n = 0; n < pick.Against.Length; n++)
                         g.DrawString(Points(pick.Against[n]), small, Tint(pick.Against[n], good, bad, muted), new RectangleF(EnemyAt + n * EnemyWidth - 2, y, EnemyWidth + 4, RowHeight), center);
                     g.DrawString(Points(pick.Score), bold, Tint(pick.Score, good, bad, muted), new RectangleF(totalAt, y, Width - totalAt - 8, RowHeight), center);

@@ -120,6 +120,19 @@ namespace Dota_HotKeys.Timers
             return cfg.ToString();
         }
 
+        /// <summary>Donde puede estar Steam: lo que dice Windows y la carpeta que tiene dentro a Dota.</summary>
+        public static IEnumerable<string> SteamFolders(string dota)
+        {
+            foreach (string steam in SteamFolders())
+                yield return steam;
+            DirectoryInfo library = string.IsNullOrEmpty(dota) ? null : new DirectoryInfo(dota);
+            // steamapps\common\dota 2 beta: tres mas arriba.
+            for (int i = 0; i < 3 && library != null; i++)
+                library = library.Parent;
+            if (library != null)
+                yield return library.FullName;
+        }
+
         private static IEnumerable<string> SteamFolders()
         {
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

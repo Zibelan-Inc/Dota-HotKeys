@@ -28,12 +28,13 @@ namespace Dota_HotKeys
         private void frmMain_Load(object sender, EventArgs e)
         {
             // Los botones van sobre la imagen: asi su fondo transparente la deja ver.
-            foreach (Control control in new Control[] { OpenSettings, buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, MiniBox, CloseBox })
+            foreach (Control control in new Control[] { OpenSettings, buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, buttonPlayers, MiniBox, CloseBox })
                 control.Parent = banner;
 
             _core = new AppCore();
             // Despues de leer los ajustes, que dicen el idioma.
             buttonTrainer.Text = Txt.Get("ENTRENADOR", "TRAINER");
+            buttonPlayers.Text = Txt.Get("JUGADORES", "PLAYERS");
             _core.WindowToggled += ToggleWindow;
             _core.DraftStarted += ShowDraft;
             _core.HeroPicked += ShowPickedHero;
@@ -52,7 +53,7 @@ namespace Dota_HotKeys
         private void OpenTab(Guna2Button tab)
         {
             _tab = tab;
-            foreach (Guna2Button button in new[] { buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft })
+            foreach (Guna2Button button in new[] { buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, buttonPlayers })
                 button.ForeColor = button == tab ? Color.White : Color.Gray;
 
             if (tab == buttonHeroes)
@@ -80,10 +81,15 @@ namespace Dota_HotKeys
                 banner.Image = Resources.M5;
                 ShowPage(new TrainerPage());
             }
-            else
+            else if (tab == buttonDraft)
             {
                 banner.Image = Resources.M6;
                 ShowPage(new DraftPage());
+            }
+            else
+            {
+                banner.Image = Resources.M7;
+                ShowPage(new PlayersPage());
             }
         }
 

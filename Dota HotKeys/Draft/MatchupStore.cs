@@ -1,7 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
-using System.Net;
 using System.Threading;
 using Dota_HotKeys.Class;
 
@@ -66,7 +64,7 @@ namespace Dota_HotKeys.Draft
         private void Work()
         {
             Stopwatch watch = Stopwatch.StartNew();
-            MatchupDownload download = new MatchupDownload(_service, Get, () => watch.Elapsed.TotalSeconds,
+            MatchupDownload download = new MatchupDownload(_service, address => Web.Get(address, 40), () => watch.Elapsed.TotalSeconds,
                 seconds => !_closing.WaitOne(TimeSpan.FromSeconds(seconds)));
             string problem = null;
             try
@@ -140,41 +138,6 @@ namespace Dota_HotKeys.Draft
             Action changed = Changed;
             if (changed != null)
                 changed();
-        }
-
-        private static WebReply Get(string address)
-        {
-            try
-            {
-                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(address);
-                request.Timeout = request.ReadWriteTimeout = 40000;
-                request.Accept = "application/json";
-                request.UserAgent = "matchups/1.0";
-                request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                    return Read(response);
-            }
-            catch (WebException ex)
-            {
-                HttpWebResponse response = ex.Response as HttpWebResponse;
-                if (response == null)
-                    return new WebReply { Body = ex.Message };
-                using (response)
-                {
-                    try { return Read(response); }
-                    catch (IOException) { return new WebReply { Status = (int)response.StatusCode }; }
-                }
-            }
-            catch (IOException ex)
-            {
-                return new WebReply { Body = ex.Message };
-            }
-        }
-
-        private static WebReply Read(HttpWebResponse response)
-        {
-            using (StreamReader reader = new StreamReader(response.GetResponseStream()))
-                return new WebReply { Status = (int)response.StatusCode, Body = reader.ReadToEnd() };
         }
 
         public void Dispose()

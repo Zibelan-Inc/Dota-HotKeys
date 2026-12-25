@@ -1,6 +1,6 @@
 # Dota HotKeys
 
-Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. Solo avisa de lo que toca a tu rol. También ayuda a elegir héroe contra el rival, enseña tus notas al elegir héroe, resume cada partida, trae un entrenador para los héroes difíciles y tiene los macros de siempre, que se pueden apagar.
+Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. Solo avisa de lo que toca a tu rol. También ayuda a elegir héroe contra el rival, dice en qué racha viene cada jugador, enseña tus notas al elegir héroe, resume cada partida, trae un entrenador para los héroes difíciles y tiene los macros de siempre, que se pueden apagar.
 
 ![Aviso en pantalla con Roshan, el Tormentor y dos runas](docs/aviso.png)
 
@@ -73,7 +73,26 @@ En la pestaña **DRAFT** marcas los héroes que ya eligió el rival y salen los 
 
 Los datos se cuentan en [OpenDota](https://www.opendota.com/), con las partidas clasificatorias del último mes, hasta 300.000. La primera vez tienes que pulsar **Descargar**; después se renuevan solos cada semana al abrir la pestaña. No se envía tu cuenta ni la de nadie.
 
-El programa no enseña el nombre, el historial ni las rachas de los demás jugadores: Valve [los oculta](https://dev.overwolf.com/ow-native/guides/game-compliance/dota-2/) hasta que acaba la selección.
+En la lista, tus héroes llevan tus propios números: cuántas partidas tienes con cada uno y cuántas ganas.
+
+## Rachas de los jugadores
+
+La pestaña **JUGADORES** enseña tu racha, tus últimas 20 partidas y los héroes que más juegas. Cuando acaba la selección de héroes, enseña lo mismo de los diez de la partida, con el héroe de cada uno y cómo le va con él. En el juego sale una tarjeta a la izquierda hasta el 0:30; Alt+P la quita y la vuelve a poner.
+
+**Durante la selección solo se ve lo tuyo.** Valve [esconde quiénes son los demás](https://dev.overwolf.com/ow-native/guides/game-compliance/dota-2/) hasta que acaba, y en 2024 [sancionó a usuarios de un programa que lo enseñaba](https://esports.gg/news/dota-2/dota-coach-mag-banned-overplus/). Hasta entonces, el programa no lo busca.
+
+Viene apagado. Para encenderlo:
+
+1. En JUGADORES, activa **Buscar rachas**. Con eso ya sale tu racha.
+2. Para ver las de la partida hace falta una clave de Steam, que es gratis. Pulsa **Conseguirla**, pega la clave y pulsa **Guardar**. Steam solo la da a cuentas que han gastado al menos 5 dólares.
+
+- **De dónde sale:** Dota apunta en la carpeta de Steam en qué servidor juegas, y Steam dice con ese número quién está en la partida. Las partidas de cada uno las da [OpenDota](https://www.opendota.com/). No se lee la memoria del juego.
+- **Qué se envía:** a OpenDota, tu número de cuenta y, al acabar la selección, los de la partida. A Steam, tu clave y el número del servidor. No se guarda nada de los demás.
+- **La clave** se guarda cifrada con tu cuenta de Windows. No se la des a nadie.
+- **Sin historial público:** quien no expone sus partidas en Dota sale así. Para que salgan las tuyas, activa "Exponer datos públicos de partidas" en los ajustes de Dota.
+- Los héroes tardan unos dos minutos más que los nombres, porque Steam los manda con retraso.
+
+La forma de encontrar a los jugadores está tomada de [claude-dota2-gcOverlay](https://github.com/Dimoniada/claude-dota2-gcOverlay), que la comprobó en una partida real. Aquí está escrita de nuevo y todavía sin probar en una.
 
 ## Notas, resumen y entrenador
 
@@ -107,13 +126,15 @@ Sin ese paso también funciona: pulsa **Empezar en 0:00** cuando suene el cuerno
 | Alt+K | Mostrar u ocultar el aviso |
 | Alt+T | Tu rival del carril ha desaparecido, o ya volvió |
 | Alt+N | Mostrar u ocultar las notas o el resumen |
+| Alt+P | Mostrar u ocultar las rachas |
 | Alt+Inicio | Mostrar u ocultar la ventana |
 
-Se cambian en TIMERS, donde también puedes poner uno para el glifo y otro para el buyback. Con Dota conectado, el juego avisa solo de la muerte de Roshan. La del Tormentor también debería llegar sola, pero no está comprobado en el parche actual: si no aparece, usa Alt+J.
+Se cambian en TIMERS (el de las rachas, en JUGADORES), donde también puedes poner uno para el glifo y otro para el buyback. Con Dota conectado, el juego avisa solo de la muerte de Roshan. La del Tormentor también debería llegar sola, pero no está comprobado en el parche actual: si no aparece, usa Alt+J.
 
 ## Cuentas y sanciones
 
 - **Avisos:** usan [Game State Integration](https://developer.valvesoftware.com/wiki/Counter-Strike:_Global_Offensive_Game_State_Integration), la vía de Valve para que el juego mande datos. El programa no lee ni toca la memoria de Dota. Valve no ha aprobado de forma expresa los avisos de este tipo; en torneos, apágalos.
+- **Rachas:** las de los demás salen solo cuando acaba la selección de héroes, que es cuando el juego ya dice quién es cada uno.
 - **Macros:** el [acuerdo de Steam](https://store.steampowered.com/subscriber_agreement/) (4.C) prohíbe los macros. Vienen encendidos; se apagan con el interruptor **Macros activados** en la página de cualquier héroe.
 
 ## Compilar
