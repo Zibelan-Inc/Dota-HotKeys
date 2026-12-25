@@ -2342,20 +2342,44 @@ namespace Tests
                 Record("9003", "axe", true, last.AddHours(5)), Record("0", "axe", false, last.AddHours(4)), Record("9002", "axe", null, last.AddHours(3)),
                 Record("9001", "axe", true, last.AddHours(1)), Record("8000", "pudge", false, last.AddDays(-40))
             };
-            PlayerForm local = PlayerForm.Own(null, saved);
+            PlayerForm local = PlayerForm.Own(null, saved, 0);
             Check.Equal(2, local.Streak, "solo con lo guardado");
             Check.Equal("Axe 2 (100 %) · Pudge 1 (0 %)", PlayerTexts.Heroes(local, 0, 3));
 
             // OpenDota ya tiene la 9001, y la de hace 40 dias no es nueva.
             PlayerForm known = PlayerForm.FromRecent("[" + FakePlayers.Row(9001, true, true, 1797000000, 7) + "," + FakePlayers.Row(8999, true, false, 1796990000, 7) + "]")
                 .WithHeroes(PlayerForm.ReadHeroes("[{\"hero_id\":14,\"games\":200,\"win\":110}]"));
-            PlayerForm both = PlayerForm.Own(known, saved);
+            PlayerForm both = PlayerForm.Own(known, saved, 0);
             Check.Equal(3, both.Recent.Count);
             Check.Equal(2, both.Streak);
             Check.Equal("Pudge 200 (55 %)", PlayerTexts.Heroes(both, 0, 3));
-            Check.Equal(true, PlayerForm.Own(null, new MatchRecord[0]).Empty);
+            Check.Equal(true, PlayerForm.Own(null, new MatchRecord[0], 0).Empty);
             // Con el historial oculto en OpenDota valen las guardadas.
-            Check.Equal(2, PlayerForm.Own(PlayerForm.FromRecent("[]").WithHeroes(new List<HeroForm>()), saved).Streak);
+            Check.Equal(2, PlayerForm.Own(PlayerForm.FromRecent("[]").WithHeroes(new List<HeroForm>()), saved, 0).Streak);
+        }
+
+        public static void OwnStreakKeepsAccountsApart()
+        {
+            DateTime last = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(1797000000);
+            MatchRecord[] saved = { Record("9003", "axe", false, last.AddHours(5)), Record("9002", "axe", false, last.AddHours(4)), Record("9001", "pudge", true, last.AddHours(3)) };
+            saved[0].Account = saved[1].Account = 1001;
+            PlayerForm known = PlayerForm.FromRecent("[" + FakePlayers.Row(9000, true, true, 1797000000, 7) + "]").WithHeroes(PlayerForm.ReadHeroes("[{\"hero_id\":14,\"games\":5,\"win\":3}]"));
+            Check.Equal(1, PlayerForm.Own(known, saved, 1003).Streak, "las de otra cuenta no cuentan, ni las que no dicen de cual son");
+            Check.Equal(-2, PlayerForm.Own(known, saved, 1001).Streak);
+            Check.Equal(1, PlayerForm.Own(null, saved, 1003).Recent.Count, "sin nada mejor valen las antiguas");
+        }
+
+        public static void OwnStreakLeavesOutBotsWithANumber()
+        {
+            DateTime last = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(1797000000);
+            MatchRecord[] saved = { Record("9003", "axe", true, last.AddHours(5)) };
+            PlayerForm known = PlayerForm.FromRecent("[" + FakePlayers.Row(9003, true, true, 1797015000, 4) + "," + FakePlayers.Row(9002, true, false, 1797000000, 7) + "]");
+            Check.Equal(-1, PlayerForm.Own(known, saved, 0).Streak, "la 9003 era contra bots");
+            Check.Equal("", PlayerTexts.Heroes(PlayerForm.Own(known, saved, 0), 2, 3), "sus heroes aun no se saben");
+            Check.Equal(0, PlayerForm.Own(known.WithHeroes(new List<HeroForm>()), saved, 0).Heroes.Count);
+            // Con 5 de bots y 15 perdidas no se sabe cuando empezo la racha.
+            string body = "[" + string.Join(",", Enumerable.Range(0, 20).Select(i => FakePlayers.Row(9000 - i, true, false, 1797000000 - i * 3600, i < 5 ? 1 : 7))) + "]";
+            Check.Equal("15 o más derrotas seguidas", PlayerTexts.Streak(PlayerForm.FromRecent(body).WithHeroes(new List<HeroForm>()), true));
         }
 
         public static void SavedStreakByModeAndHero()
@@ -2454,6 +2478,10 @@ namespace Tests
             List<Roster> seen = new List<Roster>();
             Check.Equal(null, Look(fake, seen, null, now => now < 10).Problem);
             Check.True(fake.Asked.Count <= 5, "sigue preguntando");
+            // Y tambien cuando todo contesta bien.
+            fake = new FakePlayers();
+            Look(fake, seen, null, now => fake.Asked.Count(a => a.Contains("players/")) < 3);
+            Check.Equal(3, fake.Asked.Count(a => a.Contains("players/")));
         }
 
         /// <summary>El hilo de la ventana, para las pruebas: hace lo que le mandan cuando se le dice.</summary>
@@ -2514,7 +2542,7 @@ namespace Tests
                 ui.RunUntil(() => scout.Own != null, "la racha propia");
                 scout.Follow(Picks("HERO_SELECTION", "8600000001"));
                 Thread.Sleep(50);
-                Check.Equal("api/players/1003/recentMatches api/players/1003/heroes", string.Join(" ", fake.Asked));
+                Check.Equal("api/players/1003/recentMatches api/players/1003/heroes?significant=0", string.Join(" ", fake.Asked));
                 Check.Equal(FakePlayers.StreakOf(1003), scout.Own.Streak);
                 Check.True(scout.Roster == null && !scout.Busy, "aun no hay jugadores");
                 Check.Equal(1003L, settings.AccountId);
@@ -2598,6 +2626,57 @@ namespace Tests
             });
         }
 
+        public static void ComingBackToTheMatchSearchesAgain()
+        {
+            WithScout((scout, settings, fake, ui) =>
+            {
+                fake.NotReady = 1000;
+                scout.Follow(Picks("PRE_GAME", "8600000001"));
+                Check.Equal(true, scout.Busy);
+                scout.Follow(GsiSnapshot.Parse("{\"provider\":{\"appid\":570},\"player\":{\"accountid\":\"1003\"}}"));
+                Check.Equal(false, scout.Busy, "en el menu");
+                fake.NotReady = 0;
+                scout.Follow(Picks("PRE_GAME", "8600000001"));
+                ui.RunUntil(() => !scout.Busy, "al volver");
+                Check.Equal(10, scout.Roster.Players.Count);
+                int asked = fake.Asked.Count;
+                scout.Follow(GsiSnapshot.Parse("{\"provider\":{\"appid\":570}}"));
+                scout.Follow(Picks("PRE_GAME", "8600000001"));
+                Check.True(!scout.Busy && fake.Asked.Count == asked, "lo que ya se encontro no se busca dos veces");
+            });
+        }
+
+        public static void AccountIsLearnedWithStreaksOff()
+        {
+            WithScout((scout, settings, fake, ui) =>
+            {
+                settings.Streaks = false;
+                scout.Follow(Picks("PRE_GAME", "8600000001"));
+                Check.Equal(FakePlayers.Self, settings.AccountId);
+                Check.Equal(0, fake.Asked.Count);
+                settings.Streaks = true;
+                scout.RefreshOwn();
+                ui.RunUntil(() => scout.Own != null, "al encenderlo ya sale");
+            });
+        }
+
+        public static void StreakCardLeavesRoomForTheTimers()
+        {
+            System.Drawing.Rectangle screen = new System.Drawing.Rectangle(0, 0, 1920, 1080);
+            Func<double, double, float, string> place = (x, y, zoom) =>
+            {
+                int left = 19, most = 648;
+                CardRenderer.Avoid(screen, x, y, zoom, 108, ref left, ref most);
+                return left + " " + most;
+            };
+            AppSettings s = new AppSettings();
+            int rows = OverlayRenderer.Measure(4, 1).Height;
+            Check.Equal("19 " + ((int)(s.OverlayY * 1080) - rows - 8 - 108), place(s.OverlayX, s.OverlayY, 1), "de fabrica acaba encima de las filas");
+            Check.True(place(s.OverlayX, s.OverlayY, 1.5f).StartsWith(((int)(s.OverlayX * 1920) + OverlayRenderer.Measure(4, 1.5f).Width + 12) + " "), "en grande se pone al lado");
+            Check.Equal("19 648", place(0.8, 0.72, 1), "el aviso esta al otro lado");
+            Check.Equal("19 648", place(0, 0.99, 1), "el aviso esta mas abajo");
+        }
+
         public static void SteamKeyIsCheckedAndNeverWritten()
         {
             WithScout((scout, settings, fake, ui) =>
@@ -2651,7 +2730,7 @@ namespace Tests
             Card own = Card.Own(seen.Last().Players[2].Form, "Alt+P");
             Check.Equal("4 derrotas seguidas", own.Title);
             Check.Equal(6, own.Lines.Count);
-            Check.True(Card.Own(PlayerForm.Own(null, new MatchRecord[0]), "").Body.Length > 0, "sin datos");
+            Check.True(Card.Own(PlayerForm.Own(null, new MatchRecord[0], 0), "").Body.Length > 0, "sin datos");
         }
     }
 }

@@ -61,8 +61,9 @@ namespace Dota_HotKeys.Players
         /// <summary>Mira en que punto va la partida. Se llama varias veces por segundo.</summary>
         public void Follow(GsiSnapshot now)
         {
-            if (!Ready || now == null)
+            if (now == null)
                 return;
+            // Aunque este apagado: es la propia, y asi al encenderlo ya se sabe cual es.
             if (now.Account > 0 && now.Account != _settings.AccountId)
             {
                 _settings.AccountId = now.Account;
@@ -70,6 +71,8 @@ namespace Dota_HotKeys.Players
                 catch (Exception ex) { AppLog.Error(Txt.Get("guardar ajustes", "saving settings"), ex); }
                 RefreshOwn();
             }
+            if (!Ready)
+                return;
             if (now.HasMatch && !now.Finished && !now.PicksOver)
             {
                 // De aqui a que acabe la seleccion, de los demas no se busca ni se ensena nada.
@@ -84,9 +87,13 @@ namespace Dota_HotKeys.Players
             _picking = false;
             if (!now.PicksOver)
             {
-                // Acabo la partida: lo que ya se sabe se queda a la vista.
+                // Acabo la partida, o se salio de ella: lo que ya se sabe se queda a la vista. Si
+                // vuelve a la misma, lo que faltaba se busca otra vez.
                 if (Busy)
+                {
                     Cancel();
+                    _asked = null;
+                }
                 return;
             }
             // Con bots la partida es la "0", y de espectador no hay equipo propio.
@@ -167,19 +174,10 @@ namespace Dota_HotKeys.Players
                         return;
                     _search = null;
                     Problem = problem;
-                    AppLog.Add(Txt.Get("Rachas: ", "Streaks: ") + (problem ?? Summary(Roster)));
+                    AppLog.Add(Txt.Get("Rachas: ", "Streaks: ") + (problem ?? Txt.Get(Roster.Players.Count + " jugadores", Roster.Players.Count + " players")));
                     Notify();
                 });
             });
-        }
-
-        private static string Summary(Roster roster)
-        {
-            double? own = roster.WinRate(true), enemy = roster.WinRate(false);
-            if (own == null || enemy == null)
-                return Txt.Get("sin historial público", "no public history");
-            return Txt.Get("tu equipo gana el " + own.Value.ToString("0") + " % y el rival el " + enemy.Value.ToString("0") + " %",
-                "your team wins " + own.Value.ToString("0") + " % and the enemy " + enemy.Value.ToString("0") + " %");
         }
 
         /// <summary>Pide las partidas del propio jugador, si no son de hace un momento.</summary>
@@ -194,11 +192,12 @@ namespace Dota_HotKeys.Players
                 return;
             _ownBusy = true;
             _ownAccount = account;
-            PlayerSource source = new PlayerSource(_settings.MatchupService, _get, seconds => { Thread.Sleep((int)(seconds * 1000)); return !_disposed; });
+            PlayerSource source = new PlayerSource(_settings.MatchupService, _get, seconds => { Thread.Sleep((int)(seconds * 1000)); return Ready && !_disposed; });
             Work("Own streak", () =>
             {
                 PlayerForm form = null;
                 string problem = null;
+                bool left = false;
                 try
                 {
                     form = source.Recent(account);
@@ -209,7 +208,8 @@ namespace Dota_HotKeys.Players
                         problem = source.Problem;
                 }
                 catch (SearchStopped stop) { problem = stop.Message; }
-                catch (OperationCanceledException) { return; }
+                // Se apago mientras tanto.
+                catch (OperationCanceledException) { left = true; }
                 catch (Exception ex)
                 {
                     AppLog.Error(Txt.Get("buscar tu racha", "looking up your streak"), ex);
@@ -220,8 +220,8 @@ namespace Dota_HotKeys.Players
                     _ownBusy = false;
                     if (!Ready)
                         return;
-                    // Mientras tanto pudo entrar otra cuenta.
-                    if (_settings.AccountId != account)
+                    // Mientras tanto pudo entrar otra cuenta, o encenderse otra vez.
+                    if (left || _settings.AccountId != account)
                     {
                         RefreshOwn();
                         return;
@@ -243,7 +243,9 @@ namespace Dota_HotKeys.Players
             string address = _settings.SteamService + "ISteamUser/GetPlayerSummaries/v2/?key=" + Uri.EscapeDataString(key) + "&steamids=" + AnyAccount;
             Work("Steam key", () =>
             {
-                WebReply reply = _get(address);
+                WebReply reply;
+                try { reply = _get(address); }
+                catch (Exception ex) { reply = new WebReply { Body = ex.Message }; }
                 bool rejected = reply.Status == 401 || reply.Status == 403;
                 string text = reply.Status == 200 ? Txt.Get("La clave funciona", "The key works")
                     : rejected ? Txt.Get("Steam no acepta esa clave", "Steam does not accept that key")

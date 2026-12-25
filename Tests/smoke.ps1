@@ -408,7 +408,7 @@ if ($text -match 'Runa de poder y runa de recompensa en 2') { throw 'Aviso de un
 if (([regex]::Matches($text, 'Te quedaste sin oro para el buyback')).Count -ne 1) { throw 'No aviso una vez del buyback.' }
 if (([regex]::Matches($text, 'No llevas TP')).Count -ne 1) { throw 'No aviso una vez de que falta el TP.' }
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"DeathLog":\[\{"At":1901') { throw 'No apunto la muerte.' }
-if (([regex]::Matches($text, 'Rachas: tu equipo gana el \d+ % y el rival el \d+ %')).Count -ne 1) { throw 'No busco una vez las rachas de la partida.' }
+if (([regex]::Matches($text, 'Rachas: 10 jugadores')).Count -ne 1) { throw 'No busco una vez las rachas de la partida.' }
 if (Get-ChildItem $folder, $local -Recurse -File | Select-String -SimpleMatch $key -List) { throw 'La clave de Steam esta sin cifrar en un archivo.' }
 if ($text -notmatch 'Victoria . Muerta') { throw 'No guardo la partida.' }
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"GoldPerMinute":588') { throw 'La partida no esta en matches.json.' }

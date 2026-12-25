@@ -450,13 +450,13 @@ namespace Dota_HotKeys.Class
         /// <summary>Como viene el jugador, con lo de OpenDota y lo que guardo el programa.</summary>
         public PlayerForm OwnForm()
         {
-            return PlayerForm.Own(Scout.Own, History.Records);
+            return PlayerForm.Own(Scout.Own, History.Records, Settings.AccountId);
         }
 
         /// <summary>Los de la partida, o null.</summary>
         public Roster MatchRoster()
         {
-            return Scout.Roster == null ? null : Scout.Roster.WithOwn(form => PlayerForm.Own(form, History.Records));
+            return Scout.Roster == null ? null : Scout.Roster.WithOwn(form => PlayerForm.Own(form, History.Records, Settings.AccountId));
         }
 
         public void SetStreaks(bool on)
@@ -480,8 +480,9 @@ namespace Dota_HotKeys.Class
 
         private void RefreshStreaks(bool inFront)
         {
-            // Los de la partida, solo si son de esta y ya acabo la seleccion.
-            GsiSnapshot now = Session.Connected ? Session.Last : null;
+            // Los de la partida, solo si son de esta y ya acabo la seleccion. Al cargar el mapa el
+            // juego puede callarse un rato, y eso no la quita.
+            GsiSnapshot now = Session.Playing ? Session.Last : null;
             string match = now != null && now.PicksOver && Scout.Roster != null && Scout.Roster.MatchId == now.MatchId ? now.MatchId : null;
             bool started = Session.Live && Session.Clock.Seconds >= NotesUntil;
             if (match != null && _streaksSeen != match)
@@ -491,14 +492,20 @@ namespace Dota_HotKeys.Class
                     _streaksShown = _streaksAuto = true;
             }
             if (_streaksShown && _streaksAuto && (match == null || started))
+            {
                 _streaksShown = false;
+                // Se salio antes de empezar: si vuelve, sale otra vez.
+                if (!started)
+                    _streaksSeen = null;
+            }
             if (!_streaksShown || (!inFront && Settings.OverlayOnlyInDota))
             {
                 _streakWindow.HideCard();
                 return;
             }
             string key = Settings.AppKey(AppSettings.PlayersKey);
-            _streakWindow.Present(match == null ? Card.Own(OwnForm(), key) : Card.Players(MatchRoster(), key), Settings.OverlayScale, Settings.OverlayOpacity);
+            _streakWindow.Present(match == null ? Card.Own(OwnForm(), key) : Card.Players(MatchRoster(), key), Settings.OverlayScale, Settings.OverlayOpacity,
+                Settings.OverlayEnabled ? Settings.OverlayX : (double?)null, Settings.OverlayY);
         }
 
         // ---- Aviso en pantalla ----

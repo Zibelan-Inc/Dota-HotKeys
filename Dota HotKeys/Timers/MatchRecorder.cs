@@ -30,6 +30,8 @@ namespace Dota_HotKeys.Timers
     public sealed class MatchRecord
     {
         public string MatchId { get; set; }
+        /// <summary>Cuenta que la jugo; 0 en las guardadas antes de la 2.6.</summary>
+        public long Account { get; set; }
         /// <summary>Cuando acabo, en hora universal: "2026-12-25T05:14:25Z".</summary>
         public string EndedAt { get; set; }
         /// <summary>Nombre interno del heroe.</summary>
@@ -152,6 +154,7 @@ namespace Dota_HotKeys.Timers
             return new MatchRecord
             {
                 MatchId = s.MatchId,
+                Account = s.Account,
                 EndedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
                 Hero = s.Hero,
                 Team = s.Team,

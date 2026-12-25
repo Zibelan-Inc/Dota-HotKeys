@@ -77,7 +77,7 @@ namespace Tests
         {
             if (Down != null)
                 return Down;
-            Match asked = Regex.Match(address, @"players/(\d+)/(\w+)$");
+            Match asked = Regex.Match(address, @"players/(\d+)/(\w+)(\?significant=0)?$");
             long account = long.Parse(asked.Groups[1].Value, CultureInfo.InvariantCulture);
             if (account == Hidden)
                 return Ok("[]");
@@ -111,8 +111,9 @@ namespace Tests
         private static string Heroes(long account)
         {
             // OpenDota manda el numero del heroe unas veces suelto y otras entre comillas.
+            Func<int, int> games = i => 20 + i * 40, wins = i => games(i) * (43 + (int)(account * 7 + i * 13) % 21) / 100;
             return "[" + string.Join(",", Enumerable.Range(0, 6).Select(i => "{\"hero_id\":\"" + HeroCatalog.All[((int)(account - 1001) * 9 + i * 5) % HeroCatalog.All.Count].Id
-                + "\",\"last_played\":0,\"games\":" + (20 + i * 40) + ",\"win\":" + (11 + i * 21) + "}")) + ",{\"hero_id\":1,\"games\":0,\"win\":0}]";
+                + "\",\"last_played\":0,\"games\":" + games(i) + ",\"win\":" + wins(i) + "}")) + ",{\"hero_id\":1,\"games\":0,\"win\":0}]";
         }
 
         private static WebReply Ok(string body)

@@ -75,9 +75,18 @@ namespace Dota_HotKeys.frm
                     g.DrawString(PlayerTexts.Score(_form) + Txt.Get(" en las últimas ", " in the last ") + _form.Recent.Count, text, Brushes.White,
                         new RectangleF(Inset + PlayerForm.Sample * 11 + 6, 40, 240, 20), line);
                 }
-                string heroes = PlayerTexts.Heroes(_form, 0, 4);
-                if (heroes.Length > 0)
-                    g.DrawString(Txt.Get("Los que más juegas: ", "Your most played: ") + heroes, text, muted, new RectangleF(Inset - 2, 64, Width - Inset, 20), line);
+                // Los que quepan enteros.
+                for (int most = 4; most > 0; most--)
+                {
+                    string heroes = PlayerTexts.Heroes(_form, 0, most);
+                    if (heroes.Length == 0)
+                        break;
+                    heroes = Txt.Get("Los que más juegas: ", "Your most played: ") + heroes;
+                    if (most > 1 && g.MeasureString(heroes, text).Width > Width - Inset)
+                        continue;
+                    g.DrawString(heroes, text, muted, new RectangleF(Inset - 2, 64, Width - Inset, 20), line);
+                    break;
+                }
             }
         }
     }

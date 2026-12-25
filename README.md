@@ -83,7 +83,7 @@ La pestaña **JUGADORES** enseña tu racha, tus últimas 20 partidas y los héro
 
 Viene apagado. Para encenderlo:
 
-1. En JUGADORES, activa **Buscar rachas**. Con eso ya sale tu racha.
+1. Hace falta la conexión con Dota (pestaña TIMERS). En JUGADORES, activa **Buscar rachas**. Tu racha sale en cuanto el programa te haya visto en una partida, porque así sabe cuál es tu cuenta.
 2. Para ver las de la partida hace falta una clave de Steam, que es gratis. Pulsa **Conseguirla**, pega la clave y pulsa **Guardar**. Steam solo la da a cuentas que han gastado al menos 5 dólares.
 
 - **De dónde sale:** Dota apunta en la carpeta de Steam en qué servidor juegas, y Steam dice con ese número quién está en la partida. Las partidas de cada uno las da [OpenDota](https://www.opendota.com/). No se lee la memoria del juego.

@@ -21,7 +21,7 @@ namespace Dota_HotKeys.frm
 
         private readonly AppCore _core = AppCore.Current;
         private readonly OwnFormView _own;
-        private readonly Label _ownNote, _keyNote;
+        private readonly Label _ownNote, _keyNote, _problem;
         private readonly TextBox _key;
         private readonly Guna2Button _save, _get;
         private readonly Label[] _heads = new Label[2];
@@ -36,8 +36,8 @@ namespace Dota_HotKeys.frm
             Size = new Size(1044, 547);
             AppSettings s = _core.Settings;
 
-            Ui.Heading(this, Txt.Get("TU RACHA", "YOUR STREAK"), 40, 20);
-            _ownNote = Ui.Label(this, "", 116, 20, 8.25f, Ui.Muted, false);
+            Label head = Ui.Heading(this, Txt.Get("TU RACHA", "YOUR STREAK"), 40, 20);
+            _ownNote = Note(head.Left + head.PreferredWidth + 4, 20, OptionsX - 12);
             _own = new OwnFormView { Location = new Point(40 - OwnFormView.Inset, 42), Size = new Size(OptionsX - 60, 90) };
             Controls.Add(_own);
 
@@ -63,7 +63,7 @@ namespace Dota_HotKeys.frm
             _save.Height = _get.Height = 24;
             _tips.SetToolTip(_get, Txt.Get("Abre la página de Steam que la da. Es gratis; en \"dominio\" vale cualquier cosa.\nSteam pide haber gastado 5 dólares en la tienda.",
                 "Opens the Steam page that gives it. It is free; any \"domain\" will do.\nSteam asks for 5 dollars spent in the store."));
-            _keyNote = Ui.Label(this, "", OptionsX, 102, 8.25f, Ui.Muted, false);
+            _keyNote = Note(OptionsX, 102, Width - 4);
             Ui.Label(this, Txt.Get("Ver u ocultar en el juego", "Show or hide in game"), OptionsX, 126, 9f, Color.White, false);
             Guna2Button hotkey = Ui.Button(this, s.AppKey(AppSettings.PlayersKey), OptionsX + 222, 122, 178, null);
             hotkey.Height = 24;
@@ -85,11 +85,23 @@ namespace Dota_HotKeys.frm
                 Controls.Add(_teams[i]);
             }
 
+            _problem = Note(40, TeamsY + 8 + TeamView.RowHeight * 5 + 3, 40 + 964);
+
             _core.Scout.Changed += RefreshAll;
             _core.MatchSaved += RefreshAll;
             _core.Ticked += Look;
             _core.Scout.RefreshOwn();
             RefreshAll();
+        }
+
+        /// <summary>Una linea que acaba en puntos si no cabe hasta "right".</summary>
+        private Label Note(int x, int y, int right)
+        {
+            Label note = Ui.Label(this, "", x, y, 8.25f, Ui.Muted, false);
+            note.AutoSize = false;
+            note.AutoEllipsis = true;
+            note.Size = new Size(right - x, 16);
+            return note;
         }
 
         protected override void Dispose(bool disposing)
@@ -187,6 +199,7 @@ namespace Dota_HotKeys.frm
             _own.Show(_core.OwnForm());
             _ownNote.Text = !s.Streaks ? Txt.Get("Con las partidas que guardó el programa", "From the matches this program saved")
                 : scout.OwnProblem != null ? scout.OwnProblem
+                : s.AccountId <= 0 && !s.DotaAnswered ? Txt.Get("Conecta Dota en la pestaña TIMERS para saber cuál es tu cuenta", "Connect Dota in the TIMERS tab so your account is known")
                 : s.AccountId <= 0 ? Txt.Get("Entra una vez en una partida para saber cuál es tu cuenta", "Enter a match once so your account is known")
                 : scout.Own != null && scout.Own.Empty ? Txt.Get("En OpenDota no salen tus partidas: activa \"Exponer datos públicos de partidas\" en Dota", "OpenDota has none of your matches: turn on \"Expose Public Match Data\" in Dota")
                 : "";
@@ -198,6 +211,8 @@ namespace Dota_HotKeys.frm
                 : Txt.Get("Hace falta para saber quién juega tu partida. No se la des a nadie.", "Needed to know who plays your match. Do not give it to anyone."));
 
             Roster roster = _core.MatchRoster();
+            // Con los jugadores ya a la vista, el motivo de que falten datos va debajo.
+            _problem.Text = roster == null ? "" : scout.Problem ?? "";
             for (int i = 0; i < 2; i++)
             {
                 bool own = i == 0;
@@ -212,6 +227,8 @@ namespace Dota_HotKeys.frm
         {
             if (!_core.Settings.Streaks)
                 return Txt.Get("Enciende \"Buscar rachas\" para ver aquí a los diez de tu partida.", "Turn \"Look streaks up\" on to see the ten players of your match here.");
+            if (!_core.Settings.DotaAnswered)
+                return Txt.Get("Primero conecta Dota en la pestaña TIMERS.", "First connect Dota in the TIMERS tab.");
             if (!hasKey)
                 return Txt.Get("Falta tu clave de Steam. Consíguela, pégala arriba y pulsa Guardar.", "Your Steam key is missing. Get one, paste it above and press Save.");
             if (_core.Scout.Problem != null)

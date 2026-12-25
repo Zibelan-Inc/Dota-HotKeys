@@ -60,7 +60,7 @@ namespace Dota_HotKeys.Players
         /// <summary>Lo que se insiste para encontrar a los jugadores: hasta que la partida anda.</summary>
         private const double Patience = 420;
         private const double Quick = 3, Slow = 15, QuickFor = 150;
-        private const int HeroPolls = 16;
+        private const int HeroPolls = 40;
         private const int MostFailures = 3;
 
         private readonly string _matchId;
@@ -203,7 +203,7 @@ namespace Dota_HotKeys.Players
         /// <summary>Steam va unos dos minutos por detras: los heroes llegan mas tarde que los jugadores.</summary>
         private void FindHeroes()
         {
-            for (int i = 0; i < HeroPolls && _players.Any(p => p.Player.HeroId == 0); i++)
+            for (int i = 0; i < HeroPolls && _players.Any(p => p.Player.HeroId == 0 && p.Player.Account > 0); i++)
             {
                 Pause(Slow);
                 string why;

@@ -33,8 +33,12 @@ namespace Dota_HotKeys.Players
         private const int PracticeLobby = 1, BotLobby = 4;
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        private PlayerForm(IEnumerable<PlayedMatch> recent, List<HeroForm> heroes)
+        // Las de practica o bots que dijo OpenDota: tampoco cuentan si las guardo el programa.
+        private readonly HashSet<string> _skipped;
+
+        private PlayerForm(IEnumerable<PlayedMatch> recent, List<HeroForm> heroes, HashSet<string> skipped)
         {
+            _skipped = skipped ?? new HashSet<string>();
             Recent = recent.OrderByDescending(m => m.Start).Take(Sample).ToList();
             Heroes = heroes;
             Wins = Recent.Count(m => m.Won);
@@ -44,7 +48,7 @@ namespace Dota_HotKeys.Players
                 int length = Recent.TakeWhile(m => m.Won == won).Count();
                 Streak = won ? length : -length;
                 // Todas iguales: la racha puede venir de antes.
-                Longer = length == Sample;
+                Longer = length == Recent.Count && length + _skipped.Count >= Sample;
             }
         }
 
@@ -76,11 +80,17 @@ namespace Dota_HotKeys.Players
             if (rows == null)
                 return null;
             List<PlayedMatch> matches = new List<PlayedMatch>();
+            HashSet<string> skipped = new HashSet<string>();
             foreach (object row in rows)
             {
                 object radiantWon = Json.Get(row, "radiant_win");
                 long lobby = Json.Number(row, "lobby_type");
-                if (!(radiantWon is bool) || lobby == PracticeLobby || lobby == BotLobby)
+                if (lobby == PracticeLobby || lobby == BotLobby)
+                {
+                    skipped.Add(Json.Text(row, "match_id"));
+                    continue;
+                }
+                if (!(radiantWon is bool))
                     continue;
                 matches.Add(new PlayedMatch
                 {
@@ -90,7 +100,7 @@ namespace Dota_HotKeys.Players
                     Start = Epoch.AddSeconds(Json.Number(row, "start_time"))
                 });
             }
-            return new PlayerForm(matches, null);
+            return new PlayerForm(matches, null, skipped);
         }
 
         /// <summary>De la respuesta de OpenDota a "heroes", o null si no se entiende.</summary>
@@ -109,27 +119,34 @@ namespace Dota_HotKeys.Players
 
         public PlayerForm WithHeroes(List<HeroForm> heroes)
         {
-            return new PlayerForm(Recent, heroes);
+            return new PlayerForm(Recent, heroes, _skipped);
         }
 
         /// <summary>
         /// La del propio jugador con las partidas que guardo el programa: solas o, si ya hay
         /// datos de OpenDota, con las que alli todavia no salen.
         /// </summary>
-        public static PlayerForm Own(PlayerForm known, IEnumerable<MatchRecord> records)
+        /// <param name="account">La cuenta del jugador; 0 si aun no se sabe.</param>
+        public static PlayerForm Own(PlayerForm known, IEnumerable<MatchRecord> records, long account)
         {
-            List<MatchRecord> mine = records.Where(r => r.Won.HasValue && !r.Practice()).ToList();
+            // En un PC pueden jugar dos cuentas. Las guardadas antes de la 2.6 no dicen de cual
+            // son: valen solo si no hay nada mejor.
+            bool nothing = known == null || known.Empty;
+            List<MatchRecord> mine = records.Where(r => r.Won.HasValue && !r.Practice()
+                && (account <= 0 || r.Account == account || (r.Account <= 0 && nothing))
+                && (known == null || !known._skipped.Contains(r.MatchId))).ToList();
             HashSet<string> seen = new HashSet<string>(known == null ? new string[0] : known.Recent.Select(m => m.Id));
             DateTime last = known == null || known.Recent.Count == 0 ? DateTime.MinValue : known.Recent[0].Start;
             // Las antiguas ya no caben en la muestra de OpenDota: no son nuevas.
             List<PlayedMatch> added = mine.Select(r => new PlayedMatch { Id = r.MatchId, Won = r.Won.Value, Start = Started(r) })
                 .Where(m => !seen.Contains(m.Id) && m.Start > last).ToList();
-            if (known != null && known.Heroes != null && known.Heroes.Count > 0)
-                return added.Count == 0 ? known : new PlayerForm(known.Recent.Concat(added), known.Heroes.ToList());
+            // Null es que aun no se sabe: las pocas guardadas aqui no son las que ha jugado.
+            if (known != null && (known.Heroes == null || known.Heroes.Count > 0))
+                return added.Count == 0 ? known : new PlayerForm(known.Recent.Concat(added), known.Heroes == null ? null : known.Heroes.ToList(), known._skipped);
             List<HeroForm> heroes = mine.GroupBy(r => HeroCatalog.Find(r.Hero)).Where(g => g.Key != null)
                 .Select(g => new HeroForm { HeroId = g.Key.Id, Games = g.Count(), Wins = g.Count(r => r.Won.Value) })
                 .OrderByDescending(h => h.Games).ToList();
-            return new PlayerForm((known == null ? new PlayedMatch[0] : known.Recent).Concat(added), heroes);
+            return new PlayerForm((known == null ? new PlayedMatch[0] : known.Recent).Concat(added), heroes, known == null ? null : known._skipped);
         }
 
         private static DateTime Started(MatchRecord record)

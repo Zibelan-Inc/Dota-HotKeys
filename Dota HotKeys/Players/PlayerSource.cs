@@ -38,10 +38,13 @@ namespace Dota_HotKeys.Players
             return Ask(account, "recentMatches", PlayerForm.FromRecent);
         }
 
-        /// <summary>Los heroes que ha jugado, o null si no se pudo.</summary>
+        /// <summary>
+        /// Los heroes que ha jugado, o null si no se pudo. Con significant=0 entran las de Turbo,
+        /// que en las ultimas partidas ya vienen.
+        /// </summary>
         public List<HeroForm> Heroes(long account)
         {
-            return Ask(account, "heroes", PlayerForm.ReadHeroes);
+            return Ask(account, "heroes?significant=0", PlayerForm.ReadHeroes);
         }
 
         private T Ask<T>(long account, string what, Func<string, T> read) where T : class
@@ -49,6 +52,9 @@ namespace Dota_HotKeys.Players
             string address = _service + "players/" + account.ToString(CultureInfo.InvariantCulture) + "/" + what;
             for (int i = 1; ; i++)
             {
+                // Si ya se dejo la busqueda, no sale ni una pregunta mas.
+                if (!_wait(0))
+                    throw new OperationCanceledException();
                 WebReply reply = _get(address);
                 T result = reply.Status == 200 ? read(reply.Body) : null;
                 if (result != null)

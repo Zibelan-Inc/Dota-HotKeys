@@ -220,6 +220,29 @@ namespace Dota_HotKeys.Overlay
             return line.Under == null ? LineHeight : LineHeight + UnderHeight;
         }
 
+        /// <summary>
+        /// Hace sitio al aviso de los tiempos, que esta en la misma columna y crece hacia arriba:
+        /// la tarjeta acaba antes o, si asi quedaria muy pequena, se pone a su derecha.
+        /// </summary>
+        /// <param name="x">Donde esta el aviso, de 0 a 1: su lado izquierdo y su borde de abajo.</param>
+        /// <param name="left">Donde va la tarjeta.</param>
+        /// <param name="most">Lo alta que puede ser.</param>
+        public static void Avoid(Rectangle area, double x, double y, float zoom, int top, ref int left, ref int most)
+        {
+            // Cuatro filas: las tres fijas y una de paso.
+            Size rows = OverlayRenderer.Measure(4, zoom);
+            int rowsLeft = Math.Min(area.Right - rows.Width, area.Left + (int)(x * area.Width)), bottom = area.Top + (int)(y * area.Height), gap = (int)(8 * zoom);
+            bool sameColumn = rowsLeft < left + Width * zoom && rowsLeft + rows.Width > left;
+            if (!sameColumn || bottom <= top || bottom - rows.Height >= top + most)
+                return;
+            int room = bottom - rows.Height - gap - top;
+            // Diez jugadores piden unos 570 de alto.
+            if (room >= 480 * zoom)
+                most = Math.Min(most, room);
+            else
+                left = rowsLeft + rows.Width + gap;
+        }
+
         /// <param name="maxHeight">En pixeles: un texto mas largo se corta con puntos suspensivos, y si no caben las lineas se encoge todo.</param>
         public static Bitmap Render(Card card, float scale, int maxHeight)
         {
