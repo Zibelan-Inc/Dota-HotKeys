@@ -82,9 +82,10 @@ namespace Dota_HotKeys.Class
         /// </summary>
         /// <param name="except">Partida que no cuenta: la que se compara.</param>
         /// <param name="hero">Solo las de ese heroe; null para todas.</param>
-        public MatchAverages Average(bool turbo, MatchRecord except, string hero = null)
+        /// <param name="account">La cuenta del jugador; 0 si no se sabe.</param>
+        public MatchAverages Average(bool turbo, MatchRecord except, string hero = null, long account = 0)
         {
-            List<MatchRecord> sample = _records.Where(r => r.Turbo == turbo && r != except && !r.Practice() && (hero == null || r.Hero == hero))
+            List<MatchRecord> sample = _records.Where(r => r.Turbo == turbo && r != except && MayBeOf(r, account) && !r.Practice() && (hero == null || r.Hero == hero))
                 .Take(Sample).ToList();
             if (sample.Count == 0)
                 return null;
@@ -108,14 +109,20 @@ namespace Dota_HotKeys.Class
         /// Partidas seguidas ganadas en ese modo, o perdidas si es negativo. Con un heroe, solo
         /// cuentan las suyas.
         /// </summary>
-        public int Streak(bool turbo, string hero)
+        public int Streak(bool turbo, string hero, long account = 0)
         {
-            List<bool> results = _records.Where(r => r.Turbo == turbo && r.Won.HasValue && !r.Practice() && (hero == null || r.Hero == hero))
+            List<bool> results = _records.Where(r => r.Turbo == turbo && MayBeOf(r, account) && r.Won.HasValue && !r.Practice() && (hero == null || r.Hero == hero))
                 .Select(r => r.Won.Value).ToList();
             if (results.Count == 0)
                 return 0;
             int length = results.TakeWhile(won => won == results[0]).Count();
             return results[0] ? length : -length;
+        }
+
+        /// <summary>En un PC pueden jugar dos cuentas. Las antiguas no dicen de cual son, y valen.</summary>
+        private static bool MayBeOf(MatchRecord record, long account)
+        {
+            return account <= 0 || record.Account <= 0 || record.Account == account;
         }
 
         /// <summary>
@@ -124,8 +131,8 @@ namespace Dota_HotKeys.Class
         /// </summary>
         public MatchAverages Usual(MatchRecord record)
         {
-            MatchAverages same = Average(record.Turbo, record, record.Hero);
-            return same != null && same.Count >= EnoughOfHero ? same : Average(record.Turbo, record);
+            MatchAverages same = Average(record.Turbo, record, record.Hero, record.Account);
+            return same != null && same.Count >= EnoughOfHero ? same : Average(record.Turbo, record, null, record.Account);
         }
     }
 }

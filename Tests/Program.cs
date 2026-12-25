@@ -2398,6 +2398,16 @@ namespace Tests
                 Check.Equal(-2, history.Streak(false, null));
                 Check.Equal(1, history.Streak(true, null));
                 Check.Equal(1, history.Streak(false, "npc_dota_hero_pudge"));
+                // Otra cuenta en el mismo PC: ni en la racha ni en la media.
+                MatchRecord other = Record("5", "axe", true, day.AddHours(4)), mine = Record("6", "axe", false, day.AddHours(5));
+                other.Account = 2000;
+                mine.Account = 1003;
+                history.Add(mine);
+                history.Add(other);
+                Check.Equal(-3, history.Streak(false, null, 1003));
+                Check.Equal(1, history.Streak(false, null, 2000));
+                Check.Equal(4, history.Average(false, null, null, 1003).Count);
+                Check.Equal(3, history.Usual(mine).Count);
             }
             finally { Directory.Delete(folder, true); }
         }
