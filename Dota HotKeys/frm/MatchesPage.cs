@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Forms;
+using Dota_HotKeys.Class;
+using Dota_HotKeys.Timers;
+using Guna.UI2.WinForms;
+
+namespace Dota_HotKeys.frm
+{
+    /// <summary>Pestana MATCHES: las partidas guardadas y las medias.</summary>
+    public sealed class MatchesPage : UserControl
+    {
+        private readonly AppCore _core = AppCore.Current;
+        private readonly List<Label> _values = new List<Label>();
+        private readonly Label _sample;
+        private readonly Guna2Button _mode;
+        private readonly MatchList _list;
+        private bool _turbo;
+
+        public MatchesPage()
+        {
+            BackColor = Ui.Back;
+            Size = new Size(1044, 547);
+            // Se empieza por el modo de la ultima partida.
+            _turbo = _core.History.Records.Count > 0 && _core.History.Records[0].Turbo;
+
+            Ui.Heading(this, Txt.Get("TUS PARTIDAS", "YOUR MATCHES"), 40, 24);
+            _sample = Ui.Label(this, "", 160, 24, 8.25f, Ui.Muted, false);
+            _mode = Ui.Button(this, "", 894, 16, 110, () => { _turbo = !_turbo; RefreshAll(); });
+            Ui.Option(this, Txt.Get("Mostrar el resumen al acabar", "Show the summary at the end"), 640, 20, _core.Settings.SummaryAtEnd, on =>
+            {
+                _core.Settings.SummaryAtEnd = on;
+                _core.SaveSettings();
+            });
+
+            string[] names =
+            {
+                Txt.Get("Victorias", "Wins"), Txt.Get("Oro por minuto", "Gold per minute"), Txt.Get("Last hits por minuto", "Last hits per minute"),
+                Txt.Get("Last hits al 10:00", "Last hits at 10:00"), Txt.Get("Experiencia por minuto", "XP per minute"), Txt.Get("Participación en muertes", "Kill participation")
+            };
+            for (int i = 0; i < names.Length; i++)
+            {
+                _values.Add(Ui.Label(this, "", 36 + i * 162, 52, 18f, Color.White, true));
+                Ui.Label(this, names[i], 40 + i * 162, 86, 8.25f, Ui.Muted, false);
+            }
+            _list = new MatchList(_core.Pictures) { Location = new Point(40, 122), Size = new Size(964, 408) };
+            Controls.Add(_list);
+
+            _core.MatchSaved += RefreshAll;
+            _core.Pictures.Changed += _list.Invalidate;
+            RefreshAll();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _core.MatchSaved -= RefreshAll;
+                _core.Pictures.Changed -= _list.Invalidate;
+            }
+            base.Dispose(disposing);
+        }
+
+        private void RefreshAll()
+        {
+            MatchAverages a = _core.History.Average(_turbo, null);
+            _mode.Text = _turbo ? "Turbo" : Txt.Get("Normales", "Normal");
+            _sample.Text = a == null ? "" : a.Count == 1 ? Txt.Get("1 partida", "1 match")
+                : Txt.Get("Media de las últimas " + a.Count, "Average of the last " + a.Count);
+            _values[0].Text = a == null || a.Decided == 0 ? "-" : (100.0 * a.Wins / a.Decided).ToString("0") + " %";
+            _values[1].Text = a == null ? "-" : a.GoldPerMinute.ToString("0");
+            _values[2].Text = a == null ? "-" : a.LastHitsPerMinute.ToString("0.0");
+            _values[3].Text = a == null || a.LastHitsAt10 == null ? "-" : a.LastHitsAt10.Value.ToString("0");
+            _values[4].Text = a == null ? "-" : a.XpPerMinute.ToString("0");
+            _values[5].Text = a == null || a.KillParticipation == null ? "-" : (100 * a.KillParticipation.Value).ToString("0") + " %";
+            _list.Show(_core.History.Records.Where(r => r.Turbo == _turbo).ToList());
+        }
+    }
+
+    /// <summary>Tabla de partidas; se mueve con la rueda del raton.</summary>
+    internal sealed class MatchList : Control
+    {
+        private const int RowHeight = 38, HeadHeight = 26;
+        private static readonly int[] ColumnAt = { 0, 48, 214, 310, 390, 490, 570, 650, 740, 846 };
+
+        private readonly HeroPictures _pictures;
+        private List<MatchRecord> _records = new List<MatchRecord>();
+        private int _first;
+
+        public MatchList(HeroPictures pictures)
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Selectable, true);
+            _pictures = pictures;
+        }
+
+        private int VisibleRows { get { return (Height - HeadHeight) / RowHeight; } }
+
+        public void Show(List<MatchRecord> records)
+        {
+            _records = records;
+            _first = 0;
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            // La rueda va al control que tiene el foco.
+            Focus();
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            int last = Math.Max(0, _records.Count - VisibleRows);
+            _first = Math.Max(0, Math.Min(last, _first - Math.Sign(e.Delta) * 3));
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Ui.Back);
+            using (Font small = new Font("Segoe UI", 8.25f))
+            using (Font text = new Font("Segoe UI", 9f))
+            using (Font bold = new Font("Segoe UI", 9f, FontStyle.Bold))
+            using (SolidBrush muted = new SolidBrush(Ui.Muted))
+            using (SolidBrush good = new SolidBrush(Ui.Good))
+            using (SolidBrush bad = new SolidBrush(Color.FromArgb(255, 110, 96)))
+            using (SolidBrush stripe = new SolidBrush(Color.FromArgb(37, 39, 42)))
+            using (SolidBrush bar = new SolidBrush(Color.FromArgb(70, 74, 78)))
+            using (StringFormat middle = new StringFormat(StringFormatFlags.NoWrap) { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
+            {
+                if (_records.Count == 0)
+                {
+                    g.DrawString(Txt.Get("Todavía no hay partidas de este modo. Juega una con Dota conectado (pestaña TIMERS) y aparecerá aquí al acabar.",
+                                         "No matches in this mode yet. Play one with Dota connected (TIMERS tab) and it will show up here when it ends."), text, muted, 0, 10);
+                    return;
+                }
+                string[] heads = { "", Txt.Get("Héroe", "Hero"), Txt.Get("Resultado", "Result"), Txt.Get("Duración", "Length"), "K / D / A",
+                    Txt.Get("Oro/min", "Gold/min"), "XP/min", "LH/min", "LH 10:00", Txt.Get("Fecha", "Date") };
+                for (int i = 0; i < heads.Length; i++)
+                    g.DrawString(heads[i], small, muted, new RectangleF(ColumnAt[i], 0, 120, HeadHeight), middle);
+
+                for (int row = 0; row < VisibleRows && _first + row < _records.Count; row++)
+                {
+                    MatchRecord r = _records[_first + row];
+                    int y = HeadHeight + row * RowHeight;
+                    if (row % 2 == 0)
+                        g.FillRectangle(stripe, 0, y, Width - 12, RowHeight);
+                    HeroInfo hero = HeroCatalog.Find(r.Hero);
+                    if (hero != null)
+                        HeroPainter.Draw(g, hero, _pictures.Get(hero), new Rectangle(8, y + 2, 26, 34));
+                    string[] cells =
+                    {
+                        "", hero == null ? r.Hero : hero.Name,
+                        r.Won == null ? "-" : r.Won.Value ? Txt.Get("Victoria", "Won") : Txt.Get("Derrota", "Lost"),
+                        GameClock.Format(r.Duration), r.Kills + " / " + r.Deaths + " / " + r.Assists,
+                        r.GoldPerMinute.ToString(), r.XpPerMinute.ToString(), r.LastHitsPerMinute().ToString("0.0"),
+                        r.LastHitsAt10.HasValue ? r.LastHitsAt10.Value.ToString() : "-", Day(r.EndedAt)
+                    };
+                    for (int i = 1; i < cells.Length; i++)
+                    {
+                        float width = (i + 1 < ColumnAt.Length ? ColumnAt[i + 1] : Width - 12) - ColumnAt[i] - 4;
+                        g.DrawString(cells[i], i == 1 ? bold : text, i == 2 && r.Won.HasValue ? (r.Won.Value ? good : bad) : i == 9 ? muted : Brushes.White,
+                            new RectangleF(ColumnAt[i], y, width, RowHeight), middle);
+                    }
+                }
+
+                if (_records.Count > VisibleRows)
+                {
+                    float track = Height - HeadHeight, size = Math.Max(24, track * VisibleRows / _records.Count);
+                    g.FillRectangle(bar, Width - 6, HeadHeight + (track - size) * _first / (_records.Count - VisibleRows), 4, size);
+                }
+            }
+        }
+
+        private static string Day(string utc)
+        {
+            DateTime day;
+            if (!DateTime.TryParse(utc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out day))
+                return "";
+            return day.ToLocalTime().ToString("dd/MM HH:mm");
+        }
+    }
+}

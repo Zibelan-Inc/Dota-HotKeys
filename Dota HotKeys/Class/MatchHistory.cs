@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Web.Script.Serialization;
+using Dota_HotKeys.Timers;
+
+namespace Dota_HotKeys.Class
+{
+    /// <summary>Medias de varias partidas.</summary>
+    public sealed class MatchAverages
+    {
+        public int Count { get; internal set; }
+        public int Wins { get; internal set; }
+        /// <summary>Partidas en las que se sabe quien gano.</summary>
+        public int Decided { get; internal set; }
+        public double GoldPerMinute { get; internal set; }
+        public double XpPerMinute { get; internal set; }
+        public double LastHitsPerMinute { get; internal set; }
+        public double? LastHitsAt10 { get; internal set; }
+        public double? KillParticipation { get; internal set; }
+    }
+
+    /// <summary>
+    /// Las partidas del jugador, en %AppData%\Dota HotKeys\matches.json. No sale nada
+    /// del ordenador.
+    /// </summary>
+    public sealed class MatchHistory
+    {
+        private const int Most = 200;
+        /// <summary>Con cuantas se hace la media.</summary>
+        public const int Sample = 20;
+
+        private readonly string _path;
+        private readonly List<MatchRecord> _records = new List<MatchRecord>();
+
+        /// <param name="notice">Lo que hay que contarle al jugador, o null.</param>
+        public MatchHistory(string folder, out string notice)
+        {
+            notice = null;
+            _path = Path.Combine(folder, "matches.json");
+            if (!File.Exists(_path))
+                return;
+            try
+            {
+                List<MatchRecord> saved = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 }.Deserialize<List<MatchRecord>>(File.ReadAllText(_path));
+                if (saved == null)
+                    throw new FormatException(Txt.Get("está vacío", "it is empty"));
+                _records.AddRange(saved.Where(r => r != null && r.Duration > 0));
+            }
+            catch (Exception ex)
+            {
+                string backup = SafeFile.KeepAside(_path);
+                notice = Txt.Get("matches.json no se pudo leer (" + ex.Message + "). Copia en " + backup,
+                                 "matches.json could not be read (" + ex.Message + "). Copy at " + backup);
+            }
+        }
+
+        /// <summary>De la mas nueva a la mas antigua.</summary>
+        public IList<MatchRecord> Records { get { return _records.AsReadOnly(); } }
+
+        /// <summary>Guarda una partida. Falso si ya estaba: pasa al reabrir el programa en el resumen.</summary>
+        public bool Add(MatchRecord record)
+        {
+            if (record.MatchId != "0" && _records.Exists(r => r.MatchId == record.MatchId))
+                return false;
+            _records.Insert(0, record);
+            if (_records.Count > Most)
+                _records.RemoveRange(Most, _records.Count - Most);
+            SafeFile.Write(_path, new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 }.Serialize(_records));
+            return true;
+        }
+
+        /// <summary>Media de las ultimas partidas del mismo modo, o null si no hay ninguna.</summary>
+        /// <param name="except">Partida que no cuenta: la que se compara.</param>
+        public MatchAverages Average(bool turbo, MatchRecord except)
+        {
+            List<MatchRecord> sample = _records.Where(r => r.Turbo == turbo && r != except).Take(Sample).ToList();
+            if (sample.Count == 0)
+                return null;
+            return new MatchAverages
+            {
+                Count = sample.Count,
+                Wins = sample.Count(r => r.Won == true),
+                Decided = sample.Count(r => r.Won.HasValue),
+                GoldPerMinute = sample.Average(r => r.GoldPerMinute),
+                XpPerMinute = sample.Average(r => r.XpPerMinute),
+                LastHitsPerMinute = sample.Average(r => r.LastHitsPerMinute()),
+                // Average salta los null, y da null si no hay ninguno.
+                LastHitsAt10 = sample.Average(r => r.LastHitsAt10),
+                KillParticipation = sample.Average(r => r.KillParticipation())
+            };
+        }
+    }
+}

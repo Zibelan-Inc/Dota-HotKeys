@@ -21,7 +21,7 @@ jobs:
       - name: Abrir el programa y simular una partida
         if: success() || failure()
         shell: powershell
-        run: Tests\smoke.ps1 -Exe "Dota HotKeys\bin\Release\Dota HotKeys.exe" -Out capturas
+        run: Tests\smoke.ps1 -Exe "Dota HotKeys\bin\Release\Dota HotKeys.exe" -Out capturas -Tests Tests\bin\Release\Tests.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with:

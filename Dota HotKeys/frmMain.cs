@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using Dota_HotKeys.Class;
+using Dota_HotKeys.frm;
 using Dota_HotKeys.Properties;
 using Guna.UI2.WinForms;
 
@@ -12,6 +13,7 @@ namespace Dota_HotKeys
         private AppCore _core;
         private Guna2Button _tab;
         private frmSettings _settings;
+        private LogoEmbers _embers;
 
         /// <summary>La ventana principal, para que las paginas puedan abrir otra.</summary>
         public static frmMain Instance { get; private set; }
@@ -25,11 +27,13 @@ namespace Dota_HotKeys
         private void frmMain_Load(object sender, EventArgs e)
         {
             // Los botones van sobre la imagen: asi su fondo transparente la deja ver.
-            foreach (Control control in new Control[] { OpenSettings, buttonHeroes, buttonLog, buttonTimers, MiniBox, CloseBox })
+            foreach (Control control in new Control[] { OpenSettings, buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, MiniBox, CloseBox })
                 control.Parent = banner;
 
             _core = new AppCore();
             _core.WindowToggled += ToggleWindow;
+            _core.HeroPicked += ShowPickedHero;
+            _embers = new LogoEmbers(banner, new Size(1044, 53), new Rectangle(150, 7, 30, 34), new Rectangle(118, 0, 94, 52), () => !_core.Session.Live);
             OpenTab(buttonHeroes);
         }
 
@@ -44,24 +48,46 @@ namespace Dota_HotKeys
         private void OpenTab(Guna2Button tab)
         {
             _tab = tab;
-            foreach (Guna2Button button in new[] { buttonHeroes, buttonLog, buttonTimers })
+            foreach (Guna2Button button in new[] { buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer })
                 button.ForeColor = button == tab ? Color.White : Color.Gray;
 
             if (tab == buttonHeroes)
             {
                 banner.Image = Resources.M1;
-                ShowPage(new frm.Heroes());
+                ShowPage(new Heroes());
             }
             else if (tab == buttonLog)
             {
                 banner.Image = Resources.M2;
-                ShowPage(new frm.Log());
+                ShowPage(new Log());
+            }
+            else if (tab == buttonTimers)
+            {
+                banner.Image = Resources.M3;
+                ShowPage(new TimersPage());
+            }
+            else if (tab == buttonMatches)
+            {
+                banner.Image = Resources.M4;
+                ShowPage(new MatchesPage());
             }
             else
             {
-                banner.Image = Resources.M3;
-                ShowPage(new frm.TimersPage());
+                banner.Image = Resources.M5;
+                ShowPage(new TrainerPage());
             }
+        }
+
+        /// <summary>
+        /// Al elegir heroe en Dota el programa se pone en su pagina, con sus notas. Si se
+        /// esta usando la ventana en ese momento, no se le cambia la pagina a nadie.
+        /// </summary>
+        private void ShowPickedHero(HeroInfo hero)
+        {
+            if (ActiveForm != null)
+                return;
+            OpenTab(buttonHeroes);
+            ShowPage(new ComboManager(hero.Number));
         }
 
         /// <summary>Cambia la pagina y libera la anterior.</summary>
@@ -156,6 +182,8 @@ namespace Dota_HotKeys
         private void frmMain_FormClosed(object sender, FormClosedEventArgs e)
         {
             notifyIcon1.Visible = false;
+            if (_embers != null)
+                _embers.Dispose();
             if (_core != null)
                 _core.Dispose();
         }

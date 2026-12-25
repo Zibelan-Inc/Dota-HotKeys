@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
@@ -18,7 +19,13 @@ namespace Dota_HotKeys.Class
     {
         private readonly SynchronizationContext _ui;
         private readonly System.Windows.Forms.Timer _timer;
+        private readonly DotaWindow _dota = new DotaWindow();
         private readonly OverlayWindow _overlay;
+        private readonly CardWindow _cardWindow;
+        private Card _card;
+        // Cuando se quita sola la tarjeta: las notas, al empezar la partida; el resumen, al rato.
+        private bool _cardUntilStart;
+        private DateTime _cardUntil;
         private GsiServer _gsi;
         private bool _wasConnected;
         private bool _overlayFailed;
@@ -32,6 +39,10 @@ namespace Dota_HotKeys.Class
         public HotkeyManager Hotkeys { get; private set; }
         public Speaker Speaker { get; private set; }
         public MacroRunner Macros { get; private set; }
+        public MatchHistory History { get; private set; }
+        public HeroPictures Pictures { get; private set; }
+        /// <summary>Heroe con el que se juega, o null.</summary>
+        public HeroInfo Hero { get { return HeroCatalog.Find(Session.Hero); } }
         /// <summary>Por que no se escucha a Dota; null si todo va bien.</summary>
         public string GsiError { get; private set; }
 
@@ -39,10 +50,20 @@ namespace Dota_HotKeys.Class
         public event Action Ticked;
         /// <summary>Alt+Inicio: mostrar u ocultar la ventana.</summary>
         public event Action WindowToggled;
+        /// <summary>El jugador eligio heroe en Dota.</summary>
+        public event Action<HeroInfo> HeroPicked;
+        /// <summary>Se guardo una partida mas.</summary>
+        public event Action MatchSaved;
 
         public static string AppFolder
         {
             get { return AppDomain.CurrentDomain.BaseDirectory; }
+        }
+
+        /// <summary>Lo que se puede volver a crear: fotos sacadas del juego y archivos de WebView2.</summary>
+        public static string LocalFolder
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dota HotKeys"); }
         }
 
         /// <summary>Crear en el hilo de la ventana.</summary>
@@ -59,6 +80,10 @@ namespace Dota_HotKeys.Class
             if (notice != null)
                 AppLog.Add(notice);
 
+            History = new MatchHistory(AppSettings.DefaultFolder, out notice);
+            if (notice != null)
+                AppLog.Add(notice);
+
             string timingsError;
             Timings = MatchTimings.Load(Path.Combine(AppFolder, "timings.json"), out timingsError);
             if (timingsError != null)
@@ -71,15 +96,22 @@ namespace Dota_HotKeys.Class
             Session = new MatchSession(Timings, new GameClock(now), now);
             Session.MatchStarted += () => AppLog.Add(Txt.Get("Partida nueva", "New match"));
             Session.KillSeen += (id, clock) => LogKill(id, clock, true);
+            Session.EnemySeen += (id, clock) => LogEnemy(id, clock, true);
+            Session.HeroPicked += OnHeroPicked;
+            Session.Recorder.Finished += OnMatchFinished;
             ApplyTimerSettings();
 
             Speaker = new Speaker(Path.Combine(AppFolder, "Sound"));
             Hotkeys = new HotkeyManager();
             Macros = new MacroRunner(Settings, Hotkeys, Path.Combine(AppFolder, "Macros"));
-            _overlay = new OverlayWindow(Resources.icon_roshan);
+            _overlay = new OverlayWindow(_dota, Resources.icon_roshan);
+            _cardWindow = new CardWindow(_dota);
             _overlay.Moved += OverlayMoved;
             BindAppKeys();
             RestartGsi();
+            Pictures = new HeroPictures(Path.Combine(LocalFolder, "Heroes"), _ui,
+                number => (Image)Resources.ResourceManager.GetObject(number.ToString()));
+            RefreshPictures();
 
             _timer = new System.Windows.Forms.Timer { Interval = 200 };
             _timer.Tick += (s, e) => Tick();
@@ -111,6 +143,9 @@ namespace Dota_HotKeys.Class
             Bind(AppSettings.TormentorKey, MarkTormentor);
             Bind(AppSettings.OverlayKey, ToggleOverlay);
             Bind(AppSettings.ClockKey, () => Session.StartManual(0));
+            Bind(AppSettings.CardKey, ToggleCard);
+            Bind(AppSettings.GlyphKey, () => MarkEnemy(EnemyTracker.Glyph));
+            Bind(AppSettings.BuybackKey, () => MarkEnemy(EnemyTracker.Buyback));
         }
 
         private void Bind(string name, Action action)
@@ -151,6 +186,12 @@ namespace Dota_HotKeys.Class
             get { return GsiInstaller.IsDota(Settings.DotaFolder) ? Settings.DotaFolder : GsiInstaller.FindDota(); }
         }
 
+        /// <summary>Vuelve a buscar las fotos: al empezar y al elegir la carpeta de Dota.</summary>
+        public void RefreshPictures()
+        {
+            Pictures.Refresh(() => DotaFolder);
+        }
+
         // ---- Marcas del jugador ----
 
         public void MarkRoshan()
@@ -176,11 +217,111 @@ namespace Dota_HotKeys.Class
                 LogKill(MatchTracker.Tormentor, clock, false);
         }
 
+        private void MarkEnemy(string id)
+        {
+            if (!Session.Live || Session.RoshanOnly)
+                return;
+            int clock = Session.Clock.Seconds;
+            if (id == EnemyTracker.Glyph ? Session.Tracker.EnemyGlyph(clock, false) : Session.Tracker.EnemyBuyback(-1, clock, false))
+                LogEnemy(id, clock, false);
+        }
+
+        private void LogEnemy(string id, int clock, bool fromGame)
+        {
+            AppLog.Add(GameClock.Format(clock) + "  " + (id == EnemyTracker.Glyph
+                ? Txt.Get("El enemigo usó el glifo", "Enemy used glyph")
+                : Txt.Get("Buyback de un enemigo", "Enemy buyback")) + Source(fromGame));
+        }
+
+        private static string Source(bool fromGame)
+        {
+            return fromGame ? Txt.Get(" (lo dijo el juego)", " (from the game)") : Txt.Get(" (con el atajo)", " (hotkey)");
+        }
+
         private void LogKill(string id, int clock, bool fromGame)
         {
             string name = ObjectiveTexts.Name(id, Timings);
-            AppLog.Add(GameClock.Format(clock) + "  " + Txt.Get(name + " muerto", name + " killed")
-                + (fromGame ? Txt.Get(" (lo dijo el juego)", " (from the game)") : Txt.Get(" (con el atajo)", " (hotkey)")));
+            AppLog.Add(GameClock.Format(clock) + "  " + Txt.Get(name + " muerto", name + " killed") + Source(fromGame));
+        }
+
+        // ---- Tarjetas: notas al elegir heroe y resumen al acabar ----
+
+        private void OnHeroPicked(string internalName)
+        {
+            HeroInfo hero = HeroCatalog.Find(internalName);
+            AppLog.Add(Txt.Get("Héroe: ", "Hero: ") + (hero == null ? internalName : hero.Name));
+            if (hero == null)
+                return;
+            bool early = !Session.Live || Session.Clock.Seconds < NotesUntil;
+            if (Settings.NotesOnPick && early && NotesFor(hero).Trim().Length > 0)
+                ShowNotes(hero, true);
+            else
+                _card = null;
+            Action<HeroInfo> picked = HeroPicked;
+            if (picked != null)
+                picked(hero);
+        }
+
+        /// <summary>Las notas se quitan solas a los 30 segundos de partida.</summary>
+        private const int NotesUntil = 30;
+
+        private string NotesFor(HeroInfo hero)
+        {
+            string notes;
+            return Settings.HeroNotes.TryGetValue(hero.Name, out notes) ? notes ?? "" : "";
+        }
+
+        private void ShowNotes(HeroInfo hero, bool untilStart)
+        {
+            _card = Card.Notes(hero, NotesFor(hero), Settings.AppKey(AppSettings.CardKey));
+            _cardUntilStart = untilStart;
+            _cardUntil = DateTime.MaxValue;
+        }
+
+        /// <summary>Quita la tarjeta que haya o, si no hay, ensena las notas del heroe.</summary>
+        private void ToggleCard()
+        {
+            if (_card != null)
+                _card = null;
+            else if (Hero != null)
+                ShowNotes(Hero, false);
+            RefreshOverlay();
+        }
+
+        private void OnMatchFinished(MatchRecord record)
+        {
+            try
+            {
+                if (!History.Add(record))
+                    return;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error(Txt.Get("guardar la partida", "saving the match"), ex);
+            }
+            Card card = Card.Summary(record, History.Average(record.Turbo, record), Settings.AppKey(AppSettings.CardKey));
+            AppLog.Add(card.Title + "  " + card.Subtitle + "  " + record.GoldPerMinute + Txt.Get(" de oro/min  ", " gold/min  ")
+                + record.LastHitsPerMinute().ToString("0.0") + " last hits/min");
+            _card = null;
+            if (Settings.SummaryAtEnd)
+            {
+                _card = card;
+                _cardUntilStart = false;
+                _cardUntil = DateTime.UtcNow.AddSeconds(60);
+            }
+            Action saved = MatchSaved;
+            if (saved != null)
+                saved();
+        }
+
+        private void RefreshCard(bool inFront)
+        {
+            if (_card != null && (DateTime.UtcNow > _cardUntil || (_cardUntilStart && Session.Live && Session.Clock.Seconds >= NotesUntil)))
+                _card = null;
+            if (_card != null && (inFront || !Settings.OverlayOnlyInDota))
+                _cardWindow.Present(_card, Settings.OverlayScale, Settings.OverlayOpacity);
+            else
+                _cardWindow.HideCard();
         }
 
         // ---- Aviso en pantalla ----
@@ -269,8 +410,9 @@ namespace Dota_HotKeys.Class
                 OverlayRow row = ToRow(status);
                 if (Session.RoshanOnly)
                     row.Detail = "";
-                row.Passing = !always;
-                if (always)
+                // Las del enemigo van y vienen aunque se vean siempre que haya algo que decir.
+                row.Passing = !always || status.Id == EnemyTracker.Glyph || status.Id == EnemyTracker.Buyback;
+                if (!row.Passing)
                     rows.Add(row);
                 else
                     rows.Insert(passing++, row);
@@ -313,7 +455,8 @@ namespace Dota_HotKeys.Class
                     return;
                 }
                 // Se pregunta siempre: asi se recuerda cual es la ventana de Dota.
-                bool inFront = _overlay.DotaInFront();
+                bool inFront = _dota.IsForeground();
+                RefreshCard(inFront);
                 bool show = Settings.OverlayEnabled && Session.Live && (inFront || !Settings.OverlayOnlyInDota);
                 if (show)
                     Present(BuildRows());
@@ -343,6 +486,8 @@ namespace Dota_HotKeys.Class
             Hotkeys.Dispose();
             Speaker.Dispose();
             _overlay.Dispose();
+            _cardWindow.Dispose();
+            Pictures.Dispose();
             Current = null;
         }
     }

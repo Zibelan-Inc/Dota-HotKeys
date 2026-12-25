@@ -15,11 +15,15 @@ namespace Dota_HotKeys.frm
         private TextBox _notes;
         private Label _message, _script;
         private Guna2ToggleSwitch _macros;
+        private readonly HeroPortrait _portrait;
         private bool _loading;
+        private bool _notesChanged;
 
         public ComboManager(int heroNumber)
         {
             InitializeComponent();
+            _portrait = new HeroPortrait(_core.Pictures) { Location = new Point(446, 32) };
+            guna2Panel3.Controls.Add(_portrait);
             BuildCenter();
             ShowHero(HeroCatalog.Get(heroNumber) ?? HeroCatalog.Get(1));
         }
@@ -37,20 +41,31 @@ namespace Dota_HotKeys.frm
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 9.75f),
                 Location = new Point(40, 56),
-                Size = new Size(440, 190)
+                Size = new Size(350, 190)
             };
             _notes.Leave += (s, e) => SaveNotes();
+            _notes.TextChanged += (s, e) => KeepNotes();
             guna2Panel3.Controls.Add(_notes);
+            Ui.Option(guna2Panel3, Txt.Get("Mostrarlas en el juego al elegir héroe", "Show them in game when I pick a hero"), 40, 258, _core.Settings.NotesOnPick, on =>
+            {
+                _core.Settings.NotesOnPick = on;
+                _core.SaveSettings();
+            });
+            string key = _core.Settings.AppKey(AppSettings.CardKey);
+            if (key.Length > 0)
+                Ui.Label(guna2Panel3, Txt.Get(key + " las abre y las cierra jugando.", key + " opens and closes them while playing."), 82, 280, 8.25f, Ui.Muted, false);
 
-            const int x = 580;
+            const int x = 654;
+            AutoDeliveryToggle.Left = x;
+            uI_LabelMaterial3.Left = x + 42;
             Ui.Heading(guna2Panel3, "MACROS", x, 30);
             _macros = Ui.Option(guna2Panel3, Txt.Get("Macros activados", "Macros enabled"), x, 56, _core.Settings.MacrosEnabled, MacrosChanged);
             Label risk = Ui.Label(guna2Panel3, Txt.Get(
                 "El acuerdo de Steam (4.C) prohíbe los macros: Valve puede sancionar la cuenta.",
                 "The Steam agreement (4.C) forbids macros: Valve may penalise the account."), x, 82, 8.25f, Ui.Muted, false);
-            risk.MaximumSize = new Size(424, 0);
-            _script = Ui.Label(guna2Panel3, "", x, 148, 8.25f, Ui.Muted, false);
-            _script.MaximumSize = new Size(424, 0);
+            risk.MaximumSize = new Size(350, 0);
+            _script = Ui.Label(guna2Panel3, "", x, 158, 8.25f, Ui.Muted, false);
+            _script.MaximumSize = new Size(350, 0);
 
             _message = Ui.Label(guna2Panel3, "", 0, 0, 9f, Ui.Bad, false);
             _message.AutoSize = false;
@@ -86,24 +101,32 @@ namespace Dota_HotKeys.frm
             nameHeroprev.Text = previous == null ? "" : previous.Name;
             nameHeronext.Text = next == null ? "" : next.Name;
 
+            _portrait.ShowHero(hero);
             string notes;
+            _loading = true;
             _notes.Text = _core.Settings.HeroNotes.TryGetValue(hero.Name, out notes) ? notes : "";
+            _loading = false;
             _message.Text = "";
             RefreshMacros();
         }
 
-        private void SaveNotes()
+        /// <summary>Lo escrito vale ya para la tarjeta del juego; el archivo se guarda al salir de la caja.</summary>
+        private void KeepNotes()
         {
-            if (_hero == null || AppCore.Current == null)
+            if (_loading || _hero == null)
                 return;
-            string saved;
-            _core.Settings.HeroNotes.TryGetValue(_hero.Name, out saved);
-            if ((saved ?? "") == _notes.Text)
-                return;
+            _notesChanged = true;
             if (_notes.Text.Trim().Length == 0)
                 _core.Settings.HeroNotes.Remove(_hero.Name);
             else
                 _core.Settings.HeroNotes[_hero.Name] = _notes.Text;
+        }
+
+        private void SaveNotes()
+        {
+            if (!_notesChanged)
+                return;
+            _notesChanged = false;
             _core.SaveSettings();
         }
 

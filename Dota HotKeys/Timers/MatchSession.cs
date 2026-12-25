@@ -24,6 +24,8 @@ namespace Dota_HotKeys.Timers
         private readonly HashSet<string> _seenEvents = new HashSet<string>();
         private double _lastMessage = double.NegativeInfinity;
         private string _matchId;
+        private string _picked = "";
+        private string _team = "";
         private int _lastGameTime;
         private bool _inMatch;
         private TurboMode _turbo = TurboMode.Auto;
@@ -33,10 +35,16 @@ namespace Dota_HotKeys.Timers
             _now = now;
             Clock = clock;
             Tracker = new MatchTracker(timings);
+            Recorder = new MatchRecorder();
+            Hero = "";
         }
 
         public GameClock Clock { get; private set; }
         public MatchTracker Tracker { get; private set; }
+        /// <summary>Guarda los numeros del jugador para el resumen del final.</summary>
+        public MatchRecorder Recorder { get; private set; }
+        /// <summary>Heroe del jugador (npc_dota_hero_...), vacio si aun no eligio.</summary>
+        public string Hero { get; private set; }
         public bool Manual { get; private set; }
         /// <summary>
         /// Se marco a Roshan sin saber la hora de la partida: su cuenta atras vale,
@@ -46,6 +54,10 @@ namespace Dota_HotKeys.Timers
 
         /// <summary>El juego apunto una muerte por si mismo: "roshan" o "tormentor", y la hora.</summary>
         public event Action<string, int> KillSeen;
+        /// <summary>El enemigo uso el glifo o un buyback, y la hora.</summary>
+        public event Action<string, int> EnemySeen;
+        /// <summary>El jugador ya tiene heroe en esta partida.</summary>
+        public event Action<string> HeroPicked;
         /// <summary>Empezo otra partida.</summary>
         public event Action MatchStarted;
 
@@ -75,6 +87,9 @@ namespace Dota_HotKeys.Timers
         {
             _lastMessage = _now();
             _inMatch = s.InMatch;
+            FollowHero(s);
+            if (s.HasMatch)
+                Recorder.Apply(s, _turbo == TurboMode.Auto ? s.LooksTurbo ?? Tracker.Turbo : Tracker.Turbo);
             if (!s.InMatch)
                 return;
 
@@ -93,6 +108,7 @@ namespace Dota_HotKeys.Timers
             }
             Manual = false;
             RoshanOnly = false;
+            _team = s.Team;
             _lastGameTime = s.GameTime;
             Clock.Sync(s.ClockTime, !s.Paused);
 
@@ -102,32 +118,60 @@ namespace Dota_HotKeys.Timers
             // Dota repite el mismo suceso en varios mensajes seguidos.
             foreach (GsiEvent e in s.Events)
             {
-                if (_seenEvents.Add(e.Type + "|" + e.GameTime))
-                    ApplyEvent(e.Type, s.ToClock(e.GameTime));
+                if (_seenEvents.Add(e.Type + "|" + e.GameTime + "|" + e.Player))
+                    ApplyEvent(e, s.ToClock(e.GameTime));
             }
         }
 
-        private void ApplyEvent(string type, int clock)
+        /// <summary>El heroe se elige antes de que la partida empiece, asi que se mira aparte.</summary>
+        private void FollowHero(GsiSnapshot s)
         {
-            switch (type)
+            if (!s.HasMatch)
+                return;
+            Hero = s.Hero;
+            // Mientras se elige viene vacio: asi repetir heroe en la siguiente partida cuenta.
+            string picked = s.Hero.Length == 0 ? "" : s.MatchId + "|" + s.Hero;
+            if (picked == _picked)
+                return;
+            _picked = picked;
+            Action<string> heroPicked = HeroPicked;
+            if (picked.Length > 0 && heroPicked != null)
+                heroPicked(s.Hero);
+        }
+
+        private bool IsEnemy(string team)
+        {
+            return _team.Length > 0 && team != _team;
+        }
+
+        private void ApplyEvent(GsiEvent e, int clock)
+        {
+            switch (e.Type)
             {
                 case GsiEvent.RoshanKilled:
                     if (Tracker.RoshanKilled(clock, true))
-                        Notify(MatchTracker.Roshan, clock);
+                        Notify(KillSeen, MatchTracker.Roshan, clock);
                     break;
                 case GsiEvent.AegisPickedUp:
                     Tracker.AegisPickedUp(clock);
                     break;
                 case GsiEvent.TormentorKilled:
                     if (Tracker.TormentorKilled(clock, true))
-                        Notify(MatchTracker.Tormentor, clock);
+                        Notify(KillSeen, MatchTracker.Tormentor, clock);
+                    break;
+                case GsiEvent.GlyphUsed:
+                    if ((e.Player == 2 || e.Player == 3) && IsEnemy(e.Player == 2 ? "radiant" : "dire") && Tracker.EnemyGlyph(clock, true))
+                        Notify(EnemySeen, EnemyTracker.Glyph, clock);
+                    break;
+                case GsiEvent.Buyback:
+                    if (e.Player >= 0 && e.Player <= 9 && IsEnemy(e.Player < 5 ? "radiant" : "dire") && Tracker.EnemyBuyback(e.Player, clock, true))
+                        Notify(EnemySeen, EnemyTracker.Buyback, clock);
                     break;
             }
         }
 
-        private void Notify(string id, int clock)
+        private static void Notify(Action<string, int> seen, string id, int clock)
         {
-            Action<string, int> seen = KillSeen;
             if (seen != null)
                 seen(id, clock);
         }

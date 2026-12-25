@@ -13,6 +13,10 @@ namespace Dota_HotKeys.Overlay
                 return "Roshan";
             if (id == MatchTracker.Tormentor)
                 return "Tormentor";
+            if (id == EnemyTracker.Glyph)
+                return Txt.Get("Glifo enemigo", "Enemy glyph");
+            if (id == EnemyTracker.Buyback)
+                return Txt.Get("Buyback enemigo", "Enemy buyback");
             ScheduledObjective o = timings.Find(id);
             if (o == null)
                 return id;
@@ -38,6 +42,10 @@ namespace Dota_HotKeys.Overlay
             ScheduledObjective o = timings.Find(s.Id);
             if (o != null)
                 return Txt.Get(o.NoteEs, o.NoteEn) ?? "";
+            if (s.Id == EnemyTracker.Glyph)
+                return Charges(s);
+            if (s.Id == EnemyTracker.Buyback)
+                return Txt.Get(s.Count + " sin buyback", s.Count + " without buyback");
             string text = "";
             if (s.Phase == ObjectivePhase.Unknown)
                 text = Txt.Get("pudo morir antes", "may have died before");
@@ -51,6 +59,14 @@ namespace Dota_HotKeys.Overlay
                 text = text.Length == 0 ? side : text + " · " + side;
             }
             return text;
+        }
+
+        private static string Charges(ObjectiveStatus s)
+        {
+            if (s.Count == 0)
+                return Txt.Get("sin cargas", "no charges");
+            string count = s.Count == 1 ? Txt.Get("1 carga", "1 charge") : Txt.Get(s.Count + " cargas", s.Count + " charges");
+            return s.AtMost ? Txt.Get("como mucho ", "at most ") + count : Txt.Get("le queda ", "has ") + count;
         }
 
         /// <summary>
@@ -112,6 +128,9 @@ namespace Dota_HotKeys.Overlay
                 case AlertKind.RoshanUp: return Txt.Get("Roshan está vivo", "Roshan is alive");
                 case AlertKind.AegisEnding:
                     return Txt.Get("La Égida caduca en " + a.SecondsLeft + " segundos", "Aegis expires in " + a.SecondsLeft + " seconds");
+                case AlertKind.GlyphOut: return Txt.Get("El enemigo se quedó sin glifo", "Enemy is out of glyph");
+                case AlertKind.GlyphBack: return Txt.Get("El enemigo ya tiene glifo", "Enemy glyph is back");
+                case AlertKind.BuybackBack: return Txt.Get("Un enemigo recupera el buyback", "An enemy has buyback again");
                 default:
                     if (a.Id == MatchTracker.Stack)
                         return Txt.Get("Prepara el stack", "Get ready to stack");

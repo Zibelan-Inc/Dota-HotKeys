@@ -14,11 +14,18 @@ namespace Dota_HotKeys.Timers
         public const string AegisPickedUp = "aegis_picked_up";
         /// <summary>Asi llama Dota por dentro al Tormentor.</summary>
         public const string TormentorKilled = "CHAT_MESSAGE_MINIBOSS_KILL";
+        public const string GlyphUsed = "CHAT_MESSAGE_GLYPH_USED";
+        public const string Buyback = "CHAT_MESSAGE_BUYBACK";
 
         /// <summary>event_type o, en los "generic_event", el tipo que llevan dentro.</summary>
         public string Type { get; set; }
         /// <summary>Hora del suceso en game_time (no es el reloj que ve el jugador).</summary>
         public int GameTime { get; set; }
+        /// <summary>
+        /// Numero del jugador: 0 a 4 Radiant, 5 a 9 Dire. En el glifo es el equipo: 2
+        /// Radiant, 3 Dire. -1 si el suceso no lo trae.
+        /// </summary>
+        public int Player { get; set; }
     }
 
     /// <summary>
@@ -39,11 +46,41 @@ namespace Dota_HotKeys.Timers
         public bool CustomGame { get; private set; }
         /// <summary>Oro ganado solo por el paso del tiempo.</summary>
         public int PassiveGold { get; private set; }
+        /// <summary>"radiant" o "dire"; vacio si se mira de espectador.</summary>
+        public string Team { get; private set; }
+        /// <summary>Equipo que gano, o vacio mientras no hay ganador.</summary>
+        public string Winner { get; private set; }
+        public int RadiantKills { get; private set; }
+        public int DireKills { get; private set; }
+        /// <summary>Nombre interno del heroe (npc_dota_hero_...), vacio si no hay.</summary>
+        public string Hero { get; private set; }
+        /// <summary>El mensaje trae los numeros del jugador.</summary>
+        public bool HasStats { get; private set; }
+        public int Kills { get; private set; }
+        public int Deaths { get; private set; }
+        public int Assists { get; private set; }
+        public int LastHits { get; private set; }
+        public int Denies { get; private set; }
+        public int GoldPerMinute { get; private set; }
+        public int XpPerMinute { get; private set; }
         public List<GsiEvent> Events { get; private set; }
 
         private GsiSnapshot()
         {
             Events = new List<GsiEvent>();
+            Team = Winner = Hero = "";
+        }
+
+        /// <summary>Hay una partida de Dota: eligiendo heroe, jugando o en el resumen.</summary>
+        public bool HasMatch
+        {
+            get { return HasMap && !CustomGame; }
+        }
+
+        /// <summary>La partida acabo.</summary>
+        public bool Finished
+        {
+            get { return HasMatch && GameState == "DOTA_GAMERULES_STATE_POST_GAME"; }
         }
 
         /// <summary>La partida ya empezo (o esta en los segundos previos al cuerno).</summary>
@@ -96,8 +133,22 @@ namespace Dota_HotKeys.Timers
                 s.GameTime = Number(map, "game_time");
                 s.Paused = Flag(map, "paused") ?? false;
                 s.CustomGame = !string.IsNullOrEmpty(Text(map, "customgamename"));
+                s.Winner = TeamName(Text(map, "win_team"));
+                s.RadiantKills = Number(map, "radiant_score");
+                s.DireKills = Number(map, "dire_score");
             }
-            s.PassiveGold = Number(Child(root, "player"), "gold_from_income");
+            Dictionary<string, object> player = Child(root, "player");
+            s.PassiveGold = Number(player, "gold_from_income");
+            s.Team = TeamName(Text(player, "team_name"));
+            s.HasStats = player != null && player.ContainsKey("gpm");
+            s.Kills = Number(player, "kills");
+            s.Deaths = Number(player, "deaths");
+            s.Assists = Number(player, "assists");
+            s.LastHits = Number(player, "last_hits");
+            s.Denies = Number(player, "denies");
+            s.GoldPerMinute = Number(player, "gpm");
+            s.XpPerMinute = Number(player, "xpm");
+            s.Hero = Text(Child(root, "hero"), "name") ?? "";
 
             object events;
             if (root.TryGetValue("events", out events))
@@ -125,18 +176,28 @@ namespace Dota_HotKeys.Timers
             string type = Text(e, "event_type");
             if (type == null)
                 return null;
+            int player = -1;
             if (type == "generic_event")
             {
                 // El detalle viene como un JSON metido dentro de un texto.
                 string data = Text(e, "data");
                 if (string.IsNullOrEmpty(data))
                     return null;
-                try { type = Text(serializer.DeserializeObject(data) as Dictionary<string, object>, "type"); }
+                Dictionary<string, object> inner;
+                try { inner = serializer.DeserializeObject(data) as Dictionary<string, object>; }
                 catch (ArgumentException) { return null; }
+                type = Text(inner, "type");
+                if (inner != null && inner.ContainsKey("playerid1"))
+                    player = Number(inner, "playerid1");
                 if (type == null)
                     return null;
             }
-            return new GsiEvent { Type = type, GameTime = Number(e, "game_time") };
+            return new GsiEvent { Type = type, GameTime = Number(e, "game_time"), Player = player };
+        }
+
+        private static string TeamName(string text)
+        {
+            return text == "radiant" || text == "dire" ? text : "";
         }
 
         private static Dictionary<string, object> Child(Dictionary<string, object> parent, string key)

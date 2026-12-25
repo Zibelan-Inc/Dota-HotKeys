@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Dota_HotKeys.Class;
 using Dota_HotKeys.Overlay;
 using Dota_HotKeys.Timers;
+using Dota_HotKeys.Trainer;
 
 namespace Tests
 {
@@ -19,9 +20,15 @@ namespace Tests
     /// </summary>
     static class Program
     {
-        static int Main()
+        static int Main(string[] args)
         {
             Txt.Spanish = true;
+            if (args.Length == 2 && args[0] == "--dota-falso")
+            {
+                // Lo usa smoke.ps1: una carpeta de Dota con fotos y videos inventados.
+                FakeDota.Create(args[1], File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "heroe.webm")));
+                return 0;
+            }
             int failed = 0, total = 0;
             foreach (MethodInfo test in typeof(TestCases).GetMethods(BindingFlags.Static | BindingFlags.Public))
             {
@@ -608,13 +615,13 @@ namespace Tests
                 File.WriteAllText(Path.Combine(folder, "settings.json"),
                     "{\"Objectives\":[\"roshan\",\"tormentor\",\"power\",\"water\",\"bounty\",\"wisdom\"],\"AlwaysVisible\":[\"roshan\"],\"WarnSeconds\":45}");
                 AppSettings s = AppSettings.Load(folder, nothing, out notice);
-                Check.Equal("roshan tormentor power water bounty wisdom siege stack", string.Join(" ", s.Objectives));
+                Check.Equal("roshan tormentor power water bounty wisdom siege stack glyph buyback", string.Join(" ", s.Objectives));
                 Check.Equal(45, s.WarnSeconds);
                 Check.Equal(10, s.StackWarnSeconds);
                 s.Objectives.Remove("stack");
                 s.Save();
                 s = AppSettings.Load(folder, nothing, out notice);
-                Check.Equal("roshan tormentor power water bounty wisdom siege", string.Join(" ", s.Objectives), "lo apagado sigue apagado");
+                Check.Equal("roshan tormentor power water bounty wisdom siege glyph buyback", string.Join(" ", s.Objectives), "lo apagado sigue apagado");
             }
             finally { Directory.Delete(folder, true); }
         }
@@ -666,14 +673,341 @@ namespace Tests
             finally { Directory.Delete(folder, true); }
         }
 
-        public static void CatalogMatchesTheGrid()
+        // ---- Heroes ----
+
+        public static void CatalogHasEveryHero()
         {
-            Check.Equal(122, HeroCatalog.Count);
-            Check.Equal("Abaddon", HeroCatalog.Get(1).Name);
-            Check.Equal("Zeus", HeroCatalog.Get(122).Name);
+            Check.Equal(128, HeroCatalog.All.Count);
             Check.Equal(null, HeroCatalog.Get(0));
-            Check.Equal(null, HeroCatalog.Get(123));
-            Check.Equal(122, Enumerable.Range(1, 122).Select(n => HeroCatalog.Get(n).Name).Distinct().Count());
+            Check.Equal(null, HeroCatalog.Get(129));
+            Check.Equal(128, HeroCatalog.All.Select(h => h.Name).Distinct().Count(), "nombres");
+            Check.Equal(128, HeroCatalog.All.Select(h => h.Key).Distinct().Count(), "nombres internos");
+            Check.True(HeroCatalog.All.Where((h, i) => h.Number != i + 1).Count() == 0, "numerados en orden");
+            Check.Equal("36 34 35 23", string.Join(" ", HeroCatalog.All.GroupBy(h => h.Attribute).OrderBy(g => g.Key).Select(g => g.Count())));
+            Check.Equal("Bex Kez Largo Muerta Primal Beast Ringmaster",
+                string.Join(" ", HeroCatalog.All.Where(h => h.Picture == 0).Select(h => h.Name).OrderBy(n => n)), "sin foto propia");
+            Check.Equal(string.Join(",", Enumerable.Range(1, 122)), string.Join(",", HeroCatalog.All.Where(h => h.Picture > 0).Select(h => h.Picture).OrderBy(p => p)), "cada foto, una vez");
+            // Cuatro bloques de doce columnas y tres filas.
+            Check.True(HeroCatalog.All.GroupBy(h => h.Attribute).All(g => g.Count() <= 36), "caben en la parrilla");
+        }
+
+        public static void HeroesAreFoundByTheirInternalName()
+        {
+            Check.Equal("Zeus", HeroCatalog.Find("npc_dota_hero_zuus").Name);
+            Check.Equal("Shadow Fiend", HeroCatalog.Find("npc_dota_hero_nevermore").Name);
+            Check.Equal("Muerta", HeroCatalog.Find("npc_dota_hero_muerta").Name);
+            foreach (string wrong in new[] { null, "", "zuus", "npc_dota_hero_", "npc_dota_hero_nadie" })
+                Check.Equal(null, HeroCatalog.Find(wrong), "" + wrong);
+        }
+
+        public static void PicturesComeOutOfTheGameFiles()
+        {
+            string dota = TempFolder(), cache = Path.Combine(dota, "cache");
+            try
+            {
+                FakeDota.Create(dota, new byte[] { 1, 2, 3 });
+                string index = Path.Combine(dota, "game", "dota", "pak01_dir.vpk");
+                // El de otra carpeta y el que no es un PNG no cuentan.
+                Check.Equal(FakeDota.Cards.Length, HeroPictures.Extract(index, cache));
+                foreach (string hero in FakeDota.Cards)
+                {
+                    using (var image = System.Drawing.Image.FromFile(Path.Combine(cache, hero + ".png")))
+                        Check.Equal("142x188", image.Width + "x" + image.Height, hero);
+                }
+                string file = Path.Combine(cache, "axe.png");
+                File.WriteAllText(file, "marca");
+                HeroPictures.Extract(index, cache);
+                Check.Equal("marca", File.ReadAllText(file), "si Dota no cambia, no se repite");
+                File.SetLastWriteTimeUtc(index, new DateTime(2027, 1, 1));
+                HeroPictures.Extract(index, cache);
+                Check.True(new FileInfo(file).Length > 100, "tras una actualizacion se sacan otra vez");
+
+                File.WriteAllBytes(index, new byte[40]);
+                string error = null;
+                try { HeroPictures.Extract(index, cache); }
+                catch (InvalidDataException ex) { error = ex.Message; }
+                Check.True(error != null, "un indice roto se nota");
+            }
+            finally { Directory.Delete(dota, true); }
+        }
+
+        // ---- Glifo y buyback del enemigo ----
+
+        public static void EnemyGlyphChargesComeBackOneByOne()
+        {
+            MatchTracker t = NewTracker();
+            Check.Equal(null, Status(t, "glyph", 1000), "con todas las cargas no hay nada que decir");
+            Check.True(t.EnemyGlyph(1000, true), "primer uso");
+            ObjectiveStatus s = Status(t, "glyph", 1010);
+            Check.Equal("1 Waiting 350", s.Count + " " + s.Phase + " " + s.SecondsLeft);
+            Check.True(!s.AtMost, "a los 16:40 ya las tenian todas seguro");
+            t.EnemyGlyph(1100, true);
+            s = Status(t, "glyph", 1100);
+            Check.Equal("0 Chance 260", s.Count + " " + s.Phase + " " + s.SecondsLeft, "la segunda no reinicia la cuenta");
+            Check.Equal("glyph:GlyphOut:0", Alerts(t, 1100));
+            Check.Equal("", Alerts(t, 1101));
+            Check.Equal(ObjectivePhase.Soon, Status(t, "glyph", 1340).Phase);
+            t.Enabled.RemoveWhere(id => id != "glyph");
+            Check.Equal("glyph:GlyphBack:0", Alerts(t, 1361));
+            s = Status(t, "glyph", 1361);
+            Check.Equal("1 Waiting 359", s.Count + " " + s.Phase + " " + s.SecondsLeft);
+            Check.Equal("", Alerts(t, 1720), "de una a dos no se avisa");
+            Check.Equal(null, Status(t, "glyph", 1720));
+        }
+
+        public static void EarlyGlyphIsNotPromised()
+        {
+            MatchTimings timings = MatchTimings.CreateDefault();
+            MatchTracker t = new MatchTracker(timings);
+            t.EnemyGlyph(400, true);
+            Check.Equal("como mucho 1 carga", ObjectiveTexts.Detail(Status(t, "glyph", 400), timings));
+            t.EnemyGlyph(420, true);
+            Check.Equal("sin cargas", ObjectiveTexts.Detail(Status(t, "glyph", 420), timings));
+            t = new MatchTracker(timings) { Since = 2000 };
+            t.EnemyGlyph(2100, true);
+            Check.True(Status(t, "glyph", 2100).AtMost, "al entrar tarde pudo gastarlas antes");
+        }
+
+        public static void EnemyBuybacksAreCountedByPlayer()
+        {
+            MatchTracker t = NewTracker();
+            t.EnemyBuyback(7, 2000, true);
+            t.EnemyBuyback(9, 2100, true);
+            ObjectiveStatus s = Status(t, "buyback", 2100);
+            Check.Equal("2 Chance 380", s.Count + " " + s.Phase + " " + s.SecondsLeft);
+            t.Enabled.RemoveWhere(id => id != "buyback");
+            Check.Equal("buyback:BuybackBack:0", Alerts(t, 2480));
+            Check.Equal("1 100", Status(t, "buyback", 2480).Count + " " + Status(t, "buyback", 2480).SecondsLeft);
+            Check.Equal(null, Status(t, "buyback", 2580));
+            Check.Equal(ObjectivePhase.Chance, Status(t, "buyback", 2100).Phase, "al rebobinar vuelve");
+            Check.Equal(null, Status(t, "buyback", 1990), "y antes de usarlo, no esta");
+        }
+
+        public static void HotkeyAndGameDoNotCountTwice()
+        {
+            MatchTracker t = NewTracker();
+            t.EnemyBuyback(-1, 2005, false);
+            t.EnemyBuyback(-1, 2006, false);
+            Check.Equal(2, Status(t, "buyback", 2010).Count, "a mano, dos pulsaciones son dos enemigos");
+            t.Reset();
+            t.EnemyGlyph(2005, false);
+            t.EnemyGlyph(2002, true);
+            Check.Equal(1, Status(t, "glyph", 2010).Count, "manda la hora del juego");
+            Check.Equal<int?>(352, Status(t, "glyph", 2010).SecondsLeft);
+            Check.True(!t.EnemyGlyph(2011, false), "si el juego ya avisa, el atajo sobra");
+        }
+
+        public static void OnlyTheOtherTeamCounts()
+        {
+            double now = 0;
+            MatchSession session = NewSession(() => now);
+            List<string> seen = new List<string>();
+            session.EnemySeen += (id, clock) => seen.Add(id + "@" + clock);
+            Func<string, int, int, string> generic = (type, player, time) =>
+                "{\"game_time\":" + time + ",\"event_type\":\"generic_event\",\"data\":\"{\\\"type\\\":\\\"" + type + "\\\",\\\"playerid1\\\":" + player + ",\\\"value\\\":0}\"}";
+            session.Apply(GsiSnapshot.Parse(Payload(2272, 2000, "")));
+            string events = generic("CHAT_MESSAGE_GLYPH_USED", 2, 2300) + "," + generic("CHAT_MESSAGE_GLYPH_USED", 3, 2300)
+                + "," + generic("CHAT_MESSAGE_BUYBACK", 4, 2310) + "," + generic("CHAT_MESSAGE_BUYBACK", 5, 2310) + "," + generic("CHAT_MESSAGE_BUYBACK", 8, 2310);
+            for (int i = 0; i < 5; i++)
+                session.Apply(GsiSnapshot.Parse(Payload(2320 + i, 2048 + i, events)));
+            Check.Equal("glyph@2028 buyback@2038 buyback@2038", string.Join(" ", seen), "jugamos con Radiant");
+            Check.Equal(2, Status(session.Tracker, "buyback", session.Clock.Seconds).Count);
+        }
+
+        // ---- Notas y resumen ----
+
+        private static string Phase(string state, int clock, string hero, string stats, string winner = "none")
+        {
+            return Payload(clock + 272, clock, "").Replace("GAME_IN_PROGRESS", state).Replace("npc_dota_hero_invoker", hero)
+                .Replace("\"win_team\":\"none\"", "\"win_team\":\"" + winner + "\"").Replace("\"activity\":\"playing\"", "\"activity\":\"playing\"" + stats);
+        }
+
+        private static string Stats(int lastHits, int gpm)
+        {
+            return ",\"kills\":4,\"deaths\":2,\"assists\":3,\"last_hits\":" + lastHits + ",\"denies\":5,\"gpm\":" + gpm + ",\"xpm\":700";
+        }
+
+        public static void PickingAHeroIsNoticedOncePerMatch()
+        {
+            double now = 0;
+            MatchSession session = NewSession(() => now);
+            List<string> picked = new List<string>();
+            session.HeroPicked += hero => picked.Add(hero.Substring(14));
+            session.Apply(GsiSnapshot.Parse(Phase("HERO_SELECTION", 0, "", "")));
+            Check.Equal(0, picked.Count, "aun no eligio");
+            session.Apply(GsiSnapshot.Parse(Phase("HERO_SELECTION", 0, "npc_dota_hero_axe", "")));
+            session.Apply(GsiSnapshot.Parse(Phase("STRATEGY_TIME", 0, "npc_dota_hero_axe", "")));
+            session.Apply(GsiSnapshot.Parse("{\"auth\":{\"token\":\"clave\"}}"));
+            session.Apply(GsiSnapshot.Parse(Phase("GAME_IN_PROGRESS", 5, "npc_dota_hero_axe", "")));
+            Check.Equal("axe", string.Join(" ", picked));
+            session.Apply(GsiSnapshot.Parse(Phase("HERO_SELECTION", 0, "npc_dota_hero_axe", "").Replace("8612345678", "8612349999")));
+            Check.Equal("axe axe", string.Join(" ", picked), "el mismo heroe en otra partida");
+            Check.Equal("npc_dota_hero_axe", session.Hero);
+        }
+
+        public static void FinishedMatchIsRecordedOnce()
+        {
+            double now = 0;
+            MatchSession session = NewSession(() => now);
+            List<MatchRecord> done = new List<MatchRecord>();
+            session.Recorder.Finished += done.Add;
+            session.Apply(GsiSnapshot.Parse(Phase("GAME_IN_PROGRESS", 599, "npc_dota_hero_axe", Stats(61, 400))));
+            session.Apply(GsiSnapshot.Parse(Phase("GAME_IN_PROGRESS", 600, "npc_dota_hero_axe", Stats(62, 400))));
+            session.Apply(GsiSnapshot.Parse(Phase("GAME_IN_PROGRESS", 602, "npc_dota_hero_axe", Stats(64, 400))));
+            session.Apply(GsiSnapshot.Parse(Phase("POST_GAME", 1800, "npc_dota_hero_axe", Stats(240, 612))));
+            Check.Equal(0, done.Count, "espera a saber quien gano");
+            for (int i = 0; i < 5; i++)
+                session.Apply(GsiSnapshot.Parse(Phase("POST_GAME", 1800, "npc_dota_hero_axe", Stats(240, 612), "radiant")));
+            Check.Equal(1, done.Count);
+            MatchRecord r = done[0];
+            Check.Equal<bool?>(true, r.Won);
+            Check.Equal("1800 240 62 612 8.0 70", r.Duration + " " + r.LastHits + " " + r.LastHitsAt10 + " " + r.GoldPerMinute + " "
+                + r.LastHitsPerMinute().ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " " + (int)Math.Round(100 * r.KillParticipation().Value));
+
+            // El programa se abre ya en el resumen: vale, pero el minuto 10 no se vio.
+            session = NewSession(() => now);
+            session.Recorder.Finished += done.Add;
+            session.Apply(GsiSnapshot.Parse(Phase("POST_GAME", 1800, "npc_dota_hero_axe", Stats(240, 612), "dire")));
+            Check.Equal(2, done.Count);
+            Check.Equal<bool?>(false, done[1].Won);
+            Check.Equal<int?>(null, done[1].LastHitsAt10);
+        }
+
+        private static MatchRecord Record(string id, int gpm, bool turbo = false, int? at10 = 50, bool? won = true)
+        {
+            return new MatchRecord { MatchId = id, EndedAt = "2026-12-25T05:14:25Z", Hero = "npc_dota_hero_axe", Won = won, Turbo = turbo, Duration = 1800,
+                Kills = 4, Deaths = 2, Assists = 3, TeamKills = 10, LastHits = 180, GoldPerMinute = gpm, XpPerMinute = 600, LastHitsAt10 = at10 };
+        }
+
+        public static void HistoryIsKeptAndAveraged()
+        {
+            string folder = TempFolder();
+            try
+            {
+                string notice;
+                MatchHistory h = new MatchHistory(folder, out notice);
+                Check.Equal(null, h.Average(false, null), "sin partidas no hay media");
+                Check.True(h.Add(Record("1", 400, at10: null)), "nueva");
+                Check.True(h.Add(Record("2", 500, won: false)), "nueva");
+                Check.True(!h.Add(Record("2", 999)), "la misma no se repite");
+                h.Add(Record("3", 900, turbo: true));
+                h = new MatchHistory(folder, out notice);
+                Check.Equal(null, notice);
+                Check.Equal("3 2 1", string.Join(" ", h.Records.Select(r => r.MatchId)), "la nueva, primero");
+                Check.Equal<bool?>(false, h.Records[1].Won);
+                Check.Equal<int?>(null, h.Records[2].LastHitsAt10);
+                MatchAverages a = h.Average(false, null);
+                Check.Equal("2 1 450 6 50", a.Count + " " + a.Wins + " " + a.GoldPerMinute + " " + a.LastHitsPerMinute + " " + a.LastHitsAt10, "Turbo va aparte");
+                for (int i = 10; i < 230; i++)
+                    h.Add(Record(i.ToString(), 100));
+                Check.Equal(200, h.Records.Count, "tope");
+                Check.Equal(100.0, h.Average(false, null).GoldPerMinute, "solo las 20 ultimas");
+                File.WriteAllText(Path.Combine(folder, "matches.json"), "{ roto");
+                h = new MatchHistory(folder, out notice);
+                Check.True(notice != null && h.Records.Count == 0, "avisa y empieza de cero");
+                Check.Equal("{ roto", File.ReadAllText(Path.Combine(folder, "matches.json.bad")));
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+
+        public static void SummaryComparesWithTheAverage()
+        {
+            string folder = TempFolder();
+            try
+            {
+                string notice;
+                MatchHistory h = new MatchHistory(folder, out notice);
+                MatchRecord mine = Record("9", 612);
+                Card first = Card.Summary(mine, h.Average(false, mine), "Alt+N");
+                Check.Equal("Victoria · Axe", first.Title);
+                Check.Equal("30:00 · 4/2/3", first.Subtitle);
+                Check.True(first.Lines.All(l => l.Note == "" && l.Better == null), "nada con que comparar");
+                h.Add(Record("1", 500));
+                h.Add(mine);
+                Card card = Card.Summary(mine, h.Average(false, mine), "");
+                Check.Equal("612 media 500 True", card.Lines[0].Value + " " + card.Lines[0].Note + " " + card.Lines[0].Better);
+                Check.Equal<bool?>(null, card.Lines[1].Better, "igual no es mejor ni peor");
+                Check.Equal("Comparado con tu partida anterior.", card.Footer);
+                using (var small = CardRenderer.Render(Card.Notes(HeroCatalog.Get(1), "una linea", "Alt+N"), 1, 600))
+                using (var cut = CardRenderer.Render(Card.Notes(HeroCatalog.Get(1), string.Join("\n", Enumerable.Range(1, 200)), "Alt+N"), 1, 600))
+                    Check.True(small.Height < 140 && cut.Height > 500 && cut.Height <= 600, "unas notas largas se cortan: " + small.Height + " " + cut.Height);
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+
+        // ---- Entrenador de Invoker ----
+
+        private static TrainerStep Type(InvokerTrainer t, string keys)
+        {
+            TrainerStep last = TrainerStep.None;
+            foreach (char key in keys)
+                last = t.Press((InvokerKey)"QWERDF".IndexOf(key));
+            return last;
+        }
+
+        public static void EveryOrbMixIsASpell()
+        {
+            HashSet<InvokerSpell> seen = new HashSet<InvokerSpell>();
+            foreach (char a in "QWE")
+                foreach (char b in "QWE")
+                    foreach (char c in "QWE")
+                        seen.Add(InvokerSpell.From(new[] { a, b, c }));
+            Check.Equal(10, seen.Count);
+            Check.Equal("Tornado", InvokerSpell.From("WQW").Name);
+            Check.Equal("Deafening Blast", InvokerSpell.From("EWQ").Name);
+        }
+
+        public static void TrainerSlotsWorkLikeInvoker()
+        {
+            double now = 0;
+            InvokerTrainer t = new InvokerTrainer(() => now, new Random(1));
+            t.StartCombo(InvokerCombo.All.First(c => c.Id == "tornado-emp"));
+            Type(t, "QWWR");
+            Check.Equal("Tornado", t.Slot1.Name);
+            Type(t, "WWWR");
+            Check.Equal("EMP Tornado", t.Slot1.Name + " " + t.Slot2.Name);
+            Type(t, "R");
+            Check.Equal("EMP Tornado", t.Slot1.Name + " " + t.Slot2.Name, "invocar el mismo no cambia nada");
+            Type(t, "QWWR");
+            Check.Equal("Tornado EMP", t.Slot1.Name + " " + t.Slot2.Name, "se cambian de sitio");
+            Check.Equal("QWW", string.Concat(t.Orbs));
+        }
+
+        public static void TrainerTimesTheComboAndCountsMistakes()
+        {
+            double now = 50;
+            InvokerTrainer t = new InvokerTrainer(() => now, new Random(1));
+            t.StartCombo(InvokerCombo.All.First(c => c.Id == "tornado-emp"));
+            now = 60;
+            Check.Equal(0.0, t.Seconds, "aun no empezo");
+            Check.Equal(TrainerStep.Wrong, Type(t, "D"), "la ranura esta vacia");
+            Check.Equal(TrainerStep.None, Type(t, "WWWRQWWR"));
+            now = 63;
+            Check.Equal(TrainerStep.Wrong, Type(t, "F"), "toca Tornado, no EMP");
+            Check.Equal(TrainerStep.Right, Type(t, "D"));
+            Check.Equal(TrainerStep.Done, Type(t, "F"));
+            now = 99;
+            Check.Equal("3 2 True", t.Seconds + " " + t.Errors + " " + t.Finished);
+            Check.Equal(TrainerStep.None, Type(t, "D"), "acabado, no cuenta mas");
+            t.Restart();
+            Check.Equal("0 0 False", t.Seconds + " " + t.Errors + " " + t.Finished);
+        }
+
+        public static void SeriesNeverRepeatsASpellInARow()
+        {
+            double now = 0;
+            for (int seed = 0; seed < 50; seed++)
+            {
+                InvokerTrainer t = new InvokerTrainer(() => now, new Random(seed));
+                Check.Equal(10, t.Targets.Count);
+                for (int i = 1; i < 10; i++)
+                    Check.True(t.Targets[i] != t.Targets[i - 1], "dos iguales seguidos");
+                TrainerStep last = TrainerStep.None;
+                foreach (InvokerSpell spell in t.Targets.ToArray())
+                    last = Type(t, spell.Orbs + "R");
+                Check.Equal(TrainerStep.Done, last);
+                Check.Equal(0, t.Errors);
+            }
         }
 
         // ---- Ayudas ----

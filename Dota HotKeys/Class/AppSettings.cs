@@ -19,6 +19,9 @@ namespace Dota_HotKeys.Class
         public const string OverlayKey = "Overlay";
         public const string WindowKey = "Window";
         public const string ClockKey = "Clock";
+        public const string GlyphKey = "Glyph";
+        public const string BuybackKey = "Buyback";
+        public const string CardKey = "Card";
 
         /// <summary>Teclas de Dota: Keys1..Keys41, mas Keys42..Keys46 para los combos.</summary>
         public Dictionary<string, string> Keys { get; set; }
@@ -48,6 +51,12 @@ namespace Dota_HotKeys.Class
         public string Turbo { get; set; }
         /// <summary>Notas del jugador para cada heroe.</summary>
         public Dictionary<string, string> HeroNotes { get; set; }
+        /// <summary>Ensenar las notas encima del juego al elegir heroe.</summary>
+        public bool NotesOnPick { get; set; }
+        /// <summary>Ensenar el resumen encima del juego al acabar.</summary>
+        public bool SummaryAtEnd { get; set; }
+        /// <summary>Entrenador de Invoker: mejor tiempo de cada ejercicio, en milisegundos.</summary>
+        public Dictionary<string, int> TrainerBest { get; set; }
         public bool Sound { get; set; }
         public bool Voice { get; set; }
 
@@ -68,6 +77,9 @@ namespace Dota_HotKeys.Class
             Keys = new Dictionary<string, string>();
             AppKeys = new Dictionary<string, string>();
             HeroNotes = new Dictionary<string, string>();
+            TrainerBest = new Dictionary<string, int>();
+            NotesOnPick = true;
+            SummaryAtEnd = true;
             Language = "";
             Turbo = "auto";
             MacrosEnabled = true;
@@ -117,7 +129,11 @@ namespace Dota_HotKeys.Class
                 { RoshanKey, "Alt+H" },
                 { TormentorKey, "Alt+J" },
                 { OverlayKey, "Alt+K" },
-                { ClockKey, "" }
+                { ClockKey, "" },
+                { CardKey, "Alt+N" },
+                // El juego ya avisa de estos dos: solo hacen falta sin conexion.
+                { GlyphKey, "" },
+                { BuybackKey, "" }
             };
         }
 
@@ -166,9 +182,7 @@ namespace Dota_HotKeys.Class
                 }
                 catch (Exception ex)
                 {
-                    // No se pisa: el usuario puede querer recuperarlo.
-                    string backup = path + ".bad";
-                    File.Copy(path, backup, true);
+                    string backup = SafeFile.KeepAside(path);
                     notice = Txt.Get("settings.json no se pudo leer (" + ex.Message + "). Copia en " + backup,
                                      "settings.json could not be read (" + ex.Message + "). Copy at " + backup);
                 }
@@ -210,6 +224,7 @@ namespace Dota_HotKeys.Class
             if (Turbo != "on" && Turbo != "off")
                 Turbo = "auto";
             HeroNotes = HeroNotes ?? new Dictionary<string, string>();
+            TrainerBest = TrainerBest ?? new Dictionary<string, int>();
             WarnSeconds = Math.Max(5, Math.Min(120, WarnSeconds));
             StackWarnSeconds = Math.Max(3, Math.Min(30, StackWarnSeconds));
             OverlayX = Clamp(OverlayX, 0, 1);
@@ -221,7 +236,7 @@ namespace Dota_HotKeys.Class
         /// <summary>Enciende los objetivos que no existian cuando se guardaron los ajustes.</summary>
         private void FillObjectives()
         {
-            string[] all = { "roshan", "tormentor", "power", "water", "bounty", "wisdom", "lotus", "siege", "stack" };
+            string[] all = { "roshan", "tormentor", "power", "water", "bounty", "wisdom", "lotus", "siege", "stack", "glyph", "buyback" };
             // La 2.0 no guardaba esta lista: tenia los siete primeros.
             List<string> known = KnownObjectives ?? new List<string>(all).GetRange(0, 7);
             if (Objectives == null)
@@ -252,14 +267,7 @@ namespace Dota_HotKeys.Class
 
         public void Save()
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-            // Se escribe aparte y luego se cambia: un corte de luz no deja el archivo a medias.
-            string temp = FilePath + ".tmp";
-            File.WriteAllText(temp, new JavaScriptSerializer().Serialize(this));
-            if (File.Exists(FilePath))
-                File.Replace(temp, FilePath, null);
-            else
-                File.Move(temp, FilePath);
+            SafeFile.Write(FilePath, new JavaScriptSerializer().Serialize(this));
         }
 
         private void ImportLegacy(string file)

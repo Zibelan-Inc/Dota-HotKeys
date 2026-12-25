@@ -3,6 +3,9 @@
   "DayLength": 300,
   "RoshanFirstMove": 900,
   "RoshanTopByDay": true,
+  "GlyphCharges": 2,
+  "GlyphRecharge": 360,
+  "BuybackCooldown": 480,
   "Normal": {
     "RoshanRespawnMin": 480,
     "RoshanRespawnMax": 660,

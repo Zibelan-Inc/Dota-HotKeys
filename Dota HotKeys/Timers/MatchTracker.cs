@@ -16,6 +16,8 @@ namespace Dota_HotKeys.Timers
         Up,
         /// <summary>Es el momento justo de hacerlo (stackear).</summary>
         Now,
+        /// <summary>El enemigo no puede usarlo: buen momento para atacar.</summary>
+        Chance,
         /// <summary>Se empezo a mirar a mitad de partida: pudo morir antes.</summary>
         Unknown
     }
@@ -33,6 +35,10 @@ namespace Dota_HotKeys.Timers
         public int? AegisLeft { get; set; }
         /// <summary>Solo Roshan y el Tormentor: si toca arriba (true) o abajo (false).</summary>
         public bool? Top { get; set; }
+        /// <summary>Glifo: cargas que le quedan al enemigo. Buyback: enemigos que no lo tienen.</summary>
+        public int Count { get; set; }
+        /// <summary>Solo el glifo: la cuenta es lo maximo que pueden tener.</summary>
+        public bool AtMost { get; set; }
     }
 
     public enum AlertKind
@@ -40,7 +46,10 @@ namespace Dota_HotKeys.Timers
         Soon,
         RoshanMaybe,
         RoshanUp,
-        AegisEnding
+        AegisEnding,
+        GlyphOut,
+        GlyphBack,
+        BuybackBack
     }
 
     public sealed class ObjectiveAlert
@@ -72,6 +81,7 @@ namespace Dota_HotKeys.Timers
         private readonly List<int> _roshanDeaths = new List<int>();
         private readonly List<int> _tormentorDeaths = new List<int>();
         private MatchTimings _timings;
+        private readonly EnemyTracker _enemy = new EnemyTracker();
         private int? _aegisPickedAt;
         private int _lastClock;
         // La ultima muerte la apunto el jugador con el atajo, no el juego.
@@ -85,7 +95,7 @@ namespace Dota_HotKeys.Timers
             _timings = timings;
             WarnSeconds = 30;
             StackWarnSeconds = 10;
-            Enabled = new HashSet<string> { Roshan, Tormentor };
+            Enabled = new HashSet<string> { Roshan, Tormentor, EnemyTracker.Glyph, EnemyTracker.Buyback };
             foreach (ScheduledObjective o in timings.Objectives)
                 Enabled.Add(o.Id);
         }
@@ -118,6 +128,7 @@ namespace Dota_HotKeys.Timers
             _roshanDeaths.Clear();
             _tormentorDeaths.Clear();
             _aegisPickedAt = null;
+            _enemy.Reset();
             Since = 0;
         }
 
@@ -129,6 +140,7 @@ namespace Dota_HotKeys.Timers
             for (int i = 0; i < _tormentorDeaths.Count; i++)
                 _tormentorDeaths[i] += seconds;
             _aegisPickedAt += seconds;
+            _enemy.Shift(seconds);
             Since += seconds;
         }
 
@@ -182,6 +194,18 @@ namespace Dota_HotKeys.Timers
             return AddDeath(_tormentorDeaths, clock, Bosses.TormentorRespawn, fromGame, ref _tormentorByHand);
         }
 
+        /// <summary>El otro equipo uso el glifo. Falso si ya estaba apuntado.</summary>
+        public bool EnemyGlyph(int clock, bool fromGame)
+        {
+            return _enemy.GlyphUsed(clock, fromGame);
+        }
+
+        /// <summary>Un enemigo hizo buyback. Falso si ya estaba apuntado.</summary>
+        public bool EnemyBuyback(int player, int clock, bool fromGame)
+        {
+            return _enemy.BoughtBack(player, clock, fromGame);
+        }
+
         /// <summary>Deshace la ultima muerte apuntada (por si se pulso sin querer).</summary>
         public bool UndoRoshan()
         {
@@ -233,6 +257,7 @@ namespace Dota_HotKeys.Timers
             _lastClock = clock;
             _roshanDeaths.RemoveAll(t => t > clock);
             _tormentorDeaths.RemoveAll(t => t > clock);
+            _enemy.DropFuture(clock);
             if (_aegisPickedAt > clock)
                 _aegisPickedAt = null;
         }
@@ -267,6 +292,7 @@ namespace Dota_HotKeys.Timers
                     row.Phase = ObjectivePhase.Now;
                 rows.Add(row);
             }
+            rows.AddRange(_enemy.Statuses(clock, Since, WarnSeconds, _timings).Where(s => Enabled.Contains(s.Id)));
             return rows;
         }
 
@@ -372,6 +398,9 @@ namespace Dota_HotKeys.Timers
                 Moment(alerts, Roshan, AlertKind.RoshanMaybe, death + min, clock, 0);
                 Moment(alerts, Roshan, AlertKind.RoshanUp, death + max, clock, 0);
             }
+
+            foreach (KeyValuePair<AlertKind, int> moment in _enemy.Moments(clock, _timings))
+                Moment(alerts, moment.Key == AlertKind.BuybackBack ? EnemyTracker.Buyback : EnemyTracker.Glyph, moment.Key, moment.Value, clock, 0);
             return alerts;
         }
 

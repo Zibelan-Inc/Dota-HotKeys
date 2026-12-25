@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using System.Text;
+using Dota_HotKeys.Class;
+using Dota_HotKeys.Timers;
+
+namespace Dota_HotKeys.Overlay
+{
+    /// <summary>Una linea de la tarjeta: "Oro por minuto   612   media 540".</summary>
+    public sealed class CardLine
+    {
+        public string Label;
+        public string Value;
+        public string Note;
+        /// <summary>Mejor (true) o peor (false) que la media; null si no se compara.</summary>
+        public bool? Better;
+    }
+
+    /// <summary>Tarjeta con texto que se ensena un rato encima del juego.</summary>
+    public sealed class Card
+    {
+        public string Title;
+        public string Subtitle;
+        public Color Accent = Color.FromArgb(100, 88, 255);
+        /// <summary>Texto libre; puede ser largo.</summary>
+        public string Body;
+        public List<CardLine> Lines = new List<CardLine>();
+        public string Footer;
+
+        /// <summary>Dos tarjetas con la misma huella se pintan igual.</summary>
+        public string Fingerprint
+        {
+            get
+            {
+                StringBuilder s = new StringBuilder();
+                s.Append(Title).Append('\n').Append(Subtitle).Append('\n').Append(Body).Append('\n').Append(Footer);
+                foreach (CardLine line in Lines)
+                    s.Append('\n').Append(line.Label).Append('|').Append(line.Value).Append('|').Append(line.Note);
+                return s.ToString();
+            }
+        }
+
+        public static Card Notes(HeroInfo hero, string notes, string key)
+        {
+            return new Card
+            {
+                Title = hero.Name,
+                Body = string.IsNullOrWhiteSpace(notes)
+                    ? Txt.Get("Sin notas todavía. Escríbelas en la página del héroe.", "No notes yet. Write them on the hero page.")
+                    : notes.Trim(),
+                Footer = CloseHint(key)
+            };
+        }
+
+        /// <param name="average">Media de las partidas anteriores del mismo modo, o null.</param>
+        public static Card Summary(MatchRecord r, MatchAverages average, string key)
+        {
+            HeroInfo hero = HeroCatalog.Find(r.Hero);
+            string name = hero == null ? "" : " · " + hero.Name;
+            string result = r.Won == null ? Txt.Get("Fin de la partida", "Match over")
+                : r.Won.Value ? Txt.Get("Victoria", "Victory") : Txt.Get("Derrota", "Defeat");
+            Card card = new Card
+            {
+                Title = result + name,
+                Subtitle = GameClock.Format(r.Duration) + (r.Turbo ? " · Turbo" : "") + " · " + r.Kills + "/" + r.Deaths + "/" + r.Assists,
+                Accent = r.Won == null ? Color.FromArgb(100, 88, 255) : r.Won.Value ? Color.FromArgb(42, 171, 160) : Color.FromArgb(225, 74, 62)
+            };
+            card.Add(Txt.Get("Oro por minuto", "Gold per minute"), r.GoldPerMinute, average == null ? (double?)null : average.GoldPerMinute, "0");
+            card.Add(Txt.Get("Last hits por minuto", "Last hits per minute"), r.LastHitsPerMinute(), average == null ? (double?)null : average.LastHitsPerMinute, "0.0");
+            if (r.LastHitsAt10.HasValue)
+                card.Add(Txt.Get("Last hits al 10:00", "Last hits at 10:00"), r.LastHitsAt10.Value, average == null ? null : average.LastHitsAt10, "0");
+            card.Add(Txt.Get("Experiencia por minuto", "Experience per minute"), r.XpPerMinute, average == null ? (double?)null : average.XpPerMinute, "0");
+            if (r.KillParticipation().HasValue)
+                card.Add(Txt.Get("Muertes en las que estuviste", "Kill participation"), r.KillParticipation().Value * 100,
+                    average == null ? null : average.KillParticipation * 100, "0", " %");
+            card.Footer = (average == null
+                ? Txt.Get("Primera partida guardada: la próxima se compara con esta.", "First match saved: the next one is compared with it.")
+                : average.Count == 1
+                    ? Txt.Get("Comparado con tu partida anterior.", "Compared with your previous match.")
+                    : Txt.Get("Comparado con tus " + average.Count + " partidas anteriores.", "Compared with your last " + average.Count + " matches."))
+                + (string.IsNullOrEmpty(key) ? "" : " " + CloseHint(key));
+            return card;
+        }
+
+        private void Add(string label, double value, double? average, string format, string unit = "")
+        {
+            // Se compara lo que se lee: 6,04 y 6,01 son el mismo 6,0.
+            string mine = value.ToString(format), usual = average.HasValue ? average.Value.ToString(format) : null;
+            Lines.Add(new CardLine
+            {
+                Label = label,
+                Value = mine + unit,
+                Note = usual == null ? "" : Txt.Get("media ", "avg ") + usual + unit,
+                Better = usual == null || usual == mine ? (bool?)null : value > average.Value
+            });
+        }
+
+        private static string CloseHint(string key)
+        {
+            return string.IsNullOrEmpty(key) ? "" : Txt.Get(key + " la quita.", key + " hides it.");
+        }
+    }
+
+    /// <summary>Pinta la tarjeta en una imagen transparente.</summary>
+    public static class CardRenderer
+    {
+        private const float Width = 330, Padding = 16, LineHeight = 25;
+        private static readonly Color Good = Color.FromArgb(68, 200, 186), Bad = Color.FromArgb(255, 128, 104);
+
+        /// <param name="maxHeight">En pixeles: un texto mas largo se corta con puntos suspensivos.</param>
+        public static Bitmap Render(Card card, float scale, int maxHeight)
+        {
+            using (Font title = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (Font body = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (Font value = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (Font small = new Font("Segoe UI", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (StringFormat wrap = new StringFormat { Trimming = StringTrimming.EllipsisWord })
+            using (StringFormat single = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter, LineAlignment = StringAlignment.Center })
+            using (StringFormat right = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+            {
+                float inner = Width - 2 * Padding;
+                bool hasSubtitle = !string.IsNullOrEmpty(card.Subtitle);
+                float head = 12 + 24 + (hasSubtitle ? 20 : 0) + 8;
+                float footer = 0, text = 0;
+                using (Bitmap probe = new Bitmap(1, 1))
+                using (Graphics g = Graphics.FromImage(probe))
+                {
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    if (!string.IsNullOrEmpty(card.Footer))
+                        footer = 8 + (float)Math.Ceiling(g.MeasureString(card.Footer, small, (int)inner, wrap).Height);
+                    if (!string.IsNullOrEmpty(card.Body))
+                    {
+                        float room = maxHeight / scale - head - footer - card.Lines.Count * LineHeight - 12;
+                        float line = body.GetHeight(g);
+                        // Lineas enteras: media linea se veria cortada.
+                        room = Math.Max(line, (float)Math.Floor(room / line) * line);
+                        text = Math.Min(room, (float)Math.Ceiling(g.MeasureString(card.Body, body, (int)inner, wrap).Height));
+                    }
+                }
+                float height = head + text + card.Lines.Count * LineHeight + footer + 12;
+
+                Bitmap bitmap = new Bitmap((int)Math.Ceiling(Width * scale), (int)Math.Ceiling(height * scale), PixelFormat.Format32bppArgb);
+                using (Graphics g = Graphics.FromImage(bitmap))
+                using (GraphicsPath box = OverlayRenderer.Rounded(new RectangleF(0, 0, Width, height), 8))
+                using (SolidBrush back = new SolidBrush(OverlayRenderer.Back))
+                using (SolidBrush accent = new SolidBrush(card.Accent))
+                using (SolidBrush white = new SolidBrush(Color.White))
+                using (SolidBrush muted = new SolidBrush(OverlayRenderer.Muted))
+                using (SolidBrush good = new SolidBrush(Good))
+                using (SolidBrush bad = new SolidBrush(Bad))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    g.ScaleTransform(scale, scale);
+                    g.FillPath(back, box);
+                    Region previous = g.Clip;
+                    g.SetClip(box, CombineMode.Intersect);
+                    g.FillRectangle(accent, 0, 0, Width, 4);
+                    g.Clip = previous;
+
+                    float y = 12;
+                    g.DrawString(card.Title, title, white, new RectangleF(Padding, y, inner, 24), single);
+                    y += 24;
+                    if (hasSubtitle)
+                    {
+                        g.DrawString(card.Subtitle, body, muted, new RectangleF(Padding, y, inner, 20), single);
+                        y += 20;
+                    }
+                    y += 8;
+                    if (text > 0)
+                    {
+                        g.DrawString(card.Body, body, white, new RectangleF(Padding, y, inner, text + 1), wrap);
+                        y += text;
+                    }
+                    foreach (CardLine line in card.Lines)
+                    {
+                        g.DrawString(line.Label, body, white, new RectangleF(Padding, y, 190, LineHeight), single);
+                        g.DrawString(line.Value, value, white, new RectangleF(Padding, y, 230, LineHeight), right);
+                        g.DrawString(line.Note, small, line.Better == null ? muted : line.Better.Value ? good : bad, new RectangleF(Padding, y, inner, LineHeight), right);
+                        y += LineHeight;
+                    }
+                    if (footer > 0)
+                        g.DrawString(card.Footer, small, muted, new RectangleF(Padding, y + 8, inner, footer), wrap);
+                }
+                return bitmap;
+            }
+        }
+    }
+}

@@ -38,11 +38,14 @@
     <ApplicationIcon>Dota Launcher.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Bunifu_UI_v1.5.3">
-      <HintPath>..\libs\Bunifu_UI_v1.5.3.dll</HintPath>
-    </Reference>
     <Reference Include="Guna.UI2">
       <HintPath>..\libs\Guna.UI2.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.Core">
+      <HintPath>..\libs\Microsoft.Web.WebView2.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.WinForms">
+      <HintPath>..\libs\Microsoft.Web.WebView2.WinForms.dll</HintPath>
     </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
@@ -58,26 +61,56 @@
     <Compile Include="Class\AppSettings.cs" />
     <Compile Include="Class\Confi.cs" />
     <Compile Include="Class\HeroCatalog.cs" />
+    <Compile Include="Class\HeroPictures.cs" />
     <Compile Include="Class\HotkeyManager.cs" />
     <Compile Include="Class\HotkeyText.cs" />
     <Compile Include="Class\MacroRunner.cs" />
+    <Compile Include="Class\MatchHistory.cs" />
+    <Compile Include="Class\SafeFile.cs" />
     <Compile Include="Class\Speaker.cs" />
     <Compile Include="Class\Txt.cs" />
     <Compile Include="Class\Voice.cs" />
+    <Compile Include="Class\VpkReader.cs" />
+    <Compile Include="Overlay\Card.cs" />
+    <Compile Include="Overlay\CardWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Overlay\DotaWindow.cs" />
+    <Compile Include="Overlay\LayeredWindow.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Overlay\NativeMethods.cs" />
     <Compile Include="Overlay\ObjectiveTexts.cs" />
     <Compile Include="Overlay\OverlayRenderer.cs" />
     <Compile Include="Overlay\OverlayWindow.cs" />
+    <Compile Include="Timers\EnemyTracker.cs" />
     <Compile Include="Timers\GameClock.cs" />
     <Compile Include="Timers\GsiInstaller.cs" />
     <Compile Include="Timers\GsiServer.cs" />
     <Compile Include="Timers\GsiSnapshot.cs" />
+    <Compile Include="Timers\MatchRecorder.cs" />
     <Compile Include="Timers\MatchSession.cs" />
     <Compile Include="Timers\MatchTimings.cs" />
     <Compile Include="Timers\MatchTracker.cs" />
+    <Compile Include="Trainer\InvokerSpells.cs" />
+    <Compile Include="Trainer\InvokerTrainer.cs" />
+    <Compile Include="frm\HeroMovie.cs" />
+    <Compile Include="frm\HeroPainter.cs" />
+    <Compile Include="frm\HeroPortrait.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="frm\KeyCapture.cs" />
     <Compile Include="frm\KeyPage.cs" />
+    <Compile Include="frm\LogoEmbers.cs" />
+    <Compile Include="frm\MatchesPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="frm\TrainerCanvas.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\TrainerPage.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="frm\TimersPage.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -102,9 +135,6 @@
     </Compile>
     <Compile Include="frm\Heroes.cs">
       <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="frm\Heroes.Designer.cs">
-      <DependentUpon>Heroes.cs</DependentUpon>
     </Compile>
     <Compile Include="frm\Log.cs">
       <SubType>UserControl</SubType>
@@ -131,9 +161,6 @@
     </EmbeddedResource>
     <EmbeddedResource Include="frm\frmSettings.resx">
       <DependentUpon>frmSettings.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="frm\Heroes.resx">
-      <DependentUpon>Heroes.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="frm\Settings1.resx">
       <DependentUpon>Settings1.cs</DependentUpon>
@@ -187,6 +214,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\M3.png" />
+    <None Include="Resources\M4.png" />
+    <None Include="Resources\M5.png" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\1.png" />
@@ -582,6 +611,18 @@
     <None Include="Resources\icon_roshan.png" />
     <Content Include="Dota Launcher.ico" />
     <Content Include="timings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\libs\x64\WebView2Loader.dll">
+      <Link>x64\WebView2Loader.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\libs\x86\WebView2Loader.dll">
+      <Link>x86\WebView2Loader.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\libs\WebView2-LICENSE.txt">
+      <Link>WebView2-LICENSE.txt</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Sound\*.wav">

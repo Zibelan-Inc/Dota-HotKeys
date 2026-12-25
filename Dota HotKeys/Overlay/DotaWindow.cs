@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Windows.Forms;
 
 namespace Dota_HotKeys.Overlay
 {
@@ -25,8 +26,14 @@ namespace Dota_HotKeys.Overlay
             return _checkedIsDota;
         }
 
+        /// <summary>Zona de juego o, si no se ve Dota, la pantalla principal.</summary>
+        public Rectangle AreaOrScreen()
+        {
+            return Area() ?? Screen.PrimaryScreen.Bounds;
+        }
+
         /// <summary>Zona de juego en pixeles, o null si no hay ventana de Dota a la vista.</summary>
-        public Rectangle? Area()
+        private Rectangle? Area()
         {
             if (_dota == IntPtr.Zero || !NativeMethods.IsWindow(_dota) || NativeMethods.IsIconic(_dota))
                 return null;

@@ -20,18 +20,28 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="FakeDota.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="..\Dota HotKeys\Trainer\*.cs" />
     <Compile Include="..\Dota HotKeys\Timers\*.cs" />
+    <Compile Include="..\Dota HotKeys\Overlay\Card.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\ObjectiveTexts.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\OverlayRenderer.cs" />
     <Compile Include="..\Dota HotKeys\Class\AppLog.cs" />
     <Compile Include="..\Dota HotKeys\Class\AppSettings.cs" />
     <Compile Include="..\Dota HotKeys\Class\Confi.cs" />
     <Compile Include="..\Dota HotKeys\Class\HeroCatalog.cs" />
+    <Compile Include="..\Dota HotKeys\Class\HeroPictures.cs" />
     <Compile Include="..\Dota HotKeys\Class\HotkeyManager.cs" />
     <Compile Include="..\Dota HotKeys\Class\HotkeyText.cs" />
     <Compile Include="..\Dota HotKeys\Class\MacroRunner.cs" />
+    <Compile Include="..\Dota HotKeys\Class\MatchHistory.cs" />
+    <Compile Include="..\Dota HotKeys\Class\SafeFile.cs" />
     <Compile Include="..\Dota HotKeys\Class\Txt.cs" />
+    <Compile Include="..\Dota HotKeys\Class\VpkReader.cs" />
+    <Content Include="Data\heroe.webm">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="Data\Settings.dat">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

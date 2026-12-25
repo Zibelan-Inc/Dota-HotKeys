@@ -137,8 +137,10 @@ namespace Dota_HotKeys.frm
             List<string> ids = new List<string> { MatchTracker.Roshan, MatchTracker.Tormentor };
             foreach (ScheduledObjective o in _core.Timings.Objectives)
                 ids.Add(o.Id);
+            ids.Add(EnemyTracker.Glyph);
+            ids.Add(EnemyTracker.Buyback);
 
-            int y = 50;
+            int y = 48;
             foreach (string item in ids)
             {
                 string id = item;
@@ -152,17 +154,19 @@ namespace Dota_HotKeys.frm
                 Controls.Add(icon);
                 Ui.Label(this, ObjectiveTexts.Name(id, _core.Timings), x + 74, y + 5, 9f, Color.White, false);
                 _times[id] = Ui.Label(this, "", x + 222, y + 4, 9.75f, Color.White, true);
-                Ui.Toggle(this, x + 288, y + 4, _core.Settings.AlwaysVisible.Contains(id), on => SetMember(_core.Settings.AlwaysVisible, id, on));
-                y += 30;
+                // El buyback solo tiene fila cuando a alguien le falta: no hay nada que elegir.
+                if (id != EnemyTracker.Buyback)
+                    Ui.Toggle(this, x + 288, y + 4, _core.Settings.AlwaysVisible.Contains(id), on => SetMember(_core.Settings.AlwaysVisible, id, on));
+                y += 26;
             }
 
             SecondsRow(x, y + 8, Txt.Get("Avisar", "Warn"), 5, 120, 5, _core.Settings.WarnSeconds, value => _core.Settings.WarnSeconds = value);
-            NumericUpDown stack = SecondsRow(x, y + 36, "Stack", 3, 30, 1, _core.Settings.StackWarnSeconds, value => _core.Settings.StackWarnSeconds = value);
+            NumericUpDown stack = SecondsRow(x, y + 34, "Stack", 3, 30, 1, _core.Settings.StackWarnSeconds, value => _core.Settings.StackWarnSeconds = value);
             _tips.SetToolTip(stack, Txt.Get("Lo que tardas en llegar al campamento.", "How long you need to reach the camp."));
 
-            Ui.Label(this, "Turbo", x, y + 69, 9f, Color.White, false);
-            _turbo = Ui.Button(this, TurboText(), x + 52, y + 65, 110, NextTurbo);
-            Ui.Label(this, Txt.Get("Tiempos del parche ", "Timings for patch ") + _core.Timings.Patch, x + 174, y + 70, 8.25f, Ui.Muted, false);
+            Ui.Label(this, "Turbo", x, y + 66, 9f, Color.White, false);
+            _turbo = Ui.Button(this, TurboText(), x + 52, y + 62, 110, NextTurbo);
+            Ui.Label(this, Txt.Get("Tiempos del parche ", "Timings for patch ") + _core.Timings.Patch, x + 174, y + 67, 8.25f, Ui.Muted, false);
         }
 
         /// <summary>"Avisar [30] segundos antes".</summary>
@@ -240,10 +244,13 @@ namespace Dota_HotKeys.frm
             Ui.Heading(this, Txt.Get("ATAJOS", "HOTKEYS"), x, 192);
             int y = 214;
             KeyRow(x, y, Txt.Get("Roshan muerto", "Roshan killed"), AppSettings.RoshanKey);
-            KeyRow(x, y + 30, Txt.Get("Tormentor muerto", "Tormentor killed"), AppSettings.TormentorKey);
-            KeyRow(x, y + 60, Txt.Get("Ver u ocultar el aviso", "Show or hide overlay"), AppSettings.OverlayKey);
-            KeyRow(x, y + 90, Txt.Get("Reloj a 0:00", "Clock to 0:00"), AppSettings.ClockKey);
-            KeyRow(x, y + 120, Txt.Get("Ver u ocultar el programa", "Show or hide this window"), AppSettings.WindowKey);
+            KeyRow(x, y + 29, Txt.Get("Tormentor muerto", "Tormentor killed"), AppSettings.TormentorKey);
+            KeyRow(x, y + 58, Txt.Get("Glifo enemigo usado", "Enemy glyph used"), AppSettings.GlyphKey);
+            KeyRow(x, y + 87, Txt.Get("Buyback de un enemigo", "Enemy buyback"), AppSettings.BuybackKey);
+            KeyRow(x, y + 116, Txt.Get("Ver u ocultar el aviso", "Show or hide overlay"), AppSettings.OverlayKey);
+            KeyRow(x, y + 145, Txt.Get("Notas del héroe en el juego", "Hero notes in game"), AppSettings.CardKey);
+            KeyRow(x, y + 174, Txt.Get("Reloj a 0:00", "Clock to 0:00"), AppSettings.ClockKey);
+            KeyRow(x, y + 203, Txt.Get("Ver u ocultar el programa", "Show or hide this window"), AppSettings.WindowKey);
         }
 
         private new void Resize(double step)
@@ -270,11 +277,11 @@ namespace Dota_HotKeys.frm
 
         private void BuildConnection()
         {
-            Ui.Heading(this, Txt.Get("CONEXIÓN CON DOTA", "DOTA CONNECTION"), 40, 424);
-            _connect = Ui.Button(this, "", 40, 448, 228, Connect);
-            _connection = Ui.Label(this, "", 320, 424, 9f, Ui.Muted, false);
+            Ui.Heading(this, Txt.Get("CONEXIÓN CON DOTA", "DOTA CONNECTION"), 40, 458);
+            _connect = Ui.Button(this, "", 40, 482, 228, Connect);
+            _connection = Ui.Label(this, "", 320, 462, 9f, Ui.Muted, false);
             _connection.MaximumSize = new Size(560, 0);
-            Ui.Button(this, Txt.Get("Copiar opción", "Copy option"), 886, 448, 110, CopyOption);
+            Ui.Button(this, Txt.Get("Copiar opción", "Copy option"), 886, 482, 110, CopyOption);
         }
 
         private void RefreshConnection()
@@ -311,6 +318,7 @@ namespace Dota_HotKeys.frm
                     if (dota == null)
                         return;
                     s.DotaFolder = dota;
+                    _core.RefreshPictures();
                 }
                 if (GsiInstaller.IsInstalled(dota, s.GsiPort, s.GsiToken))
                 {

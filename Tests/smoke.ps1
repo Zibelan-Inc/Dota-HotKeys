@@ -1,7 +1,7 @@
 ﻿# Abre el programa de verdad, recorre sus pestanas y le manda una partida falsa
 # como lo haria Dota. Deja capturas en -Out y falla si el programa se cierra o
 # apunta algun error en su registro.
-param([string]$Exe, [string]$Out)
+param([string]$Exe, [string]$Out, [string]$Tests)
 $ErrorActionPreference = 'Stop'
 
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
@@ -22,9 +22,13 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "Resolucion: $_" }
 
 $folder = Join-Path $env:APPDATA 'Dota HotKeys'
-Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
+$local = Join-Path $env:LOCALAPPDATA 'Dota HotKeys'
+Remove-Item $folder, $local -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $folder | Out-Null
-'{"Language":"es","GsiToken":"prueba","OverlayOnlyInDota":false}' | Set-Content (Join-Path $folder 'settings.json') -Encoding ascii
+$dota = Join-Path $env:TEMP 'dota-falso'
+& $Tests --dota-falso $dota
+@{ Language = 'es'; GsiToken = 'prueba'; OverlayOnlyInDota = $false; DotaFolder = $dota; HeroNotes = @{ Muerta = 'Comprar dos ramas.' } } |
+    ConvertTo-Json | Set-Content (Join-Path $folder 'settings.json') -Encoding ascii
 
 function Shot([string]$name) {
     $size = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -35,17 +39,35 @@ function Shot([string]$name) {
     $g.Dispose(); $image.Dispose()
 }
 
-# Trozo de pantalla donde sale el aviso: su esquina de abajo a la izquierda esta al 0.5 % y al 72 %.
-function Overlay() {
-    $size = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
-    $image = New-Object System.Drawing.Bitmap 230, 160
+# Colores de una rejilla de puntos dentro de un trozo de pantalla.
+function Pixels([int]$left, [int]$top, [int]$width, [int]$height) {
+    $image = New-Object System.Drawing.Bitmap $width, $height
     $g = [System.Drawing.Graphics]::FromImage($image)
-    $g.CopyFromScreen([int]($size.Width * 0.005), ([int]($size.Height * 0.72) - 160), 0, 0, $image.Size)
+    $g.CopyFromScreen($left, $top, 0, 0, $image.Size)
     $g.Dispose()
     $pixels = @()
-    for ($x = 5; $x -lt 210; $x += 12) { for ($y = 4; $y -lt 156; $y += 8) { $pixels += $image.GetPixel($x, $y).ToArgb() } }
+    for ($x = 5; $x -lt $width - 4; $x += 12) { for ($y = 4; $y -lt $height - 3; $y += 8) { $pixels += $image.GetPixel($x, $y).ToArgb() } }
     $image.Dispose()
     return $pixels
+}
+
+# Trozo donde sale el aviso: su esquina de abajo a la izquierda esta al 0.5 % y al 72 %.
+function Overlay() {
+    $size = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+    return Pixels ([int]($size.Width * 0.005)) ([int]($size.Height * 0.72) - 160) 215 160
+}
+
+# Trozo donde salen las notas y el resumen: arriba a la derecha.
+function Card() {
+    $size = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+    return Pixels ([int]($size.Width * 0.99) - 200) ([int]($size.Height * 0.1) + 8) 190 70
+}
+
+# Trozo de la ventana del programa.
+function Inside([int]$x, [int]$y, [int]$width, [int]$height) {
+    $r = New-Object Win+Rect
+    [Win]::GetWindowRect($script:window, [ref]$r) | Out-Null
+    return Pixels ($r.L + $x) ($r.T + $y) $width $height
 }
 
 function Different($a, $b) {
@@ -54,11 +76,15 @@ function Different($a, $b) {
     return [int](100 * $n / $a.Count)
 }
 
-function Click([int]$x, [int]$y) {
+function Point([int]$x, [int]$y) {
     $r = New-Object Win+Rect
     [Win]::GetWindowRect($script:window, [ref]$r) | Out-Null
     [Win]::SetCursorPos($r.L + $x, $r.T + $y) | Out-Null
     Start-Sleep -Milliseconds 200
+}
+
+function Click([int]$x, [int]$y) {
+    Point $x $y
     [Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
     [Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
     Start-Sleep -Milliseconds 1200
@@ -70,14 +96,21 @@ function Keys([byte[]]$codes) {
     Start-Sleep -Milliseconds 800
 }
 
-function Send([int]$clock, [string]$events) {
+function Send([int]$clock, [string]$events, [string]$state = 'GAME_IN_PROGRESS', [string]$winner = 'none') {
     $gold = [int]($clock * 1.5)
     $body = '{"map":{"matchid":"8600000001","game_time":' + ($clock + 270) + ',"clock_time":' + $clock +
-        ',"game_state":"DOTA_GAMERULES_STATE_GAME_IN_PROGRESS","paused":false,"customgamename":""},' +
-        '"player":{"team_name":"radiant","activity":"playing","gold_from_income":' + $gold + '},' +
+        ',"game_state":"DOTA_GAMERULES_STATE_' + $state + '","paused":false,"customgamename":"","win_team":"' + $winner +
+        '","radiant_score":31,"dire_score":22},' +
+        '"player":{"team_name":"radiant","activity":"playing","gold_from_income":' + $gold +
+        ',"kills":9,"deaths":3,"assists":12,"last_hits":' + [int]($clock / 8) + ',"denies":4,"gpm":588,"xpm":655},' +
+        '"hero":{"name":"npc_dota_hero_muerta"},' +
         '"events":[' + $events + '],"auth":{"token":"prueba"}}'
     Invoke-WebRequest 'http://localhost:47010/' -Method Post -Body $body -UseBasicParsing | Out-Null
     Start-Sleep -Milliseconds 700
+}
+
+function Generic([string]$type, [int]$player, [int]$clock) {
+    return '{"game_time":' + ($clock + 270) + ',"event_type":"generic_event","data":"{\"type\":\"' + $type + '\",\"playerid1\":' + $player + '}"}'
 }
 
 $app = Start-Process $Exe -PassThru
@@ -88,11 +121,37 @@ $script:window = $app.MainWindowHandle
 Start-Sleep 3
 Shot '1-heroes'
 
-Click 70 160; Shot '2-heroe'
+# Al pasar por encima de Axe sale su carta, y el video la tapa y se mueve.
+Point 88 126; Start-Sleep 1; Shot '1b-carta'
+for ($i = 0; $i -lt 20; $i++) {
+    Start-Sleep -Milliseconds 700
+    $one = Inside 20 65 136 180
+    Start-Sleep -Milliseconds 400
+    $moved = Different $one (Inside 20 65 136 180)
+    if ($moved -ge 3) { break }
+}
+Shot '1c-carta-en-movimiento'
+Write-Host "Foto animada: se mueve el $moved % de la carta, tras $i intentos."
+
+Click 88 126; Start-Sleep 2; Shot '2-heroe'
+$one = Inside 456 147 130 180
+Start-Sleep -Milliseconds 500
+$page = Different $one (Inside 456 147 130 180)
+Write-Host "Pagina del heroe: se mueve el $page % de la foto."
 Click 451 20; Shot '3-timers'
 
 $before = Overlay
+$empty = Card
+Send 0 '' 'HERO_SELECTION'
+Start-Sleep 1
+Shot '3b-notas'
+$notes = Different $empty (Card)
+Write-Host "Notas al elegir heroe: cambia el $notes % de su zona."
+if ($notes -lt 60) { throw 'Las notas no se ven al elegir heroe.' }
 Send 0 ''
+Keys 0x12, 0x4E   # Alt+N: quitar las notas
+$notes = Different $empty (Card)
+if ($notes -gt 10) { throw "Alt+N no quita las notas ($notes %)." }
 Send 1100 ''
 Send 1101 '{"game_time":1370,"event_type":"roshan_killed","killed_by_team":"dire","killer_player_id":6}'
 Send 1172 ''
@@ -110,6 +169,25 @@ Shot '5-atajos'
 
 Send 1590 ''
 Shot '6-roshan-puede-estar'
+
+Send 1600 ((Generic 'CHAT_MESSAGE_GLYPH_USED' 3 1598) + ',' + (Generic 'CHAT_MESSAGE_GLYPH_USED' 2 1599) + ',' + (Generic 'CHAT_MESSAGE_BUYBACK' 7 1599))
+Shot '6b-glifo-y-buyback'
+
+Send 2400 '' 'POST_GAME' 'radiant'
+Start-Sleep 1
+Shot '6c-resumen'
+$summary = Different $empty (Card)
+Write-Host "Resumen al acabar: cambia el $summary % de su zona."
+if ($summary -lt 60) { throw 'El resumen no se ve.' }
+
+Click 542 20; Shot '6d-partidas'
+Click 630 20; Start-Sleep 1
+$still = Inside 310 210 540 230
+Keys 0x51; Keys 0x57; Keys 0x57; Keys 0x52   # Q W W R: invoca Tornado
+Shot '6e-entrenador'
+$orbs = Different $still (Inside 310 210 540 230)
+Write-Host "Entrenador: cambia el $orbs % al invocar."
+if ($orbs -lt 2) { throw 'El entrenador no atiende a las teclas.' }
 
 Click 25 20; Start-Sleep 2; Shot '7-ajustes'
 $app.Refresh()
@@ -129,4 +207,11 @@ if ($text -notmatch 'Tormentor muerto \(con el atajo\)') { throw 'El atajo del T
 if ($text -notmatch 'Runa de poder, runa de recompensa y catapulta en \d+ segundos') { throw 'No junto los avisos de los 20:00.' }
 if ($text -notmatch 'Prepara el stack') { throw 'No aviso para stackear.' }
 if ($text -match 'Roshan muerto \(con el atajo\)') { throw 'Conto dos veces a Roshan.' }
+if (([regex]::Matches($text, 'El enemigo us. el glifo')).Count -ne 1) { throw 'No conto bien el glifo enemigo.' }
+if ($text -notmatch 'Buyback de un enemigo') { throw 'No conto el buyback.' }
+if ($text -notmatch 'Victoria . Muerta') { throw 'No guardo la partida.' }
+if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"GoldPerMinute":588') { throw 'La partida no esta en matches.json.' }
+if ($text -notmatch 'sacadas de Dota: 3, con v.deo: 3') { throw 'No saco las fotos del juego.' }
+if ($text -match 'falta WebView2') { Write-Host 'AVISO: aqui no hay WebView2; las fotos animadas quedan sin probar.' }
+elseif ($moved -lt 3 -or $page -lt 3) { throw "Las fotos no se mueven (carta $moved %, pagina $page %)." }
 Write-Host 'Todo bien.'

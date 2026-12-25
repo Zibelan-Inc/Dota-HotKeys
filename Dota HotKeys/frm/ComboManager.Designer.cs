@@ -202,7 +202,7 @@ namespace Dota_HotKeys.frm
             this.uI_LabelMaterial3.BackColor = System.Drawing.Color.Transparent;
             this.uI_LabelMaterial3.Font = new System.Drawing.Font("Verdana", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.uI_LabelMaterial3.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(115)))), ((int)(((byte)(122)))), ((int)(((byte)(124)))));
-            this.uI_LabelMaterial3.Location = new System.Drawing.Point(622, 122);
+            this.uI_LabelMaterial3.Location = new System.Drawing.Point(622, 128);
             this.uI_LabelMaterial3.Name = "uI_LabelMaterial3";
             this.uI_LabelMaterial3.Size = new System.Drawing.Size(96, 13);
             this.uI_LabelMaterial3.TabIndex = 21;
@@ -215,7 +215,7 @@ namespace Dota_HotKeys.frm
             this.AutoDeliveryToggle.CheckedState.InnerBorderColor = System.Drawing.Color.White;
             this.AutoDeliveryToggle.CheckedState.InnerColor = System.Drawing.Color.White;
             this.AutoDeliveryToggle.CheckedState.Parent = this.AutoDeliveryToggle;
-            this.AutoDeliveryToggle.Location = new System.Drawing.Point(580, 118);
+            this.AutoDeliveryToggle.Location = new System.Drawing.Point(580, 124);
             this.AutoDeliveryToggle.Name = "AutoDeliveryToggle";
             this.AutoDeliveryToggle.ShadowDecoration.Parent = this.AutoDeliveryToggle;
             this.AutoDeliveryToggle.Size = new System.Drawing.Size(35, 20);

@@ -31,8 +31,8 @@ namespace Dota_HotKeys.Overlay
     {
         private const float RowWidth = 218, RowHeight = 38, Gap = 4, Radius = 7;
 
-        private static readonly Color Back = Color.FromArgb(222, 31, 32, 35);
-        private static readonly Color Muted = Color.FromArgb(175, 180, 186);
+        internal static readonly Color Back = Color.FromArgb(222, 31, 32, 35);
+        internal static readonly Color Muted = Color.FromArgb(175, 180, 186);
 
         public static Color PhaseColor(ObjectivePhase phase)
         {
@@ -41,6 +41,7 @@ namespace Dota_HotKeys.Overlay
                 case ObjectivePhase.Soon: return Color.FromArgb(255, 193, 64);
                 case ObjectivePhase.Maybe: return Color.FromArgb(255, 122, 69);
                 case ObjectivePhase.Up:
+                case ObjectivePhase.Chance:
                 case ObjectivePhase.Now: return Color.FromArgb(42, 171, 160);
                 default: return Color.FromArgb(100, 88, 255);
             }
@@ -211,6 +212,38 @@ namespace Dota_HotKeys.Overlay
                             Color.FromArgb(132 - 32 * i, 214 - 38 * i, 110 - 22 * i));
                     }
                     break;
+                case EnemyTracker.Glyph:
+                    // Un escudo con una torre dentro.
+                    using (SolidBrush shield = new SolidBrush(Color.FromArgb(88, 176, 214)))
+                    using (SolidBrush tower = new SolidBrush(Color.FromArgb(24, 46, 62)))
+                    using (GraphicsPath shape = new GraphicsPath())
+                    {
+                        float cx = r.X + r.Width / 2;
+                        shape.AddLine(r.X + r.Width * 0.1f, r.Y + r.Height * 0.08f, r.Right - r.Width * 0.1f, r.Y + r.Height * 0.08f);
+                        shape.AddBezier(r.Right - r.Width * 0.1f, r.Y + r.Height * 0.08f, r.Right - r.Width * 0.08f, r.Y + r.Height * 0.62f,
+                            cx + r.Width * 0.2f, r.Bottom - r.Height * 0.12f, cx, r.Bottom);
+                        shape.AddBezier(cx, r.Bottom, cx - r.Width * 0.2f, r.Bottom - r.Height * 0.12f,
+                            r.X + r.Width * 0.08f, r.Y + r.Height * 0.62f, r.X + r.Width * 0.1f, r.Y + r.Height * 0.08f);
+                        shape.CloseFigure();
+                        g.FillPath(shield, shape);
+                        g.FillRectangle(tower, r.X + r.Width * 0.38f, r.Y + r.Height * 0.36f, r.Width * 0.24f, r.Height * 0.4f);
+                        for (int i = 0; i < 3; i++)
+                            g.FillRectangle(tower, r.X + r.Width * (0.3f + 0.155f * i), r.Y + r.Height * 0.22f, r.Width * 0.09f, r.Height * 0.16f);
+                    }
+                    break;
+                case EnemyTracker.Buyback:
+                    // Una moneda con una flecha de vuelta.
+                    using (SolidBrush coin = new SolidBrush(Color.FromArgb(240, 190, 72)))
+                    using (Pen arrow = new Pen(Color.FromArgb(84, 56, 12), r.Width * 0.1f))
+                    {
+                        g.FillEllipse(coin, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+                        RectangleF turn = new RectangleF(r.X + r.Width * 0.28f, r.Y + r.Height * 0.28f, r.Width * 0.44f, r.Height * 0.44f);
+                        g.DrawArc(arrow, turn, -20, 270);
+                        float tx = turn.X + turn.Width * 0.08f, ty = turn.Y + turn.Height * 0.1f;
+                        Fill(g, new[] { new PointF(tx - r.Width * 0.06f, ty - r.Height * 0.1f), new PointF(tx + r.Width * 0.26f, ty - r.Height * 0.1f),
+                            new PointF(tx + r.Width * 0.06f, ty + r.Height * 0.2f) }, Color.FromArgb(84, 56, 12));
+                    }
+                    break;
                 default:
                     using (SolidBrush dot = new SolidBrush(Muted))
                         g.FillEllipse(dot, r.X + 6, r.Y + 6, r.Width - 12, r.Height - 12);
@@ -244,7 +277,7 @@ namespace Dota_HotKeys.Overlay
             return points;
         }
 
-        private static GraphicsPath Rounded(RectangleF r, float radius)
+        internal static GraphicsPath Rounded(RectangleF r, float radius)
         {
             float d = radius * 2;
             GraphicsPath path = new GraphicsPath();

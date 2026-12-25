@@ -123,10 +123,19 @@ namespace Dota_HotKeys.Timers
         public int RoshanFirstMove { get; set; }
         /// <summary>De dia (y al empezar) Roshan esta en la guarida de arriba. El Tormentor, en la otra.</summary>
         public bool RoshanTopByDay { get; set; }
+        /// <summary>Glifo: cuantas cargas caben y cuanto tarda en volver cada una.</summary>
+        public int GlyphCharges { get; set; }
+        public int GlyphRecharge { get; set; }
+        /// <summary>Tiempo sin poder repetir el buyback.</summary>
+        public int BuybackCooldown { get; set; }
         public List<ScheduledObjective> Objectives { get; set; }
 
         public MatchTimings()
         {
+            // Un timings.json de la 2.1 no los trae: se quedan estos.
+            GlyphCharges = 2;
+            GlyphRecharge = 6 * 60;
+            BuybackCooldown = 8 * 60;
             Objectives = new List<ScheduledObjective>();
         }
 
@@ -179,6 +188,8 @@ namespace Dota_HotKeys.Timers
                 return bosses;
             if (DayLength <= 0)
                 return "DayLength";
+            if (GlyphCharges <= 0 || GlyphRecharge <= 0 || BuybackCooldown <= 0)
+                return "GlyphCharges / GlyphRecharge / BuybackCooldown";
             if (Objectives == null)
                 return "Objectives";
             HashSet<string> ids = new HashSet<string>();
