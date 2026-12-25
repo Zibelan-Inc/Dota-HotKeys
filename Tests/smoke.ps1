@@ -73,6 +73,20 @@ function Inside([int]$x, [int]$y, [int]$width, [int]$height) {
     return Pixels ($r.L + $x) ($r.T + $y) $width $height
 }
 
+# Cuanto azul hay en la casilla de una pestana: la elegida esta encendida.
+function Lit([int]$x) {
+    $blue = 0
+    $pixels = Inside ($x - 30) 2 60 34
+    foreach ($p in $pixels) { $blue += $p -band 255 }
+    return [int]($blue / $pixels.Count)
+}
+
+function Fail([string]$shot, [string]$message) {
+    Shot $shot
+    Get-Content (Join-Path $folder 'log.txt') -Encoding UTF8 | Write-Host
+    throw $message
+}
+
 function Different($a, $b) {
     $n = 0
     for ($i = 0; $i -lt $a.Count; $i++) { if ($a[$i] -ne $b[$i]) { $n++ } }
@@ -237,10 +251,13 @@ Keys 0x12, 0x24
 Start-Sleep 1
 [Win]::SetForegroundWindow($window) | Out-Null
 Shot '6h-draft'
+$light = "TRAINER $(Lit 616), DRAFT $(Lit 706)"
+Write-Host "Luz de las pestanas: $light."
+if ((Lit 706) -le (Lit 616)) { Fail 'no-draft' 'No se puso en DRAFT al empezar la seleccion.' }
 Click 962 575   # Descargar
 $saved = Join-Path $local 'matchups.json'
 for ($i = 0; $i -lt 60 -and -not (Test-Path $saved); $i++) { Start-Sleep 1 }
-if (-not (Test-Path $saved)) { Shot 'no-descarga'; throw 'No descargo los datos de heroes.' }
+if (-not (Test-Path $saved)) { Fail 'no-descarga' 'No descargo los datos de heroes.' }
 Write-Host "Datos de heroes: descargados en $i segundos."
 Point 700 590
 $still = Inside 648 100 366 440

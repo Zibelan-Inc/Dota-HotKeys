@@ -22,6 +22,8 @@ namespace Dota_HotKeys.Draft
         private readonly SynchronizationContext _ui;
         private readonly ManualResetEvent _closing = new ManualResetEvent(false);
         private bool _tried;
+        /// <summary>Lo que ya se usa de una descarga a medias.</summary>
+        private MatchupTable _unsaved;
 
         /// <summary>Crear en el hilo de la ventana.</summary>
         public MatchupStore(string path, string service, SynchronizationContext ui)
@@ -89,22 +91,33 @@ namespace Dota_HotKeys.Draft
         {
             Busy = false;
             Problem = problem;
-            // Entera, o casi, sustituye a la vieja aunque este mes haya menos partidas.
-            if (table.Matches > 0 && (problem == null || table.Matches >= Enough || Better(table)))
+            _unsaved = null;
+            // Entera, sustituye a la vieja aunque este mes haya menos partidas.
+            if (table.Matches > 0 && (problem == null || Better(table)))
             {
                 Table = table;
                 AppLog.Add(Txt.Get("Datos de héroes: " + table.Matches + " partidas de OpenDota", "Hero data: " + table.Matches + " matches from OpenDota"));
-                try { table.Save(_path); }
-                catch (Exception ex) { AppLog.Error(Txt.Get("guardar los datos de héroes", "saving hero data"), ex); }
+                Save(table);
             }
             if (problem != null)
                 AppLog.Add(Txt.Get("Datos de héroes: ", "Hero data: ") + problem);
             Notify();
         }
 
+        private void Save(MatchupTable table)
+        {
+            try { table.Save(_path); }
+            catch (Exception ex) { AppLog.Error(Txt.Get("guardar los datos de héroes", "saving hero data"), ex); }
+        }
+
+        /// <summary>
+        /// Una descarga a medias solo sustituye a lo que hay si trae mas partidas, o las
+        /// suficientes cuando lo que hay es de hace mas de un mes: quiza de otro parche.
+        /// </summary>
         private bool Better(MatchupTable table)
         {
-            return Table == null || table.Matches >= Table.Matches;
+            return Table == null || table.Matches >= Table.Matches
+                || (table.Matches >= Enough && table.TakenAt - Table.TakenAt > TimeSpan.FromDays(MatchupDownload.Days));
         }
 
         /// <summary>Lo que va llegando ya se usa, si no hay nada mejor.</summary>
@@ -112,7 +125,7 @@ namespace Dota_HotKeys.Draft
         {
             Counted = soFar.Matches;
             if (Better(soFar))
-                Table = soFar;
+                Table = _unsaved = soFar;
             Notify();
         }
 
@@ -168,6 +181,8 @@ namespace Dota_HotKeys.Draft
         {
             // El hilo no se espera: si esta a media peticion, muere con el programa.
             _closing.Set();
+            if (_unsaved != null)
+                Save(_unsaved);
         }
     }
 }

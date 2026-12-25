@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using Dota_HotKeys.Class;
 using Dota_HotKeys.frm;
+using Dota_HotKeys.Overlay;
 using Dota_HotKeys.Properties;
 using Guna.UI2.WinForms;
 
@@ -86,10 +87,19 @@ namespace Dota_HotKeys
             }
         }
 
+        /// <summary>
+        /// Se esta usando la ventana o la de ajustes. Los avisos que van encima del juego
+        /// tambien son ventanas del programa, y al esconder esta Windows puede activar uno.
+        /// </summary>
+        private static bool InUse
+        {
+            get { return ActiveForm != null && !(ActiveForm is LayeredWindow); }
+        }
+
         /// <summary>Al empezar la seleccion de heroes, la pagina que ayuda a elegir.</summary>
         private void ShowDraft()
         {
-            if (ActiveForm == null)
+            if (!InUse)
                 OpenTab(buttonDraft);
         }
 
@@ -99,7 +109,7 @@ namespace Dota_HotKeys
         /// </summary>
         private void ShowPickedHero(HeroInfo hero)
         {
-            if (ActiveForm != null)
+            if (InUse)
                 return;
             OpenTab(buttonHeroes);
             ShowPage(new ComboManager(hero.Number));

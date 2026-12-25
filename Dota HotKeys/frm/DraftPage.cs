@@ -145,7 +145,7 @@ namespace Dota_HotKeys.frm
             if (store.Busy)
                 state = Txt.Get("Contando partidas en OpenDota: ", "Counting matches at OpenDota: ") + store.Counted.ToString("N0");
             else if (store.Problem != null)
-                state = store.Problem;
+                state = store.Problem + (store.Table == null ? "" : Txt.Get(". Hay ", ". There are ") + store.Table.Matches.ToString("N0") + Txt.Get(" partidas.", " matches."));
             _state.Text = state;
             RefreshList();
         }

@@ -106,7 +106,10 @@ namespace Dota_HotKeys.Draft
                 {
                     // Tres tramos sin nada, cada vez mas largos: ya son partidas de hace mas de un mes.
                     if (++empty == 3)
+                    {
+                        high = 0;
                         break;
+                    }
                     width = Math.Min(Widest, width * 4);
                     continue;
                 }
@@ -120,6 +123,8 @@ namespace Dota_HotKeys.Draft
             }
             if (Table.Matches == 0)
                 throw new Stop(Txt.Get("OpenDota no tiene partidas de este mes", "OpenDota has no matches for this month"));
+            if (Table.Matches < Target && high > 0)
+                throw new Stop(Txt.Get("OpenDota va lento: solo se contó una parte", "OpenDota is slow: only some matches were counted"));
         }
 
         /// <summary>

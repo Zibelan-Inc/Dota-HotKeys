@@ -1246,7 +1246,7 @@ namespace Tests
         {
             FakeOpenDota fake = new FakeOpenDota { Slowest = 100000 };
             MatchupDownload download = Download(fake);
-            Check.Equal(null, download.Problem);
+            Check.Equal("OpenDota va lento: solo se contó una parte", download.Problem);
             Check.Equal(true, download.Table.Matches > 10000 && fake.Windows.All(w => w <= 100000), "partidas " + download.Table.Matches);
             Check.Equal(true, fake.Windows.Count < MatchupDownload.MostQueries, "no pasa del limite de consultas");
 
@@ -1298,6 +1298,47 @@ namespace Tests
             download.Run(DateTime.UtcNow, () => seen++);
             Check.Equal(3, seen);
             Check.Equal(true, download.Problem != null && download.Table.Matches > 20000, "partidas " + download.Table.Matches);
+        }
+
+        /// <summary>Un sitio donde guardar los datos, contra un servicio que nadie atiende.</summary>
+        private static MatchupStore Store(string path, out Action<string, object> call)
+        {
+            MatchupStore store = new MatchupStore(path, "http://localhost:1/", new SynchronizationContext());
+            call = (method, table) => typeof(MatchupStore).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(store, method == "Finish" ? new[] { table, "a medias" } : new[] { table });
+            return store;
+        }
+
+        public static void HalfDownloadsDoNotReplaceBetterData()
+        {
+            string folder = TempFolder();
+            string path = Path.Combine(folder, "matchups.json");
+            try
+            {
+                MatchupTable big = Download(new FakeOpenDota()).Table;
+                MatchupTable small = Download(new FakeOpenDota { Month = 4000000 }).Table;
+                big.TakenAt = small.TakenAt.AddDays(-8);
+                big.Save(path);
+                Action<string, object> call;
+                MatchupStore store = Store(path, out call);
+                call("Finish", small);
+                Check.Equal(big.Matches, store.Table.Matches, "sigue la buena");
+                Check.Equal(big.Matches, MatchupTable.Load(path).Matches, "y en el disco");
+
+                big.TakenAt = small.TakenAt.AddDays(-40);
+                big.Save(path);
+                store = Store(path, out call);
+                call("Finish", small);
+                Check.Equal(small.Matches, MatchupTable.Load(path).Matches, "la buena era de hace mas de un mes");
+
+                // Cerrar el programa a media descarga no pierde lo que ya se veia.
+                File.Delete(path);
+                store = Store(path, out call);
+                call("Progress", small);
+                store.Dispose();
+                Check.Equal(small.Matches, MatchupTable.Load(path).Matches);
+            }
+            finally { Directory.Delete(folder, true); }
         }
 
         public static void AdvantageFindsTheTruth()
