@@ -35,12 +35,12 @@ function Shot([string]$name) {
     $g.Dispose(); $image.Dispose()
 }
 
-# Trozo de pantalla donde sale el aviso (0.5 % desde la izquierda, 72 % desde arriba).
+# Trozo de pantalla donde sale el aviso: su esquina de abajo a la izquierda esta al 0.5 % y al 72 %.
 function Overlay() {
     $size = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
     $image = New-Object System.Drawing.Bitmap 230, 160
     $g = [System.Drawing.Graphics]::FromImage($image)
-    $g.CopyFromScreen([int]($size.Width * 0.005), [int]($size.Height * 0.72), 0, 0, $image.Size)
+    $g.CopyFromScreen([int]($size.Width * 0.005), ([int]($size.Height * 0.72) - 160), 0, 0, $image.Size)
     $g.Dispose()
     $pixels = @()
     for ($x = 5; $x -lt 210; $x += 12) { for ($y = 4; $y -lt 156; $y += 8) { $pixels += $image.GetPixel($x, $y).ToArgb() } }
