@@ -6,6 +6,7 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Formatters.Binary;
 using System.Web.Script.Serialization;
 using Dota_HotKeys.Draft;
+using Dota_HotKeys.Timers;
 
 namespace Dota_HotKeys.Class
 {
@@ -24,6 +25,7 @@ namespace Dota_HotKeys.Class
         public const string BuybackKey = "Buyback";
         public const string CardKey = "Card";
         public const string MissingKey = "Missing";
+        public const string AutoRole = "auto";
 
         /// <summary>Teclas de Dota: Keys1..Keys41, mas Keys42..Keys46 para los combos.</summary>
         public Dictionary<string, string> Keys { get; set; }
@@ -51,6 +53,8 @@ namespace Dota_HotKeys.Class
         public int StackWarnSeconds { get; set; }
         /// <summary>"auto", "on" u "off".</summary>
         public string Turbo { get; set; }
+        /// <summary>De que juega: "auto", "all" o una posicion (carry, mid, offlane, support).</summary>
+        public string Role { get; set; }
         /// <summary>Notas del jugador para cada heroe.</summary>
         public Dictionary<string, string> HeroNotes { get; set; }
         /// <summary>Ensenar las notas encima del juego al elegir heroe.</summary>
@@ -97,6 +101,7 @@ namespace Dota_HotKeys.Class
             SummaryAtEnd = true;
             Language = "";
             Turbo = "auto";
+            Role = AutoRole;
             MacrosEnabled = true;
             GsiEnabled = true;
             GsiPort = 47010;
@@ -240,9 +245,13 @@ namespace Dota_HotKeys.Class
                 GsiToken = Guid.NewGuid().ToString("N");
             if (GsiPort < 1024 || GsiPort > 65535)
                 GsiPort = 47010;
-            FillObjectives();
             if (AlwaysVisible == null)
-                AlwaysVisible = new List<string> { "roshan", "tormentor", "power" };
+                AlwaysVisible = new List<string> { "roshan", "tormentor", "power", OwnWatch.Buyback };
+            else if (KnownObjectives == null || !KnownObjectives.Contains(OwnWatch.Buyback))
+                AlwaysVisible.Add(OwnWatch.Buyback);
+            FillObjectives();
+            if (Positions.Parse(Role) == Position.None)
+                Role = AutoRole;
             Language = Language ?? "";
             if (string.IsNullOrEmpty(MatchupService))
                 MatchupService = MatchupDownload.Service;
@@ -261,7 +270,7 @@ namespace Dota_HotKeys.Class
         /// <summary>Enciende los objetivos que no existian cuando se guardaron los ajustes.</summary>
         private void FillObjectives()
         {
-            string[] all = { "roshan", "tormentor", "power", "water", "bounty", "wisdom", "lotus", "siege", "stack", "glyph", "buyback" };
+            string[] all = { "roshan", "tormentor", "power", "water", "bounty", "wisdom", "lotus", "siege", "stack", "glyph", "buyback", OwnWatch.Buyback, OwnWatch.Teleport };
             // La 2.0 no guardaba esta lista: tenia los siete primeros.
             List<string> known = KnownObjectives ?? new List<string>(all).GetRange(0, 7);
             if (Objectives == null)

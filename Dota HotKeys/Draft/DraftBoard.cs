@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dota_HotKeys.Class;
+using Dota_HotKeys.Timers;
 
 namespace Dota_HotKeys.Draft
 {
@@ -92,11 +93,11 @@ namespace Dota_HotKeys.Draft
     public static class DraftAdvisor
     {
         /// <summary>Los que aun se pueden elegir, del mejor al peor contra los rivales marcados.</summary>
-        /// <param name="role">Solo los de ese papel; None para todos.</param>
-        public static List<Suggestion> Rank(MatchupTable table, DraftBoard board, HeroRole role)
+        /// <param name="position">Solo los que se juegan ahi; None para todos.</param>
+        public static List<Suggestion> Rank(MatchupTable table, DraftBoard board, Position position)
         {
             return HeroCatalog.All
-                .Where(h => board.IsFree(h) && (role == HeroRole.None || (h.Roles & role) != 0))
+                .Where(h => board.IsFree(h) && (position == Position.None || (h.Positions & position) != 0))
                 .Select(h =>
                 {
                     double[] against = board.Enemies.Select(e => 100 * table.Advantage(h, e)).ToArray();

@@ -35,10 +35,19 @@ namespace Dota_HotKeys.Timers
         public int? AegisLeft { get; set; }
         /// <summary>Solo Roshan y el Tormentor: si toca arriba (true) o abajo (false).</summary>
         public bool? Top { get; set; }
-        /// <summary>Glifo: cargas que le quedan al enemigo. Buyback: enemigos que no lo tienen.</summary>
+        /// <summary>
+        /// Glifo: cargas que le quedan al enemigo. Buyback: enemigos que no lo tienen. El del
+        /// jugador: oro que le falta. TP: segundos que lleva sin el.
+        /// </summary>
         public int Count { get; set; }
         /// <summary>Solo el glifo: la cuenta es lo maximo que pueden tener.</summary>
         public bool AtMost { get; set; }
+        /// <summary>Solo el TP: esta comprado, en el alijo.</summary>
+        public bool Stash { get; set; }
+        /// <summary>No urge: solo se ve si el jugador lo quiere siempre a la vista.</summary>
+        public bool Quiet { get; set; }
+        /// <summary>No es del rol del jugador: ni se ve ni se dice.</summary>
+        public bool OffRole { get; set; }
     }
 
     public enum AlertKind
@@ -49,7 +58,10 @@ namespace Dota_HotKeys.Timers
         AegisEnding,
         GlyphOut,
         GlyphBack,
-        BuybackBack
+        BuybackBack,
+        NoBuybackGold,
+        NoTeleport,
+        TeleportInStash
     }
 
     public sealed class ObjectiveAlert
@@ -95,6 +107,7 @@ namespace Dota_HotKeys.Timers
             _timings = timings;
             WarnSeconds = 30;
             StackWarnSeconds = 10;
+            Roles = Position.Any;
             Enabled = new HashSet<string> { Roshan, Tormentor, EnemyTracker.Glyph, EnemyTracker.Buyback };
             foreach (ScheduledObjective o in timings.Objectives)
                 Enabled.Add(o.Id);
@@ -105,6 +118,8 @@ namespace Dota_HotKeys.Timers
         /// <summary>Segundos de antelacion para llegar al campamento.</summary>
         public int StackWarnSeconds { get; set; }
         public bool Turbo { get; set; }
+        /// <summary>El rol del jugador, o los que puede ser: solo se avisa de lo que les toca.</summary>
+        public Position Roles { get; set; }
         /// <summary>Hora desde la que se sigue la partida; lo anterior no se sabe.</summary>
         public int Since { get; set; }
         /// <summary>Hora a la que volvieron los datos tras el ultimo corte. Null si no hubo.</summary>
@@ -293,6 +308,7 @@ namespace Dota_HotKeys.Timers
                 ObjectiveStatus row = Countdown(o.Id, at.Value, clock);
                 if (o.Stay > 0 && at.Value <= clock)
                     row.Phase = ObjectivePhase.Now;
+                row.OffRole = !o.IsFor(Roles, at.Value);
                 rows.Add(row);
             }
             rows.AddRange(_enemy.Statuses(clock, BackSince ?? Since, WarnSeconds, _timings).Where(s => Enabled.Contains(s.Id)));
@@ -382,7 +398,8 @@ namespace Dota_HotKeys.Timers
                 int? next = o.NextSpawn(clock + 1, Turbo);
                 while (next.HasValue && next.Value - clock <= WarnFor(o.Id))
                 {
-                    Before(alerts, o.Id, next.Value, clock);
+                    if (o.IsFor(Roles, next.Value))
+                        Before(alerts, o.Id, next.Value, clock);
                     next = o.NextSpawn(next.Value + 1, Turbo);
                 }
             }

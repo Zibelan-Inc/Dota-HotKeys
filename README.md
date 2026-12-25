@@ -1,6 +1,6 @@
 # Dota HotKeys
 
-Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. También ayuda a elegir héroe contra el rival, enseña tus notas al elegir héroe, resume cada partida, trae un entrenador para los héroes difíciles y tiene los macros de siempre, que se pueden apagar.
+Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. Solo avisa de lo que toca a tu rol. También ayuda a elegir héroe contra el rival, enseña tus notas al elegir héroe, resume cada partida, trae un entrenador para los héroes difíciles y tiene los macros de siempre, que se pueden apagar.
 
 ![Aviso en pantalla con Roshan, el Tormentor y dos runas](docs/aviso.png)
 
@@ -20,6 +20,8 @@ Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormen
 | Stackear campamentos | Cada minuto desde el 1:53: los campamentos grandes al segundo 53, los medianos al 54 y los pequeños al 55. |
 | Glifo enemigo | Dos cargas, y cada una tarda 6 minutos en volver. |
 | Buyback enemigo | Vuelve a los 8 minutos de usarlo. |
+| Tu buyback | Desde el 30:00: listo, cuánto oro te falta o cuándo vuelve. |
+| Tu TP | Desde el 10:00, si llevas un minuto sin él. |
 
 El aviso para stackear sale 10 segundos antes, para que te dé tiempo a llegar. Los segundos se cambian en TIMERS, y ahí también se apaga. Lo que sale a la vez se dice en una sola frase.
 
@@ -28,6 +30,27 @@ En Turbo cambian algunos tiempos. El programa lo deduce del oro pasivo, y tambi�
 Si Valve cambia los tiempos, basta con corregir `timings.json`, que está al lado del programa. No hace falta volver a compilar.
 
 El glifo y el buyback se cuentan cuando el juego los anuncia, o con un atajo que eliges en TIMERS. El programa no sabe si un enemigo tiene oro para el buyback, solo si ya puede volver a usarlo. Si el primer glifo sale antes del minuto 12, pone "como mucho 1 carga", porque Valve no dice con cuántas se empieza.
+
+**Tu buyback y tu TP** salen de tus propios datos. El oro que pide para el buyback cuenta también el que se pierde al morir, y avisa cuando una compra te deja sin él. En Turbo empieza a los 18:00. Si vienes de una versión anterior a la 2.5, reinicia Dota una vez: hasta entonces no manda tus objetos.
+
+### Según tu rol
+
+En TIMERS eliges **Auto**, Carry, Mid, Offlane, Support o **Todo**. Cada rol oye y ve solo lo suyo:
+
+| Aviso | Carry | Mid | Offlane | Support |
+| --- | --- | --- | --- | --- |
+| Runas de poder | | hasta el 30:00 | | hasta el 12:00 |
+| Runas de agua | | sí | | |
+| Runas de recompensa | | | | sí |
+| Santuarios de sabiduría | | | hasta el 21:00 | sí |
+| Lotos curativos | hasta el 6:00 | | hasta el 12:00 | sí |
+| Oleadas con catapulta | sí | sí | sí | |
+| Stackear | | | | hasta el 15:00 |
+| Tu buyback | desde el 30:00 | desde el 30:00 | desde el 30:00 | desde el 40:00 |
+
+Roshan, el Tormentor, el glifo, el buyback enemigo y el TP son para todos. El reparto sale de guías de la 7.42 ([Dota2ProTracker](https://dota2protracker.com/guides/role/mid), [Hotspawn](https://www.hotspawn.com/dota2/guide/dota-2-runes-guide) y otras); donde no dan un minuto, lo hemos puesto nosotros. Se cambia en `timings.json`, en `Positions`: el número es el último segundo en que se avisa, y 0 es toda la partida.
+
+**Auto** lo deduce en cada partida: empieza por donde se suele jugar tu héroe y, desde el 2:30, mira en qué carril estás y tus last hits. Mientras duda, avisa de todo lo que te podría tocar. Debajo de los botones pone de qué cree que juegas; si se equivoca, elígelo a mano. Sin conexión con Dota no puede saberlo.
 
 **Rival perdido:** pulsa Alt+T cuando dejes de ver a tu rival del carril y el aviso cuenta cuánto lleva sin aparecer. A los 15 segundos te lo dice. Con la misma tecla lo quitas cuando vuelve, y si no, se quita solo a los 90 segundos. Lo apuntas tú: no usa ningún dato del juego y no tiene riesgo.
 
@@ -46,7 +69,7 @@ En la pestaña **DRAFT** marcas los héroes que ya eligió el rival y salen los 
 - **Marcar:** clic en la foto, o escribe el nombre y pulsa Intro. Con el botón derecho marcas los de tu equipo y los baneados, que ya no salen en la lista. Se limpia sola al empezar la selección de otra partida.
 - **Tus héroes:** los marcas con **Mis héroes**. Hasta que marques el primero, son los que has jugado con el programa abierto. Los cinco mejores salen arriba y el resto, con su estrella, entre los demás.
 - **Los números:** debajo de cada rival van los puntos de victoria que el héroe gana o pierde contra él. El total les suma lo que ese héroe gana en general por encima del 50 %. Con pocas partidas, la ventaja se acerca a cero a propósito.
-- **Los papeles** (Carry, Support, Iniciador) son los que Valve da a cada héroe. Unos pocos no tienen ninguno de los tres y solo salen en **Todos**.
+- **Las posiciones** (Carry, Mid, Offlane, Sup. 4 y Sup. 5) son en las que se juega cada héroe en la 7.42a, según [Dota2ProTracker](https://dota2protracker.com/), [Dotabuff](https://www.dotabuff.com/heroes/lanes) y [dotacoach](https://dotacoach.gg/en/heroes). Un héroe puede salir en varias. Están en `Class/HeroCatalog.cs`.
 
 Los datos se cuentan en [OpenDota](https://www.opendota.com/), con las partidas clasificatorias del último mes, hasta 300.000. La primera vez tienes que pulsar **Descargar**; después se renuevan solos cada semana al abrir la pestaña. No se envía tu cuenta ni la de nadie.
 
@@ -55,7 +78,8 @@ El programa no enseña el nombre, el historial ni las rachas de los demás jugad
 ## Notas, resumen y entrenador
 
 - **Notas:** escríbelas en la página de cada héroe. Salen a la derecha del juego al elegirlo, y Alt+N las quita y las vuelve a poner.
-- **Resumen:** al acabar la partida enseña tu oro y tus last hits por minuto, comparados con tus últimas 20 partidas. Las de práctica o con bots se guardan, pero no cuentan para la media. La pestaña **MATCHES** guarda hasta 200, en `%AppData%\Dota HotKeys\matches.json`. No salen de tu PC. Necesita la conexión con Dota.
+- **Resumen:** al acabar la partida enseña tu oro y tus last hits por minuto, comparados con tus últimas 20 partidas con el mismo héroe. Si has jugado menos de 3 con él, compara con todas. Las de práctica o con bots se guardan, pero no cuentan para la media. La pestaña **MATCHES** guarda hasta 1000, en `%AppData%\Dota HotKeys\matches.json`. No salen de tu PC. Necesita la conexión con Dota.
+- **Muertes:** el resumen dice también cuándo y dónde moriste y con cuánto oro sin gastar; en rojo, desde 1000. En MATCHES, pulsa una partida para verlas todas. Desde el 30:00 no cuenta el oro que hay que guardar para el buyback.
 - **Entrenador:** en la pestaña **ENTRENADOR** eliges uno de los 16 héroes difíciles y practicas sus combos con tus teclas. Cuenta el tiempo y los fallos, guarda tu mejor marca y puede esconder las teclas para que las recuerdes. No envía nada al juego.
   - Invoker tiene su propia práctica, con orbes e invocaciones.
   - Los demás son Arc Warden, Meepo, Tinker, Lone Druid, Visage, Earth Spirit, Ember Spirit, Storm Spirit, Void Spirit, Brewmaster, Shadow Fiend, Puck, Morphling, Kez y Tiny. Sus 70 combos son del parche 7.42a y están en `Trainer/HeroCombos.cs`; al cambiar un héroe en un parche, hay que repasar los suyos.

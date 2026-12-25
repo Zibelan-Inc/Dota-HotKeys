@@ -46,6 +46,26 @@ namespace Dota_HotKeys.Timers
             new MapPoint(6100, -5000), new MapPoint(6269, -2240), new MapPoint(6400, 384), new MapPoint(6336, 3032)
         };
 
+        private static readonly MapPoint RadiantAncient = new MapPoint(-5920, -5352), DireAncient = new MapPoint(5528, 5000);
+
+        /// <summary>Dentro de la base, contando sus torres de la entrada.</summary>
+        public static bool InBase(MapPoint p, bool radiant)
+        {
+            return MapPoint.Distance(p, radiant ? RadiantAncient : DireAncient) < 2400;
+        }
+
+        /// <summary>El rio va de la esquina de arriba a la izquierda a la de abajo a la derecha.</summary>
+        public static bool NearRiver(MapPoint p)
+        {
+            return Math.Abs(p.X + p.Y) < 1500;
+        }
+
+        /// <summary>En la mitad del mapa de ese equipo.</summary>
+        public static bool OnSide(MapPoint p, bool radiant)
+        {
+            return p.X + p.Y < 0 == radiant;
+        }
+
         /// <summary>El carril de ese sitio, o None si es bosque, rio o base.</summary>
         public static Lane At(MapPoint p)
         {

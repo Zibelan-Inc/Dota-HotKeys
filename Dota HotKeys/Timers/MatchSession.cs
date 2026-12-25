@@ -29,6 +29,7 @@ namespace Dota_HotKeys.Timers
         private int _lastGameTime;
         private bool _inMatch;
         private bool _minimap;
+        private bool _items;
         private bool _playing;
         private bool _drafting;
         private string _draftId;
@@ -41,6 +42,8 @@ namespace Dota_HotKeys.Timers
             Tracker = new MatchTracker(timings);
             Recorder = new MatchRecorder();
             Enemies = new EnemyWatch();
+            Own = new OwnWatch();
+            Role = new RoleGuess();
             Hero = "";
         }
 
@@ -50,6 +53,12 @@ namespace Dota_HotKeys.Timers
         public MatchRecorder Recorder { get; private set; }
         /// <summary>Los enemigos que se ven en el minimapa, si el juego los manda.</summary>
         public EnemyWatch Enemies { get; private set; }
+        /// <summary>El buyback y el TP del jugador.</summary>
+        public OwnWatch Own { get; private set; }
+        /// <summary>De que juega el jugador.</summary>
+        public RoleGuess Role { get; private set; }
+        /// <summary>En que posiciones se juega un heroe (npc_dota_hero_...). Puede faltar.</summary>
+        public Func<string, Position> PositionsOf { get; set; }
         /// <summary>Heroe del jugador (npc_dota_hero_...), vacio si aun no eligio.</summary>
         public string Hero { get; private set; }
         public bool Manual { get; private set; }
@@ -106,6 +115,38 @@ namespace Dota_HotKeys.Timers
             get { return Live && !Manual && _team.Length > 0 ? _minimap : (bool?)null; }
         }
 
+        /// <summary>Igual, con los objetos del jugador.</summary>
+        public bool? SendsItems
+        {
+            get { return Live && !Manual && _team.Length > 0 ? _items : (bool?)null; }
+        }
+
+        /// <summary>Lo que se sabe de cada cosa a esa hora, segun el rol del jugador.</summary>
+        public List<ObjectiveStatus> Statuses(int clock)
+        {
+            Tracker.Roles = Role.Now;
+            List<ObjectiveStatus> rows = Tracker.GetStatuses(clock);
+            foreach (ObjectiveStatus own in Own.Statuses(clock, Tracker.Turbo, Role.Now))
+            {
+                if (Tracker.Enabled.Contains(own.Id))
+                    rows.Add(own);
+            }
+            return rows;
+        }
+
+        /// <summary>Lo que hay que avisar ahora, segun el rol del jugador.</summary>
+        public List<ObjectiveAlert> TakeAlerts(int clock)
+        {
+            Tracker.Roles = Role.Now;
+            List<ObjectiveAlert> alerts = Tracker.TakeAlerts(clock);
+            foreach (ObjectiveAlert own in Own.TakeAlerts(clock, Tracker.Turbo, Role.Now))
+            {
+                if (Tracker.Enabled.Contains(own.Id))
+                    alerts.Add(own);
+            }
+            return alerts;
+        }
+
         /// <summary>
         /// Desde que se eligen heroes hasta que cae el Ancestro. Al cargar, el juego puede
         /// callarse un rato: eso no cuenta como que la partida acabo.
@@ -138,8 +179,7 @@ namespace Dota_HotKeys.Timers
             if (s.MatchId != _matchId || restarted)
             {
                 _matchId = s.MatchId;
-                Tracker.Reset();
-                Enemies.Reset();
+                Forget();
                 Tracker.Since = s.ClockTime;
                 _seenEvents.Clear();
                 Tracker.Turbo = _turbo == TurboMode.On;
@@ -156,12 +196,21 @@ namespace Dota_HotKeys.Timers
             RoshanOnly = false;
             _team = s.Team;
             _minimap = s.HasMinimap;
+            _items = s.HasItems;
             _lastGameTime = s.GameTime;
             Clock.Sync(s.ClockTime, !s.Paused);
             // Con el reloj ya en hora: segun cuando se elige, salen las notas o no.
             FollowHero(s);
             if (s.EnemiesInSight != null)
                 Enemies.Observe(s.ClockTime, s.EnemiesInSight, s.DeathMarks, s.Team == "radiant" ? s.RadiantKills : s.DireKills, s.Place, s.HeroDead);
+
+            // Mirando la partida de otros no hay nada suyo que seguir.
+            if (_team.Length > 0 && s.Hero.Length > 0)
+            {
+                Own.Observe(s, Tracker.Turbo);
+                Role.Hero = PositionsOf == null ? Position.None : PositionsOf(s.Hero);
+                Role.Observe(s.ClockTime, s.Place, s.LastHits, _team == "radiant", s.HeroDead);
+            }
 
             if (_turbo == TurboMode.Auto && s.LooksTurbo.HasValue)
                 Tracker.Turbo = s.LooksTurbo.Value;
@@ -172,6 +221,15 @@ namespace Dota_HotKeys.Timers
                 if (_seenEvents.Add(e.Type + "|" + e.GameTime + "|" + e.Player))
                     ApplyEvent(e, s.ToClock(e.GameTime));
             }
+        }
+
+        /// <summary>Lo de una partida no vale para otra.</summary>
+        private void Forget()
+        {
+            Tracker.Reset();
+            Enemies.Reset();
+            Own.Reset();
+            Role.Reset();
         }
 
         private void FollowDraft(GsiSnapshot s)
@@ -242,8 +300,7 @@ namespace Dota_HotKeys.Timers
         /// <summary>Pone el reloj a mano, para jugar sin conexion con el juego.</summary>
         public void StartManual(int clock)
         {
-            Tracker.Reset();
-            Enemies.Reset();
+            Forget();
             Tracker.Since = clock;
             Manual = true;
             RoshanOnly = false;
@@ -277,8 +334,7 @@ namespace Dota_HotKeys.Timers
             Manual = false;
             RoshanOnly = false;
             Clock.Reset();
-            Tracker.Reset();
-            Enemies.Reset();
+            Forget();
         }
     }
 }

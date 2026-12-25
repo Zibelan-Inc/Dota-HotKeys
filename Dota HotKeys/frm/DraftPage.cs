@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using Dota_HotKeys.Class;
 using Dota_HotKeys.Draft;
+using Dota_HotKeys.Timers;
 using Guna.UI2.WinForms;
 
 namespace Dota_HotKeys.frm
@@ -14,13 +15,13 @@ namespace Dota_HotKeys.frm
     public sealed class DraftPage : UserControl
     {
         private const int ListX = 648;
-        private static HeroRole _role = HeroRole.None;
+        private static Position _role = Position.None;
 
         private readonly AppCore _core = AppCore.Current;
         private readonly DraftGrid _grid = new DraftGrid();
         private readonly DraftList _list;
         private readonly Dictionary<DraftMark, Guna2Button> _marks = new Dictionary<DraftMark, Guna2Button>();
-        private readonly Dictionary<HeroRole, Guna2Button> _roles = new Dictionary<HeroRole, Guna2Button>();
+        private readonly Dictionary<Position, Guna2Button> _roles = new Dictionary<Position, Guna2Button>();
         private readonly Label _hint;
         private readonly Label _state;
         private readonly Guna2Button _download;
@@ -39,10 +40,12 @@ namespace Dota_HotKeys.frm
             Controls.Add(_grid);
             _hint = Ui.Label(this, "", 28, 516, 9f, Ui.Muted, false);
 
-            AddRole(HeroRole.None, Txt.Get("Todos", "All"), ListX, 64);
-            AddRole(HeroRole.Carry, "Carry", ListX + 68, 64);
-            AddRole(HeroRole.Support, "Support", ListX + 136, 72);
-            AddRole(HeroRole.Initiator, Txt.Get("Iniciador", "Initiator"), ListX + 212, 78);
+            AddRole(Position.None, Txt.Get("Todos", "All"), ListX, 56);
+            AddRole(Position.Carry, "Carry", ListX + 60, 54);
+            AddRole(Position.Mid, "Mid", ListX + 118, 46);
+            AddRole(Position.Offlane, "Offlane", ListX + 168, 66);
+            AddRole(Position.Support4, "Sup. 4", ListX + 238, 62);
+            AddRole(Position.Support5, "Sup. 5", ListX + 304, 62);
             _list = new DraftList(_core.Pictures) { Location = new Point(ListX, 50), Size = new Size(366, 448) };
             Controls.Add(_list);
             _tips.SetToolTip(_list, Txt.Get("Cada número son los puntos de victoria que gana o pierde contra ese rival.\nEl total suma además lo que el héroe gana en general por encima del 50 %.",
@@ -95,7 +98,7 @@ namespace Dota_HotKeys.frm
             _tips.SetToolTip(_marks[mark], tip);
         }
 
-        private void AddRole(HeroRole role, string text, int x, int width)
+        private void AddRole(Position role, string text, int x, int width)
         {
             _roles[role] = Ui.Button(this, text, x, 14, width, () =>
             {
@@ -152,7 +155,7 @@ namespace Dota_HotKeys.frm
 
         private void RefreshList()
         {
-            foreach (KeyValuePair<HeroRole, Guna2Button> pair in _roles)
+            foreach (KeyValuePair<Position, Guna2Button> pair in _roles)
                 pair.Value.FillColor = pair.Key == _role ? Ui.Accent : Ui.Field;
             MatchupTable table = _core.Matchups.Table;
             if (table == null)

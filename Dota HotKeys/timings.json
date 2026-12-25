@@ -25,12 +25,19 @@
     "TormentorRespawn": 300
   },
   "Objectives": [
-    { "Id": "power", "NameEs": "Runa de poder", "NameEn": "Power rune", "First": 360, "Interval": 120 },
-    { "Id": "water", "NameEs": "Runa de agua", "NameEn": "Water rune", "First": 120, "Interval": 120, "Last": 240 },
-    { "Id": "bounty", "NameEs": "Runa de recompensa", "NameEn": "Bounty rune", "First": 0, "Interval": 240 },
-    { "Id": "wisdom", "NameEs": "Sabiduría", "NameEn": "Wisdom shrine", "First": 420, "Interval": 420 },
-    { "Id": "lotus", "NameEs": "Lotos curativos", "NameEn": "Healing lotus", "First": 180, "Interval": 180, "TurboFirst": 90, "TurboInterval": 90 },
-    { "Id": "siege", "NameEs": "Catapulta", "NameEn": "Siege wave", "First": 300, "Interval": 300, "LaterFrom": 1800, "LaterInterval": 150 },
-    { "Id": "stack", "NameEs": "Stackear", "NameEn": "Stack camps", "First": 113, "Interval": 60, "Stay": 3, "NoteEs": "grande :53, pequeño :55", "NoteEn": "large :53, small :55" }
+    { "Id": "power", "NameEs": "Runa de poder", "NameEn": "Power rune", "First": 360, "Interval": 120,
+      "Positions": { "mid": 1800, "support": 720 } },
+    { "Id": "water", "NameEs": "Runa de agua", "NameEn": "Water rune", "First": 120, "Interval": 120, "Last": 240,
+      "Positions": { "mid": 0 } },
+    { "Id": "bounty", "NameEs": "Runa de recompensa", "NameEn": "Bounty rune", "First": 0, "Interval": 240,
+      "Positions": { "support": 0 } },
+    { "Id": "wisdom", "NameEs": "Sabiduría", "NameEn": "Wisdom shrine", "First": 420, "Interval": 420,
+      "Positions": { "support": 0, "offlane": 1260 } },
+    { "Id": "lotus", "NameEs": "Lotos curativos", "NameEn": "Healing lotus", "First": 180, "Interval": 180, "TurboFirst": 90, "TurboInterval": 90,
+      "Positions": { "support": 0, "offlane": 720, "carry": 360 } },
+    { "Id": "siege", "NameEs": "Catapulta", "NameEn": "Siege wave", "First": 300, "Interval": 300, "LaterFrom": 1800, "LaterInterval": 150,
+      "Positions": { "carry": 0, "mid": 0, "offlane": 0 } },
+    { "Id": "stack", "NameEs": "Stackear", "NameEn": "Stack camps", "First": 113, "Interval": 60, "Stay": 3, "NoteEs": "grande :53, pequeño :55", "NoteEn": "large :53, small :55",
+      "Positions": { "support": 900 } }
   ]
 }

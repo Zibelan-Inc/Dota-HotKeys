@@ -63,6 +63,20 @@ namespace Dota_HotKeys.Timers
         public int Denies { get; private set; }
         public int GoldPerMinute { get; private set; }
         public int XpPerMinute { get; private set; }
+        /// <summary>Todo el oro que tiene.</summary>
+        public int Gold { get; private set; }
+        /// <summary>La parte que se puede perder al morir.</summary>
+        public int UnreliableGold { get; private set; }
+        /// <summary>Lo que cuesta su buyback; 0 si no viene.</summary>
+        public int BuybackCost { get; private set; }
+        /// <summary>Segundos hasta que pueda volver a usarlo.</summary>
+        public int BuybackCooldown { get; private set; }
+        /// <summary>El mensaje trae los objetos del jugador.</summary>
+        public bool HasItems { get; private set; }
+        /// <summary>Lleva un TP, unas Boots of Travel o una habilidad que hace lo mismo.</summary>
+        public bool CarriesTeleport { get; private set; }
+        /// <summary>Compro un TP y sigue en el alijo.</summary>
+        public bool TeleportInStash { get; private set; }
         /// <summary>El heroe del jugador esta muerto, o aun no ha salido.</summary>
         public bool HeroDead { get; private set; }
         /// <summary>Donde esta el heroe del jugador, o null si no viene.</summary>
@@ -165,6 +179,11 @@ namespace Dota_HotKeys.Timers
             Dictionary<string, object> hero = Child(root, "hero");
             s.Hero = Text(hero, "name") ?? "";
             s.HeroDead = Flag(hero, "alive") == false;
+            s.Gold = Number(player, "gold");
+            s.UnreliableGold = Number(player, "gold_unreliable");
+            s.BuybackCost = Number(hero, "buyback_cost");
+            s.BuybackCooldown = Number(hero, "buyback_cooldown");
+            s.ReadItems(Child(root, "items"));
             s.Place = ReadPlace(hero);
             s.ReadMinimap(Child(root, "minimap"));
 
@@ -211,6 +230,28 @@ namespace Dota_HotKeys.Timers
                     return null;
             }
             return new GsiEvent { Type = type, GameTime = Number(e, "game_time"), Player = player };
+        }
+
+        /// <summary>Se mueven por el mapa sin TP.</summary>
+        private static readonly HashSet<string> OwnTeleport = new HashSet<string> { "npc_dota_hero_furion", "npc_dota_hero_tinker" };
+
+        private void ReadItems(Dictionary<string, object> items)
+        {
+            HasItems = items != null && items.ContainsKey("teleport0");
+            if (!HasItems)
+                return;
+            CarriesTeleport = OwnTeleport.Contains(Hero);
+            foreach (string slot in items.Keys)
+            {
+                string name = Text(Child(items, slot), "name") ?? "";
+                if (name != "item_tpscroll" && !name.StartsWith("item_travel_boots", StringComparison.Ordinal))
+                    continue;
+                if (slot.StartsWith("stash", StringComparison.Ordinal))
+                    TeleportInStash = true;
+                // En la mochila (slot6 a slot8) las botas no hacen nada.
+                else if (name == "item_tpscroll" || string.CompareOrdinal(slot, "slot5") <= 0)
+                    CarriesTeleport = true;
+            }
         }
 
         private void ReadMinimap(Dictionary<string, object> minimap)

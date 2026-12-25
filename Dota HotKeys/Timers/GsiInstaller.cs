@@ -112,7 +112,7 @@ namespace Dota_HotKeys.Timers
             cfg.Append("    \"auth\"\r\n    {\r\n");
             cfg.Append("        \"token\"  \"").Append(token).Append("\"\r\n    }\r\n");
             cfg.Append("    \"data\"\r\n    {\r\n");
-            foreach (string block in new[] { "provider", "map", "player", "hero", "events" })
+            foreach (string block in new[] { "provider", "map", "player", "hero", "items", "events" })
                 cfg.Append("        \"").Append(block).Append("\"  \"1\"\r\n");
             if (minimap)
                 cfg.Append("        \"minimap\"  \"1\"\r\n");

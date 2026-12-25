@@ -17,6 +17,10 @@ namespace Dota_HotKeys.Overlay
                 return Txt.Get("Glifo enemigo", "Enemy glyph");
             if (id == EnemyTracker.Buyback)
                 return Txt.Get("Buyback enemigo", "Enemy buyback");
+            if (id == OwnWatch.Buyback)
+                return Txt.Get("Tu buyback", "Your buyback");
+            if (id == OwnWatch.Teleport)
+                return Txt.Get("Sin TP", "No TP scroll");
             ScheduledObjective o = timings.Find(id);
             if (o == null)
                 return id;
@@ -27,6 +31,12 @@ namespace Dota_HotKeys.Overlay
         /// <summary>Lo que va a la derecha de la fila.</summary>
         public static string Value(ObjectiveStatus s)
         {
+            if (s.Id == OwnWatch.Buyback && s.Phase == ObjectivePhase.Up)
+                return Txt.Get("Listo", "Ready");
+            if (s.Id == OwnWatch.Buyback && s.Phase == ObjectivePhase.Maybe)
+                return s.Count.ToString("N0");
+            if (s.Id == OwnWatch.Teleport)
+                return s.Stash ? "" : GameClock.Format(s.Count);
             if (s.Phase == ObjectivePhase.Up)
                 return Txt.Get("Vivo", "Alive");
             if (s.Phase == ObjectivePhase.Unknown)
@@ -46,6 +56,10 @@ namespace Dota_HotKeys.Overlay
                 return Charges(s);
             if (s.Id == EnemyTracker.Buyback)
                 return Txt.Get(s.Count + " sin buyback", s.Count + " without buyback");
+            if (s.Id == OwnWatch.Buyback)
+                return s.Phase == ObjectivePhase.Up ? "" : s.Phase == ObjectivePhase.Maybe ? Txt.Get("oro que te falta", "gold missing") : Txt.Get("vuelve en", "back in");
+            if (s.Id == OwnWatch.Teleport)
+                return s.Stash ? Txt.Get("lo tienes en el alijo", "it is in your stash") : Txt.Get("desde hace", "for");
             string text = "";
             if (s.Phase == ObjectivePhase.Unknown)
                 text = Txt.Get("pudo morir antes", "may have died before");
@@ -130,6 +144,9 @@ namespace Dota_HotKeys.Overlay
                     return Txt.Get("La Égida caduca en " + a.SecondsLeft + " segundos", "Aegis expires in " + a.SecondsLeft + " seconds");
                 case AlertKind.GlyphOut: return Txt.Get("El enemigo se quedó sin glifo", "Enemy is out of glyph");
                 case AlertKind.GlyphBack: return Txt.Get("El enemigo ya tiene glifo", "Enemy glyph is back");
+                case AlertKind.NoBuybackGold: return Txt.Get("Te quedaste sin oro para el buyback", "You no longer have gold for buyback");
+                case AlertKind.NoTeleport: return Txt.Get("No llevas TP", "You have no TP scroll");
+                case AlertKind.TeleportInStash: return Txt.Get("Tu TP está en el alijo", "Your TP scroll is in the stash");
                 case AlertKind.BuybackBack: return Txt.Get("Un enemigo recupera el buyback", "An enemy has buyback again");
                 default:
                     if (a.Id == MatchTracker.Stack)

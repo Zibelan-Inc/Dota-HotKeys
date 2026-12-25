@@ -32,6 +32,25 @@ namespace Dota_HotKeys.Timers
         public int TurboFirst { get; set; }
         public int TurboInterval { get; set; }
 
+        /// <summary>
+        /// A que posiciones les toca (carry, mid, offlane, support, support4, support5) y hasta
+        /// que hora: 0 es toda la partida. Sin lista, a todas.
+        /// </summary>
+        public Dictionary<string, int> Positions { get; set; }
+
+        /// <summary>Si la salida de esa hora le toca a alguno de esos roles.</summary>
+        public bool IsFor(Position roles, int at)
+        {
+            if (Positions == null || Positions.Count == 0 || roles == Position.Any)
+                return true;
+            foreach (KeyValuePair<string, int> pair in Positions)
+            {
+                if ((Timers.Positions.Parse(pair.Key) & roles) != 0 && (pair.Value == 0 || at <= pair.Value))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>Hora de la proxima aparicion, o null si ya no habra mas.</summary>
         public int? NextSpawn(int clock, bool turbo)
         {
@@ -169,7 +188,10 @@ namespace Dota_HotKeys.Timers
                     MatchTimings loaded = new JavaScriptSerializer().Deserialize<MatchTimings>(File.ReadAllText(path));
                     error = loaded == null ? "archivo vacio" : loaded.Validate();
                     if (error == null)
+                    {
+                        loaded.FillPositions();
                         return loaded;
+                    }
                 }
             }
             catch (Exception ex)
@@ -177,6 +199,21 @@ namespace Dota_HotKeys.Timers
                 error = ex.Message;
             }
             return CreateDefault();
+        }
+
+        /// <summary>
+        /// Un timings.json de antes de la 2.5 no dice a quien le toca cada cosa: se toma lo de
+        /// fabrica. Para que algo le toque a todos se escribe "Positions": {}.
+        /// </summary>
+        private void FillPositions()
+        {
+            MatchTimings known = CreateDefault();
+            foreach (ScheduledObjective o in Objectives)
+            {
+                ScheduledObjective same = known.Find(o.Id);
+                if (o.Positions == null && same != null)
+                    o.Positions = same.Positions;
+            }
         }
 
         public string Validate()
@@ -198,6 +235,11 @@ namespace Dota_HotKeys.Timers
                 if (o == null || string.IsNullOrEmpty(o.Id) || !ids.Add(o.Id) || o.First < 0 || o.Interval < 0
                     || o.TurboFirst < 0 || o.TurboInterval < 0 || o.LaterFrom < 0 || o.LaterInterval < 0 || o.Stay < 0)
                     return "Objectives: " + (o == null ? "null" : o.Id);
+                foreach (KeyValuePair<string, int> pair in o.Positions ?? new Dictionary<string, int>())
+                {
+                    if (Timers.Positions.Parse(pair.Key) == Position.None || pair.Value < 0)
+                        return "Objectives: " + o.Id + ": Positions: " + pair.Key;
+                }
             }
             return null;
         }
@@ -231,16 +273,25 @@ namespace Dota_HotKeys.Timers
                     TormentorFirst = 7 * 60 + 30,
                     TormentorRespawn = 5 * 60
                 },
+                // A quien le toca cada cosa sale de guias de la 7.42; los minutos son los ultimos
+                // que nombran, y donde no se ponen de acuerdo, los mas prudentes.
                 Objectives = new List<ScheduledObjective>
                 {
-                    new ScheduledObjective { Id = "power",  NameEs = "Runa de poder",     NameEn = "Power rune",    First = 6 * 60, Interval = 2 * 60 },
-                    new ScheduledObjective { Id = "water",  NameEs = "Runa de agua",      NameEn = "Water rune",    First = 2 * 60, Interval = 2 * 60, Last = 4 * 60 },
-                    new ScheduledObjective { Id = "bounty", NameEs = "Runa de recompensa", NameEn = "Bounty rune",  First = 0,      Interval = 4 * 60 },
-                    new ScheduledObjective { Id = "wisdom", NameEs = "Sabiduría", NameEn = "Wisdom shrine", First = 7 * 60, Interval = 7 * 60 },
-                    new ScheduledObjective { Id = "lotus",  NameEs = "Lotos curativos",   NameEn = "Healing lotus", First = 3 * 60, Interval = 3 * 60, TurboFirst = 90, TurboInterval = 90 },
-                    new ScheduledObjective { Id = "siege",  NameEs = "Catapulta",         NameEn = "Siege wave",    First = 5 * 60, Interval = 5 * 60, LaterFrom = 30 * 60, LaterInterval = 150 },
+                    new ScheduledObjective { Id = "power",  NameEs = "Runa de poder",     NameEn = "Power rune",    First = 6 * 60, Interval = 2 * 60,
+                        Positions = new Dictionary<string, int> { { "mid", 30 * 60 }, { "support", 12 * 60 } } },
+                    new ScheduledObjective { Id = "water",  NameEs = "Runa de agua",      NameEn = "Water rune",    First = 2 * 60, Interval = 2 * 60, Last = 4 * 60,
+                        Positions = new Dictionary<string, int> { { "mid", 0 } } },
+                    new ScheduledObjective { Id = "bounty", NameEs = "Runa de recompensa", NameEn = "Bounty rune",  First = 0,      Interval = 4 * 60,
+                        Positions = new Dictionary<string, int> { { "support", 0 } } },
+                    new ScheduledObjective { Id = "wisdom", NameEs = "Sabiduría", NameEn = "Wisdom shrine", First = 7 * 60, Interval = 7 * 60,
+                        Positions = new Dictionary<string, int> { { "support", 0 }, { "offlane", 21 * 60 } } },
+                    new ScheduledObjective { Id = "lotus",  NameEs = "Lotos curativos",   NameEn = "Healing lotus", First = 3 * 60, Interval = 3 * 60, TurboFirst = 90, TurboInterval = 90,
+                        Positions = new Dictionary<string, int> { { "support", 0 }, { "offlane", 12 * 60 }, { "carry", 6 * 60 } } },
+                    new ScheduledObjective { Id = "siege",  NameEs = "Catapulta",         NameEn = "Siege wave",    First = 5 * 60, Interval = 5 * 60, LaterFrom = 30 * 60, LaterInterval = 150,
+                        Positions = new Dictionary<string, int> { { "carry", 0 }, { "mid", 0 }, { "offlane", 0 } } },
                     // Los campamentos salen en cada minuto en punto. Los grandes se sacan al segundo 53, los medianos al 54 y los pequenos al 55.
-                    new ScheduledObjective { Id = MatchTracker.Stack, NameEs = "Stackear", NameEn = "Stack camps",  First = 60 + 53, Interval = 60, Stay = 3, NoteEs = "grande :53, pequeño :55", NoteEn = "large :53, small :55" }
+                    new ScheduledObjective { Id = MatchTracker.Stack, NameEs = "Stackear", NameEn = "Stack camps",  First = 60 + 53, Interval = 60, Stay = 3, NoteEs = "grande :53, pequeño :55", NoteEn = "large :53, small :55",
+                        Positions = new Dictionary<string, int> { { "support", 15 * 60 } } }
                 }
             };
         }

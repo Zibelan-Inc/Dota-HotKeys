@@ -108,6 +108,11 @@ namespace Dota_HotKeys.Class
                 _missing.Clear();
                 AppLog.Add(Txt.Get("Partida nueva", "New match"));
             };
+            Session.PositionsOf = name =>
+            {
+                HeroInfo hero = HeroCatalog.Find(name);
+                return hero == null ? Position.None : hero.Positions;
+            };
             Draft = new DraftBoard();
             Session.DraftStarted += OnDraftStarted;
             Session.ClockAdjusted += _missing.Shift;
@@ -126,6 +131,7 @@ namespace Dota_HotKeys.Class
             _cardWindow = new CardWindow(_dota);
             _overlay.Moved += OverlayMoved;
             BindAppKeys();
+            RenewConnection();
             RestartGsi();
             Pictures = new HeroPictures(Path.Combine(LocalFolder, "Heroes"), _ui,
                 number => (Image)Resources.ResourceManager.GetObject(number.ToString()));
@@ -150,6 +156,8 @@ namespace Dota_HotKeys.Class
             Session.Tracker.StackWarnSeconds = Settings.StackWarnSeconds;
             Session.Tracker.Enabled.Clear();
             Session.Tracker.Enabled.UnionWith(Settings.Objectives);
+            // "auto" no es ninguna posicion: se deduce.
+            Session.Role.Chosen = Positions.Parse(Settings.Role);
             TurboMode mode = Settings.Turbo == "on" ? TurboMode.On : Settings.Turbo == "off" ? TurboMode.Off : TurboMode.Auto;
             if (mode != Session.Turbo)
                 Session.Turbo = mode;
@@ -204,6 +212,27 @@ namespace Dota_HotKeys.Class
         public string DotaFolder
         {
             get { return GsiInstaller.IsDota(Settings.DotaFolder) ? Settings.DotaFolder : GsiInstaller.FindDota(); }
+        }
+
+        /// <summary>
+        /// El archivo de conexion de una version anterior no pide todo lo que hace falta: se
+        /// pone al dia. Si el jugador no conecto, o lo quito, no se crea.
+        /// </summary>
+        private void RenewConnection()
+        {
+            try
+            {
+                string dota = DotaFolder;
+                if (dota == null || !GsiInstaller.HasFile(dota)
+                    || GsiInstaller.IsInstalled(dota, Settings.GsiPort, Settings.GsiToken, Settings.WatchEnemies))
+                    return;
+                AppLog.Add(Txt.Get("Conexión con Dota puesta al día: ", "Dota connection updated: ")
+                    + GsiInstaller.Install(dota, Settings.GsiPort, Settings.GsiToken, Settings.WatchEnemies));
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error(Txt.Get("conectar con Dota", "connecting to Dota"), ex);
+            }
         }
 
         /// <summary>
@@ -372,7 +401,7 @@ namespace Dota_HotKeys.Class
             {
                 AppLog.Error(Txt.Get("guardar la partida", "saving the match"), ex);
             }
-            Card card = Card.Summary(record, History.Average(record.Turbo, record), Settings.AppKey(AppSettings.CardKey));
+            Card card = Card.Summary(record, History.Usual(record), Settings.AppKey(AppSettings.CardKey));
             AppLog.Add(card.Title + "  " + card.Subtitle + "  " + record.GoldPerMinute + Txt.Get(" de oro/min  ", " gold/min  ")
                 + record.LastHitsPerMinute().ToString("0.0") + " last hits/min");
             _card = null;
@@ -441,7 +470,7 @@ namespace Dota_HotKeys.Class
             }
             if (Session.Live)
             {
-                List<ObjectiveAlert> alerts = Session.Tracker.TakeAlerts(Session.Clock.Seconds);
+                List<ObjectiveAlert> alerts = Session.TakeAlerts(Session.Clock.Seconds);
                 if (Session.RoshanOnly)
                     alerts.RemoveAll(a => a.Id != MatchTracker.Roshan);
                 if (alerts.Count > 0)
@@ -529,18 +558,18 @@ namespace Dota_HotKeys.Class
                     passing++;
                 }
             }
-            foreach (ObjectiveStatus status in Session.Tracker.GetStatuses(Session.Clock.Seconds))
+            foreach (ObjectiveStatus status in Session.Statuses(Session.Clock.Seconds))
             {
-                if (Session.RoshanOnly && status.Id != MatchTracker.Roshan)
+                if (status.OffRole || (Session.RoshanOnly && status.Id != MatchTracker.Roshan))
                     continue;
                 bool always = Settings.AlwaysVisible.Contains(status.Id);
-                if (status.Phase == ObjectivePhase.Waiting && !always)
+                if (!always && (status.Quiet || status.Phase == ObjectivePhase.Waiting))
                     continue;
                 OverlayRow row = ToRow(status);
                 if (Session.RoshanOnly)
                     row.Detail = "";
-                // Las del enemigo van y vienen aunque se vean siempre que haya algo que decir.
-                row.Passing = !always || status.Id == EnemyTracker.Glyph || status.Id == EnemyTracker.Buyback;
+                // Las del enemigo y el TP van y vienen: solo hay fila cuando hay algo que decir.
+                row.Passing = !always || status.Id == EnemyTracker.Glyph || status.Id == EnemyTracker.Buyback || status.Id == OwnWatch.Teleport;
                 if (!row.Passing)
                     rows.Add(row);
                 else

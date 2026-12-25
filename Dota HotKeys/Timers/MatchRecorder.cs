@@ -1,8 +1,31 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Dota_HotKeys.Timers
 {
+    /// <summary>Una muerte del jugador, con lo que se sabia justo antes.</summary>
+    public sealed class DeathNote
+    {
+        /// <summary>Con menos, el oro sin gastar no habria cambiado nada.</summary>
+        public const int MuchGold = 1000;
+
+        /// <summary>Hora de la partida.</summary>
+        public int At { get; set; }
+        public int X { get; set; }
+        public int Y { get; set; }
+        /// <summary>El oro que llevaba.</summary>
+        public int Gold { get; set; }
+        /// <summary>Lo que hacia bien en guardar para el buyback; 0 si aun no tocaba.</summary>
+        public int Kept { get; set; }
+
+        /// <summary>El oro que pudo gastar antes de morir.</summary>
+        public int Unspent()
+        {
+            return Math.Max(0, Gold - Kept);
+        }
+    }
+
     /// <summary>Los numeros de una partida acabada, tal como se guardan.</summary>
     public sealed class MatchRecord
     {
@@ -11,6 +34,8 @@ namespace Dota_HotKeys.Timers
         public string EndedAt { get; set; }
         /// <summary>Nombre interno del heroe.</summary>
         public string Hero { get; set; }
+        /// <summary>"radiant" o "dire"; null en las guardadas antes de la 2.5.</summary>
+        public string Team { get; set; }
         /// <summary>Null si el juego no dijo quien gano.</summary>
         public bool? Won { get; set; }
         public bool Turbo { get; set; }
@@ -27,6 +52,11 @@ namespace Dota_HotKeys.Timers
         public int XpPerMinute { get; set; }
         /// <summary>Last hits al minuto 10. Null si no se siguio ese momento.</summary>
         public int? LastHitsAt10 { get; set; }
+        /// <summary>
+        /// Las muertes que se vieron. Pueden ser menos que <see cref="Deaths"/>, si hubo un
+        /// corte; null en las guardadas antes de la 2.5.
+        /// </summary>
+        public List<DeathNote> DeathLog { get; set; }
 
         /// <summary>Demo, bots y salas propias: Dota les pone siempre el numero 0.</summary>
         public bool Practice()
@@ -59,6 +89,10 @@ namespace Dota_HotKeys.Timers
         private int? _lastHitsAt10;
         private int _finishedSeen;
         private bool _done;
+        private List<DeathNote> _deaths = new List<DeathNote>();
+        private int? _lastDeaths;
+        // Lo ultimo que se vio con el heroe vivo.
+        private DeathNote _alive;
 
         /// <summary>La partida acabo. Sale una vez por partida.</summary>
         public event Action<MatchRecord> Finished;
@@ -72,12 +106,16 @@ namespace Dota_HotKeys.Timers
                 _lastHitsAt10 = null;
                 _finishedSeen = 0;
                 _done = false;
+                _deaths = new List<DeathNote>();
+                _lastDeaths = null;
+                _alive = null;
                 _lastClock = int.MinValue;
             }
             _lastGameTime = s.GameTime;
             // Los datos llegan cada medio segundo: si entre uno y otro paso el 10:00, vale.
             if (s.HasStats && s.ClockTime >= Ten && s.ClockTime < Ten + 15 && _lastClock < Ten && _lastClock >= Ten - 15)
                 _lastHitsAt10 = s.LastHits;
+            FollowDeaths(s, turbo);
             _lastClock = s.ClockTime;
 
             if (_done || !s.Finished || !s.HasStats || s.Hero.Length == 0)
@@ -91,6 +129,24 @@ namespace Dota_HotKeys.Timers
                 finished(Read(s, turbo));
         }
 
+        /// <summary>
+        /// Muere cuando sube su contador: estar muerto sin que suba es la Egida o la
+        /// reencarnacion del Wraith King.
+        /// </summary>
+        private void FollowDeaths(GsiSnapshot s, bool turbo)
+        {
+            if (!s.InMatch || !s.HasStats || s.Hero.Length == 0)
+                return;
+            // Tras un corte no se sabe cuando ni donde murio.
+            if (_lastDeaths.HasValue && s.Deaths == _lastDeaths.Value + 1 && s.ClockTime - _lastClock <= 15 && _alive != null)
+                _deaths.Add(new DeathNote { At = s.ClockTime, X = _alive.X, Y = _alive.Y, Gold = _alive.Gold, Kept = _alive.Kept });
+            _lastDeaths = s.Deaths;
+            if (s.HeroDead || !s.Place.HasValue)
+                return;
+            bool keeps = s.ClockTime >= OwnWatch.KeepGoldFrom(turbo, Position.Core) && s.BuybackCooldown == 0;
+            _alive = new DeathNote { X = (int)s.Place.Value.X, Y = (int)s.Place.Value.Y, Gold = s.Gold, Kept = keeps ? OwnWatch.GoldToKeep(s, turbo) : 0 };
+        }
+
         private MatchRecord Read(GsiSnapshot s, bool turbo)
         {
             return new MatchRecord
@@ -98,6 +154,7 @@ namespace Dota_HotKeys.Timers
                 MatchId = s.MatchId,
                 EndedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
                 Hero = s.Hero,
+                Team = s.Team,
                 Won = s.Winner.Length == 0 || s.Team.Length == 0 ? (bool?)null : s.Winner == s.Team,
                 Turbo = turbo,
                 Duration = s.ClockTime,
@@ -109,7 +166,8 @@ namespace Dota_HotKeys.Timers
                 Denies = s.Denies,
                 GoldPerMinute = s.GoldPerMinute,
                 XpPerMinute = s.XpPerMinute,
-                LastHitsAt10 = _lastHitsAt10
+                LastHitsAt10 = _lastHitsAt10,
+                DeathLog = _deaths
             };
         }
     }

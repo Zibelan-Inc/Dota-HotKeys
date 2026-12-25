@@ -19,6 +19,9 @@ namespace Dota_HotKeys.Class
         public double LastHitsPerMinute { get; internal set; }
         public double? LastHitsAt10 { get; internal set; }
         public double? KillParticipation { get; internal set; }
+        public double Deaths { get; internal set; }
+        /// <summary>Solo de partidas con este heroe (npc_dota_hero_...); null si son de cualquiera.</summary>
+        public string Hero { get; internal set; }
     }
 
     /// <summary>
@@ -27,9 +30,11 @@ namespace Dota_HotKeys.Class
     /// </summary>
     public sealed class MatchHistory
     {
-        private const int Most = 200;
+        private const int Most = 1000;
         /// <summary>Con cuantas se hace la media.</summary>
         public const int Sample = 20;
+        /// <summary>Con menos partidas de un heroe, su media no dice nada.</summary>
+        public const int EnoughOfHero = 3;
 
         private readonly string _path;
         private readonly List<MatchRecord> _records = new List<MatchRecord>();
@@ -76,9 +81,11 @@ namespace Dota_HotKeys.Class
         /// bots se guardan, pero no cuentan: suben los numeros.
         /// </summary>
         /// <param name="except">Partida que no cuenta: la que se compara.</param>
-        public MatchAverages Average(bool turbo, MatchRecord except)
+        /// <param name="hero">Solo las de ese heroe; null para todas.</param>
+        public MatchAverages Average(bool turbo, MatchRecord except, string hero = null)
         {
-            List<MatchRecord> sample = _records.Where(r => r.Turbo == turbo && r != except && !r.Practice()).Take(Sample).ToList();
+            List<MatchRecord> sample = _records.Where(r => r.Turbo == turbo && r != except && !r.Practice() && (hero == null || r.Hero == hero))
+                .Take(Sample).ToList();
             if (sample.Count == 0)
                 return null;
             return new MatchAverages
@@ -91,8 +98,20 @@ namespace Dota_HotKeys.Class
                 LastHitsPerMinute = sample.Average(r => r.LastHitsPerMinute()),
                 // Average salta los null, y da null si no hay ninguno.
                 LastHitsAt10 = sample.Average(r => r.LastHitsAt10),
-                KillParticipation = sample.Average(r => r.KillParticipation())
+                KillParticipation = sample.Average(r => r.KillParticipation()),
+                Deaths = sample.Average(r => r.Deaths),
+                Hero = hero
             };
+        }
+
+        /// <summary>
+        /// Con que se compara una partida: con las del mismo heroe si hay bastantes y, si no,
+        /// con todas. Un support no farmea como un carry.
+        /// </summary>
+        public MatchAverages Usual(MatchRecord record)
+        {
+            MatchAverages same = Average(record.Turbo, record, record.Hero);
+            return same != null && same.Count >= EnoughOfHero ? same : Average(record.Turbo, record);
         }
     }
 }

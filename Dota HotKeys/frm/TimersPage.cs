@@ -15,11 +15,13 @@ namespace Dota_HotKeys.frm
     {
         private readonly AppCore _core = AppCore.Current;
         private readonly Dictionary<string, Label> _times = new Dictionary<string, Label>();
+        private readonly Dictionary<string, Label> _names = new Dictionary<string, Label>();
+        private readonly Dictionary<string, Guna2Button> _roles = new Dictionary<string, Guna2Button>();
         private readonly ToolTip _tips = new ToolTip();
-        private Label _clock, _state, _connection, _byKey, _watchState;
+        private Label _clock, _state, _connection, _byKey, _watchState, _role;
         private Guna2Button _connect, _place, _turbo;
         private string _dota;
-        private bool _installed, _oldDota, _answered;
+        private bool _installed, _oldDota, _answered, _restart;
         private DateTime _lookedAt;
 
         public TimersPage()
@@ -168,20 +170,26 @@ namespace Dota_HotKeys.frm
             else
                 state = Txt.Get("Esperando a Dota", "Waiting for Dota");
             SetText(_state, state);
-            if (_answered != _core.Settings.DotaAnswered)
+            if (_answered != _core.Settings.DotaAnswered || _restart != MustRestart())
                 RefreshConnection();
             RefreshEnemies();
+            RefreshRole();
 
             Dictionary<string, ObjectiveStatus> statuses = new Dictionary<string, ObjectiveStatus>();
             if (session.Live)
             {
-                foreach (ObjectiveStatus status in session.Tracker.GetStatuses(session.Clock.Seconds))
+                foreach (ObjectiveStatus status in session.Statuses(session.Clock.Seconds))
                     statuses[status.Id] = status;
             }
             foreach (KeyValuePair<string, Label> pair in _times)
             {
                 ObjectiveStatus status;
-                bool show = statuses.TryGetValue(pair.Key, out status) && (clockKnown || pair.Key == MatchTracker.Roshan);
+                // En gris, lo que hoy no se avisa por no ser de su rol.
+                bool off = statuses.TryGetValue(pair.Key, out status) && status.OffRole;
+                Color color = off ? Ui.Muted : Color.White;
+                if (_names[pair.Key].ForeColor != color)
+                    _names[pair.Key].ForeColor = color;
+                bool show = status != null && !off && (clockKnown || pair.Key == MatchTracker.Roshan);
                 SetText(pair.Value, show ? ObjectiveTexts.Value(status) : "");
                 if (show)
                     pair.Value.ForeColor = status.Phase == ObjectivePhase.Waiting || status.Phase == ObjectivePhase.Unknown ? Color.White : OverlayRenderer.PhaseColor(status.Phase);
@@ -204,7 +212,16 @@ namespace Dota_HotKeys.frm
         {
             const int x = 320;
             Ui.Heading(this, Txt.Get("AVISAR DE", "WARN ABOUT"), x, 24);
-            Label always = Ui.Label(this, Txt.Get("Siempre a la vista", "Always visible"), x + 256, 24, 8.25f, Ui.Muted, false);
+            AddRole(AppSettings.AutoRole, "Auto", x, 46, Txt.Get(
+                "Lo deduce de tu héroe, de tu carril y de tus last hits.\nMientras no está claro, avisa de todo lo que te podría tocar.",
+                "Worked out from your hero, your lane and your last hits.\nUntil it is clear, it warns about anything that might be yours."));
+            AddRole("carry", "Carry", x + 50, 48, null);
+            AddRole("mid", "Mid", x + 102, 40, null);
+            AddRole("offlane", "Offlane", x + 146, 58, null);
+            AddRole("support", "Support", x + 208, 60, null);
+            AddRole("all", Txt.Get("Todo", "All"), x + 272, 48, Txt.Get("Avisa de todo, juegues de lo que juegues.", "Warns about everything, whatever you play."));
+            _role = Ui.Label(this, "", x, 76, 8.25f, Ui.Muted, false);
+            Label always = Ui.Label(this, Txt.Get("Siempre a la vista", "Always visible"), x + 226, 76, 8.25f, Ui.Muted, false);
             _tips.SetToolTip(always, Txt.Get("Apagado: solo aparece cuando está a punto de salir.", "Off: only shows up when it is about to spawn."));
 
             List<string> ids = new List<string> { MatchTracker.Roshan, MatchTracker.Tormentor };
@@ -212,44 +229,98 @@ namespace Dota_HotKeys.frm
                 ids.Add(o.Id);
             ids.Add(EnemyTracker.Glyph);
             ids.Add(EnemyTracker.Buyback);
+            ids.Add(OwnWatch.Buyback);
+            ids.Add(OwnWatch.Teleport);
 
-            int y = 48;
+            int y = 92;
             foreach (string item in ids)
             {
                 string id = item;
-                Ui.Toggle(this, x, y + 4, _core.Settings.Objectives.Contains(id), on => SetMember(_core.Settings.Objectives, id, on));
-                PictureBox icon = new PictureBox { Location = new Point(x + 44, y + 2), Size = new Size(24, 24), BackColor = Color.Transparent };
+                Ui.Toggle(this, x, y + 2, _core.Settings.Objectives.Contains(id), on => SetMember(_core.Settings.Objectives, id, on));
+                PictureBox icon = new PictureBox { Location = new Point(x + 44, y), Size = new Size(24, 24), BackColor = Color.Transparent };
                 icon.Paint += (s, e) =>
                 {
                     e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                     OverlayRenderer.DrawIcon(e.Graphics, id, new RectangleF(1, 1, 21, 21), Resources.icon_roshan);
                 };
                 Controls.Add(icon);
-                Ui.Label(this, ObjectiveTexts.Name(id, _core.Timings), x + 74, y + 5, 9f, Color.White, false);
-                _times[id] = Ui.Label(this, "", x + 222, y + 4, 9.75f, Color.White, true);
-                // El buyback solo tiene fila cuando a alguien le falta: no hay nada que elegir.
-                if (id != EnemyTracker.Buyback)
-                    Ui.Toggle(this, x + 288, y + 4, _core.Settings.AlwaysVisible.Contains(id), on => SetMember(_core.Settings.AlwaysVisible, id, on));
-                y += 26;
+                _names[id] = Ui.Label(this, ObjectiveTexts.Name(id, _core.Timings), x + 74, y + 3, 9f, Color.White, false);
+                _times[id] = Ui.Label(this, "", x + 222, y + 2, 9.75f, Color.White, true);
+                // Estos dos solo tienen fila cuando a alguien le falta: no hay nada que elegir.
+                if (id != EnemyTracker.Buyback && id != OwnWatch.Teleport)
+                    Ui.Toggle(this, x + 288, y + 2, _core.Settings.AlwaysVisible.Contains(id), on => SetMember(_core.Settings.AlwaysVisible, id, on));
+                y += 24;
             }
+            _tips.SetToolTip(_names[OwnWatch.Buyback], Txt.Get(
+                "Desde el 30:00, o el 40:00 si juegas de support: si lo tienes, cuánto oro te falta o cuándo vuelve.\nCuenta también el oro que se pierde al morir. Avisa si una compra te deja sin él.\nEn Turbo, desde el 18:00 y el 24:00.",
+                "From 30:00, or 40:00 if you play support: whether you have it, the gold you miss or when it is back.\nIt also counts the gold lost on death. It warns when a purchase leaves you without it.\nIn Turbo, from 18:00 and 24:00."));
+            _tips.SetToolTip(_names[OwnWatch.Teleport], Txt.Get(
+                "Desde el 10:00 (5:00 en Turbo), cuando llevas un minuto sin TP.",
+                "From 10:00 (5:00 in Turbo), when you have been without a TP scroll for a minute."));
 
-            SecondsRow(x, y + 8, Txt.Get("Avisar", "Warn"), 5, 120, 5, _core.Settings.WarnSeconds, value => _core.Settings.WarnSeconds = value);
-            NumericUpDown stack = SecondsRow(x, y + 34, "Stack", 3, 30, 1, _core.Settings.StackWarnSeconds, value => _core.Settings.StackWarnSeconds = value);
+            SecondsField(x, y + 4, Txt.Get("Avisar", "Warn"), 5, 120, 5, _core.Settings.WarnSeconds, value => _core.Settings.WarnSeconds = value);
+            NumericUpDown stack = SecondsField(x + 168, y + 4, "Stack", 3, 30, 1, _core.Settings.StackWarnSeconds, value => _core.Settings.StackWarnSeconds = value);
             _tips.SetToolTip(stack, Txt.Get("Lo que tardas en llegar al campamento.", "How long you need to reach the camp."));
 
-            Ui.Label(this, "Turbo", x, y + 66, 9f, Color.White, false);
-            _turbo = Ui.Button(this, TurboText(), x + 52, y + 62, 110, NextTurbo);
-            Ui.Label(this, Txt.Get("Tiempos del parche ", "Timings for patch ") + _core.Timings.Patch, x + 174, y + 67, 8.25f, Ui.Muted, false);
+            Ui.Label(this, "Turbo", x, y + 33, 9f, Color.White, false);
+            _turbo = Ui.Button(this, TurboText(), x + 46, y + 30, 104, NextTurbo);
+            _turbo.Height = 24;
+            Ui.Label(this, Txt.Get("Tiempos del parche ", "Timings for patch ") + _core.Timings.Patch, x + 168, y + 34, 8.25f, Ui.Muted, false);
         }
 
-        /// <summary>"Avisar [30] segundos antes".</summary>
-        private NumericUpDown SecondsRow(int x, int y, string text, int min, int max, int step, int value, Action<int> save)
+        private void AddRole(string role, string text, int x, int width, string tip)
+        {
+            Guna2Button button = Ui.Button(this, text, x, 46, width, () =>
+            {
+                _core.Settings.Role = role;
+                Apply();
+                RefreshMatch();
+            });
+            button.Height = 24;
+            button.Font = new Font("Segoe UI", 8.25f);
+            _roles[role] = button;
+            if (tip != null)
+                _tips.SetToolTip(button, tip);
+        }
+
+        private void RefreshRole()
+        {
+            string chosen = _core.Settings.Role;
+            foreach (KeyValuePair<string, Guna2Button> pair in _roles)
+            {
+                Color fill = pair.Key == chosen ? Ui.Accent : Ui.Field;
+                if (pair.Value.FillColor != fill)
+                    pair.Value.FillColor = fill;
+            }
+            MatchSession session = _core.Session;
+            string text;
+            if (chosen == "all")
+                text = Txt.Get("Sin filtrar por rol", "Not filtered by role");
+            else if (chosen != AppSettings.AutoRole)
+                text = Txt.Get("Solo lo de tu rol", "Only what suits your role");
+            else if (session.Manual)
+                text = Txt.Get("Sin conexión: elige tu rol", "No connection: pick your role");
+            else if (!session.Live)
+                text = Txt.Get("Tu rol sale en la partida", "Your role shows in the match");
+            else
+                text = RoleText(session.Role.Now);
+            SetText(_role, text);
+        }
+
+        private static string RoleText(Position now)
+        {
+            string name = Positions.Name(now);
+            return name == null ? Txt.Get("Rol: aún no está claro", "Role: not clear yet") : Txt.Get("Juegas de ", "You play ") + name;
+        }
+
+        /// <summary>"Avisar [30] s antes".</summary>
+        private NumericUpDown SecondsField(int x, int y, string text, int min, int max, int step, int value, Action<int> save)
         {
             Ui.Label(this, text, x, y + 3, 9f, Color.White, false);
             NumericUpDown seconds = new NumericUpDown
             {
-                Location = new Point(x + 52, y),
-                Size = new Size(52, 24),
+                Location = new Point(x + 46, y),
+                Size = new Size(46, 24),
                 Minimum = min,
                 Maximum = max,
                 Increment = step,
@@ -261,7 +332,7 @@ namespace Dota_HotKeys.frm
             };
             seconds.ValueChanged += (s, e) => { save((int)seconds.Value); Apply(); };
             Controls.Add(seconds);
-            Ui.Label(this, Txt.Get("segundos antes", "seconds before"), x + 110, y + 3, 9f, Color.White, false);
+            Ui.Label(this, Txt.Get("s antes", "s before"), x + 95, y + 3, 9f, Color.White, false);
             return seconds;
         }
 
@@ -368,9 +439,14 @@ namespace Dota_HotKeys.frm
             _connect.Text = _installed ? Txt.Get("Desconectar", "Disconnect") : Txt.Get("Conectar con Dota", "Connect to Dota");
 
             _answered = _core.Settings.DotaAnswered;
+            _restart = MustRestart();
             string text;
             if (_core.GsiError != null)
                 text = Txt.Get("No se puede escuchar en el puerto ", "Cannot listen on port ") + _core.Settings.GsiPort + ": " + _core.GsiError;
+            else if (_restart)
+                text = Txt.Get(
+                    "Reinicia Dota una vez: esta versión le pide un dato más, tus objetos, para saber si llevas TP. Lo demás ya funciona.",
+                    "Restart Dota once: this version asks it for one more thing, your items, to know whether you carry a TP scroll. Everything else already works.");
             else if (_installed && _answered)
                 text = Txt.Get(
                     "Todo listo: el reloj y la muerte de Roshan llegan solos del juego. Para ver el aviso, en Vídeo usa \"Ventana sin bordes\".",
@@ -386,6 +462,12 @@ namespace Dota_HotKeys.frm
                     "El reloj y la muerte de Roshan llegarán solos del juego, por la vía que ofrece Valve (Game State Integration). No se lee la memoria del juego.",
                     "The clock and Roshan kills will come from the game itself, through Valve's Game State Integration. Game memory is never read.");
             _connection.Text = text;
+        }
+
+        /// <summary>Dota contesta, pero con el archivo de una version anterior.</summary>
+        private bool MustRestart()
+        {
+            return _installed && _core.Settings.DotaAnswered && _core.Session.SendsItems == false;
         }
 
         private void Connect()

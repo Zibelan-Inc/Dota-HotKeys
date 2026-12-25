@@ -258,9 +258,23 @@ namespace Dota_HotKeys.Overlay
                             g.FillRectangle(tower, r.X + r.Width * (0.3f + 0.155f * i), r.Y + r.Height * 0.22f, r.Width * 0.09f, r.Height * 0.16f);
                     }
                     break;
+                case OwnWatch.Teleport:
+                    // Un pergamino enrollado.
+                    using (SolidBrush paper = new SolidBrush(Color.FromArgb(120, 190, 255)))
+                    using (SolidBrush roll = new SolidBrush(Color.FromArgb(206, 230, 255)))
+                    using (Pen ink = new Pen(Color.FromArgb(30, 74, 124), r.Width * 0.08f))
+                    {
+                        g.FillRectangle(paper, r.X + r.Width * 0.18f, r.Y + r.Height * 0.14f, r.Width * 0.64f, r.Height * 0.72f);
+                        g.FillEllipse(roll, r.X + r.Width * 0.06f, r.Y + r.Height * 0.02f, r.Width * 0.88f, r.Height * 0.24f);
+                        g.FillEllipse(roll, r.X + r.Width * 0.06f, r.Y + r.Height * 0.74f, r.Width * 0.88f, r.Height * 0.24f);
+                        g.DrawLine(ink, r.X + r.Width * 0.32f, r.Y + r.Height * 0.42f, r.X + r.Width * 0.68f, r.Y + r.Height * 0.42f);
+                        g.DrawLine(ink, r.X + r.Width * 0.32f, r.Y + r.Height * 0.59f, r.X + r.Width * 0.6f, r.Y + r.Height * 0.59f);
+                    }
+                    break;
+                case OwnWatch.Buyback:
                 case EnemyTracker.Buyback:
                     // Una moneda con una flecha de vuelta.
-                    using (SolidBrush coin = new SolidBrush(Color.FromArgb(240, 190, 72)))
+                    using (SolidBrush coin = new SolidBrush(id == OwnWatch.Buyback ? Color.FromArgb(104, 214, 142) : Color.FromArgb(240, 190, 72)))
                     using (Pen arrow = new Pen(Color.FromArgb(84, 56, 12), r.Width * 0.1f))
                     {
                         g.FillEllipse(coin, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);

@@ -27,8 +27,13 @@ Remove-Item $folder, $local -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $folder | Out-Null
 $dota = Join-Path $env:TEMP 'dota-falso'
 & $Tests --dota-falso $dota
-@{ Language = 'es'; GsiToken = 'prueba'; OverlayOnlyInDota = $false; MatchupService = 'http://localhost:47099/'; DotaFolder = $dota; WatchEnemies = $true; HeroNotes = @{ Muerta = 'Comprar dos ramas.' } } |
+@{ Language = 'es'; GsiToken = 'prueba'; OverlayOnlyInDota = $false; Role = 'all'; MatchupService = 'http://localhost:47099/'; DotaFolder = $dota; WatchEnemies = $true; HeroNotes = @{ Muerta = 'Comprar dos ramas.' } } |
     ConvertTo-Json | Set-Content (Join-Path $folder 'settings.json') -Encoding ascii
+
+# Conectado con una version anterior, que no pedia los objetos: el programa lo pone al dia.
+$cfg = Join-Path $dota 'game\dota\cfg\gamestate_integration\gamestate_integration_dotahotkeys.cfg'
+New-Item -ItemType Directory -Force (Split-Path $cfg) | Out-Null
+Set-Content $cfg '"Dota HotKeys" { "data" { "map" "1" } }' -Encoding ascii
 
 # Los datos de heroes salen de un servicio inventado: la prueba no va a OpenDota.
 $service = Start-Process $Tests '--opendota-falso', '47099' -PassThru -WindowStyle Hidden
@@ -113,14 +118,16 @@ function Keys([byte[]]$codes) {
     Start-Sleep -Milliseconds 800
 }
 
-function Send([int]$clock, [string]$events, [string]$state = 'GAME_IN_PROGRESS', [string]$winner = 'none', [string]$enemies = $null) {
+function Send([int]$clock, [string]$events, [string]$state = 'GAME_IN_PROGRESS', [string]$winner = 'none', [string]$enemies = $null,
+              [int]$mine = 0, [string]$tp = $null, [int]$deaths = 3, [string]$alive = 'true') {
     $gold = [int]($clock * 1.5)
     $body = '{"map":{"matchid":"8600000001","game_time":' + ($clock + 270) + ',"clock_time":' + $clock +
         ',"game_state":"DOTA_GAMERULES_STATE_' + $state + '","paused":false,"customgamename":"","win_team":"' + $winner +
         '","radiant_score":31,"dire_score":22},' +
         '"player":{"team_name":"radiant","activity":"playing","gold_from_income":' + $gold +
-        ',"kills":9,"deaths":3,"assists":12,"last_hits":' + [int]($clock / 8) + ',"denies":4,"gpm":588,"xpm":655},' +
-        '"hero":{"name":"npc_dota_hero_muerta","xpos":5503,"ypos":-5384},' +
+        ',"gold":' + $mine + ',"kills":9,"deaths":' + $deaths + ',"assists":12,"last_hits":' + [int]($clock / 8) + ',"denies":4,"gpm":588,"xpm":655},' +
+        '"hero":{"name":"npc_dota_hero_muerta","xpos":5503,"ypos":-5384,"alive":' + $alive + ',"buyback_cost":1480,"buyback_cooldown":0},' +
+        $(if ($tp) { '"items":{"slot0":{"name":"item_blink"},"teleport0":{"name":"' + $tp + '"}},' }) +
         '"minimap":{' + $enemies + '},' +
         '"events":[' + $events + '],"auth":{"token":"prueba"}}'
     Invoke-WebRequest 'http://localhost:47010/' -Method Post -Body $body -UseBasicParsing | Out-Null
@@ -244,7 +251,23 @@ Shot '6-roshan-puede-estar'
 Send 1600 ((Generic 'CHAT_MESSAGE_GLYPH_USED' 3 1598) + ',' + (Generic 'CHAT_MESSAGE_GLYPH_USED' 2 1599) + ',' + (Generic 'CHAT_MESSAGE_BUYBACK' 7 1599))
 Shot '6b-glifo-y-buyback'
 
-Send 2400 '' 'POST_GAME' 'radiant'
+# Con el rol en automatico ya no se dice lo que no toca: Muerta es carry o mid, y la runa de
+# recompensa de los 28:00 no es cosa suya.
+Click 451 20
+Click 343 111
+Shot '6b2-rol-automatico'
+Send 1655 ''
+
+# Una compra lo deja sin oro para el buyback y se queda sin TP; luego muere con oro encima.
+Send 1820 '' -mine 2600 -tp 'item_tpscroll'
+Send 1822 '' -mine 700 -tp 'empty'
+Shot '6b3-sin-buyback'
+foreach ($clock in 1835, 1850, 1865, 1880, 1890) { Send $clock '' -mine 700 -tp 'empty' }
+Shot '6b4-sin-tp'
+Send 1900 '' -mine 5000 -tp 'item_tpscroll'
+Send 1901 '' -mine 4500 -tp 'item_tpscroll' -deaths 4 -alive 'false'
+
+Send 2400 '' 'POST_GAME' 'radiant' -deaths 4
 Start-Sleep 1
 Shot '6c-resumen'
 $summary = Different $empty (Card)
@@ -252,6 +275,12 @@ Write-Host "Resumen al acabar: cambia el $summary % de su zona."
 if ($summary -lt 60) { throw 'El resumen no se ve.' }
 
 Click 542 20; Shot '6d-partidas'
+$still = Inside 40 439 960 60
+Click 200 220   # la partida: debajo salen sus muertes
+Shot '6d2-muertes'
+$deaths = Different $still (Inside 40 439 960 60)
+Write-Host "Muertes de la partida: cambia el $deaths % de su zona."
+if ($deaths -lt 1) { throw 'Las muertes no se ven.' }
 Click 630 20; Start-Sleep 1
 $still = Inside 460 370 430 160
 Keys 0x51; Keys 0x57; Keys 0x57; Keys 0x52   # Q W W R: invoca Tornado
@@ -322,6 +351,12 @@ if ($text -notmatch 'Prepara el stack') { throw 'No aviso para stackear.' }
 if ($text -match 'Roshan muerto \(con el atajo\)') { throw 'Conto dos veces a Roshan.' }
 if (([regex]::Matches($text, 'El enemigo us. el glifo')).Count -ne 1) { throw 'No conto bien el glifo enemigo.' }
 if ($text -notmatch 'Buyback de un enemigo') { throw 'No conto el buyback.' }
+if ($text -notmatch 'Conexi.n con Dota puesta al d.a' -or (Get-Content $cfg -Raw) -notmatch '"items"') { throw 'No puso al dia la conexion con Dota.' }
+if ($text -notmatch 'Runa de poder en 2\d segundos') { throw 'No aviso de la runa de los 28:00 a un mid.' }
+if ($text -match 'Runa de poder y runa de recompensa en 2') { throw 'Aviso de una runa que no es de su rol.' }
+if (([regex]::Matches($text, 'Te quedaste sin oro para el buyback')).Count -ne 1) { throw 'No aviso una vez del buyback.' }
+if (([regex]::Matches($text, 'No llevas TP')).Count -ne 1) { throw 'No aviso una vez de que falta el TP.' }
+if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"DeathLog":\[\{"At":1901') { throw 'No apunto la muerte.' }
 if ($text -notmatch 'Victoria . Muerta') { throw 'No guardo la partida.' }
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"GoldPerMinute":588') { throw 'La partida no esta en matches.json.' }
 if ((Get-Content (Join-Path $folder 'settings.json') -Raw) -notmatch '"arc_flux_spark":\d+') { throw 'No guardo el mejor tiempo del entrenador.' }

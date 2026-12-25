@@ -4,13 +4,17 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
+using System.Linq;
 using System.Text;
 using Dota_HotKeys.Class;
 using Dota_HotKeys.Timers;
 
 namespace Dota_HotKeys.Overlay
 {
-    /// <summary>Una linea de la tarjeta: "Oro por minuto   612   media 540".</summary>
+    /// <summary>
+    /// Una linea de la tarjeta: "Oro por minuto   612   media 540". Sin valor, es el titulo
+    /// de las que van debajo.
+    /// </summary>
     public sealed class CardLine
     {
         public string Label;
@@ -60,7 +64,7 @@ namespace Dota_HotKeys.Overlay
         public static Card Summary(MatchRecord r, MatchAverages average, string key)
         {
             HeroInfo hero = HeroCatalog.Find(r.Hero);
-            string name = hero == null ? "" : " · " + hero.Name;
+            string name = hero == null ? "" : " · " + hero.Name, played = hero == null ? r.Hero : hero.Name;
             string result = r.Won == null ? Txt.Get("Fin de la partida", "Match over")
                 : r.Won.Value ? Txt.Get("Victoria", "Victory") : Txt.Get("Derrota", "Defeat");
             Card card = new Card
@@ -77,20 +81,48 @@ namespace Dota_HotKeys.Overlay
             if (r.KillParticipation().HasValue)
                 card.Add(Txt.Get("Muertes en las que estuviste", "Kill participation"), r.KillParticipation().Value * 100,
                     average == null ? null : average.KillParticipation * 100, "0", " %");
+            card.Add(Txt.Get("Muertes tuyas", "Your deaths"), r.Deaths, average == null ? (double?)null : average.Deaths, "0.#", lessIsBetter: true);
+            card.AddDeaths(r);
             card.Footer = (r.Practice()
                 ? Txt.Get("Partida de práctica o con bots: no cuenta para tu media.", "Practice or bot match: it does not count for your average.")
                 : average == null
                 ? r.Turbo
                     ? Txt.Get("Primera partida de Turbo guardada: la próxima se compara con esta.", "First Turbo match saved: the next one is compared with it.")
                     : Txt.Get("Primera partida normal guardada: la próxima se compara con esta.", "First regular match saved: the next one is compared with it.")
+                : average.Hero != null
+                    ? Txt.Get("Comparado con tus últimas " + average.Count + " partidas con " + played + ".", "Compared with your last " + average.Count + " matches as " + played + ".")
                 : average.Count == 1
                     ? Txt.Get("Comparado con tu partida anterior.", "Compared with your previous match.")
-                    : Txt.Get("Comparado con tus " + average.Count + " partidas anteriores.", "Compared with your last " + average.Count + " matches."))
+                    : Txt.Get("Comparado con tus últimas " + average.Count + " partidas, con cualquier héroe.", "Compared with your last " + average.Count + " matches, on any hero."))
                 + (string.IsNullOrEmpty(key) ? "" : " " + CloseHint(key));
             return card;
         }
 
-        private void Add(string label, double value, double? average, string format, string unit = "")
+        /// <summary>Las muertes que caben: si hay mas, las que costaron mas oro.</summary>
+        private const int MostDeaths = 5;
+
+        private void AddDeaths(MatchRecord r)
+        {
+            if (r.DeathLog == null || r.DeathLog.Count == 0)
+                return;
+            List<DeathNote> shown = r.DeathLog.OrderByDescending(d => d.Unspent()).Take(MostDeaths).OrderBy(d => d.At).ToList();
+            Lines.Add(new CardLine
+            {
+                Label = shown.Count == r.Deaths
+                    ? Txt.Get("Dónde moriste y el oro sin gastar", "Where you died and unspent gold")
+                    : Txt.Get(shown.Count + " de tus " + r.Deaths + " muertes; todas, en MATCHES", shown.Count + " of your " + r.Deaths + " deaths; all in MATCHES")
+            });
+            foreach (DeathNote d in shown)
+                Lines.Add(new CardLine
+                {
+                    Label = DeathTexts.Where(d, r.Team != "dire"),
+                    Value = "",
+                    Note = DeathTexts.Gold(d) + Txt.Get(" de oro", " gold"),
+                    Better = DeathTexts.Wasted(d) ? false : (bool?)null
+                });
+        }
+
+        private void Add(string label, double value, double? average, string format, string unit = "", bool lessIsBetter = false)
         {
             // Se compara lo que se lee: 6,04 y 6,01 son el mismo 6,0.
             string mine = value.ToString(format), usual = average.HasValue ? average.Value.ToString(format) : null;
@@ -99,7 +131,7 @@ namespace Dota_HotKeys.Overlay
                 Label = label,
                 Value = mine + unit,
                 Note = usual == null ? "" : Txt.Get("media ", "avg ") + usual + unit,
-                Better = usual == null || usual == mine ? (bool?)null : value > average.Value
+                Better = usual == null || usual == mine ? (bool?)null : value > average.Value != lessIsBetter
             });
         }
 
@@ -182,6 +214,12 @@ namespace Dota_HotKeys.Overlay
                     }
                     foreach (CardLine line in card.Lines)
                     {
+                        if (line.Value == null)
+                        {
+                            g.DrawString(line.Label, small, muted, new RectangleF(Padding, y + 4, inner, LineHeight - 4), single);
+                            y += LineHeight;
+                            continue;
+                        }
                         g.DrawString(line.Label, body, white, new RectangleF(Padding, y, 190, LineHeight), single);
                         g.DrawString(line.Value, value, white, new RectangleF(Padding, y, 230, LineHeight), right);
                         g.DrawString(line.Note, small, line.Better == null ? muted : line.Better.Value ? good : bad, new RectangleF(Padding, y, inner, LineHeight), right);

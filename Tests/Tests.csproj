@@ -29,6 +29,7 @@
     <Compile Include="..\Dota HotKeys\Overlay\Card.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\ObjectiveTexts.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\EnemyTexts.cs" />
+    <Compile Include="..\Dota HotKeys\Overlay\DeathTexts.cs" />
     <Compile Include="..\Dota HotKeys\Overlay\OverlayRenderer.cs" />
     <Compile Include="..\Dota HotKeys\Class\AppLog.cs" />
     <Compile Include="..\Dota HotKeys\Class\AppSettings.cs" />

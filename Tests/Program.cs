@@ -634,13 +634,19 @@ namespace Tests
                 File.WriteAllText(Path.Combine(folder, "settings.json"),
                     "{\"Objectives\":[\"roshan\",\"tormentor\",\"power\",\"water\",\"bounty\",\"wisdom\"],\"AlwaysVisible\":[\"roshan\"],\"WarnSeconds\":45}");
                 AppSettings s = AppSettings.Load(folder, nothing, out notice);
-                Check.Equal("roshan tormentor power water bounty wisdom siege stack glyph buyback", string.Join(" ", s.Objectives));
+                Check.Equal("roshan tormentor power water bounty wisdom siege stack glyph buyback mybuyback tp", string.Join(" ", s.Objectives));
                 Check.Equal(45, s.WarnSeconds);
                 Check.Equal(10, s.StackWarnSeconds);
+                Check.Equal("roshan mybuyback", string.Join(" ", s.AlwaysVisible));
+                Check.Equal("auto", s.Role);
+                s.Role = "camarero";
+                s.AlwaysVisible.Remove("mybuyback");
                 s.Objectives.Remove("stack");
                 s.Save();
                 s = AppSettings.Load(folder, nothing, out notice);
-                Check.Equal("roshan tormentor power water bounty wisdom siege glyph buyback", string.Join(" ", s.Objectives), "lo apagado sigue apagado");
+                Check.Equal("roshan tormentor power water bounty wisdom siege glyph buyback mybuyback tp", string.Join(" ", s.Objectives), "lo apagado sigue apagado");
+                Check.Equal("roshan", string.Join(" ", s.AlwaysVisible), "lo quitado de la vista, tambien");
+                Check.Equal("auto", s.Role, "un rol que no existe no vale");
             }
             finally { Directory.Delete(folder, true); }
         }
@@ -897,6 +903,305 @@ namespace Tests
             Check.True(Status(session.Tracker, "glyph", 1181).AtMost, "en el corte pudo usar la otra");
         }
 
+        // ---- El rol del jugador ----
+
+        private static RoleGuess Played(Position hero, MapPoint place, double lastHitsPerMinute, bool radiant = true, int until = 400)
+        {
+            RoleGuess role = new RoleGuess { Hero = hero };
+            for (int clock = 0; clock <= until; clock += 2)
+                role.Observe(clock, place, (int)(lastHitsPerMinute * clock / 60), radiant, false);
+            return role;
+        }
+
+        public static void RoleComesFromLaneAndLastHits()
+        {
+            Position any = Position.None;
+            Check.Equal(Position.Any, Played(any, BotLane, 6, until: 140).Now, "aun es pronto");
+            Check.Equal(Position.Carry, Played(any, BotLane, 6).Now, "Radiant, abajo");
+            Check.Equal(Position.Offlane, Played(any, BotLane, 6, radiant: false).Now, "Dire, abajo");
+            Check.Equal(Position.Offlane, Played(any, TopLane, 4).Now);
+            Check.Equal(Position.Carry, Played(any, TopLane, 4, radiant: false).Now);
+            Check.Equal(Position.Support5, Played(any, BotLane, 0.8).Now);
+            Check.Equal(Position.Support4, Played(any, TopLane, 0.8).Now);
+            Check.Equal(Position.Mid, Played(any, MidLane, 7).Now);
+            Check.Equal(Position.Any, Played(any, new MapPoint(-2000, -4500), 7).Now, "en el bosque no se sabe");
+            Check.Equal("Support", Positions.Name(Played(any, TopLane, 0.8).Now));
+            Check.Equal(null, Positions.Name(Position.Any));
+        }
+
+        public static void RoleRespectsTheHeroAndTheChoice()
+        {
+            Check.Equal(Position.Mid | Position.Carry, Played(Position.Mid | Position.Carry, BotLane, 6, until: 100).Now, "mientras tanto, lo que puede ser");
+            Check.Equal(Position.Carry, Played(Position.Carry, BotLane, 1).Now, "un carry al que le va mal no es support");
+            Check.Equal(Position.Support5, Played(Position.Support, BotLane, 3).Now, "un support que farmea algo sigue siendolo");
+            Check.Equal(Position.Support, Played(Position.Support, MidLane, 1).Now, "ni es mid por pasar por ahi");
+            Check.Equal(Position.Offlane, Played(Position.Offlane, BotLane, 6).Now, "carriles cambiados");
+            RoleGuess role = Played(Position.None, BotLane, 6);
+            role.Chosen = Position.Support;
+            Check.Equal(Position.Support, role.Now, "manda el jugador");
+            role.Chosen = Position.None;
+            Check.Equal(Position.Carry, role.Now);
+            role.Reset();
+            Check.Equal(Position.Any, role.Now, "otra partida");
+            // Va de un carril a otro: no se decide.
+            role = new RoleGuess();
+            for (int clock = 0; clock <= 400; clock += 5)
+                role.Observe(clock, clock % 15 == 0 ? BotLane : clock % 15 == 5 ? MidLane : TopLane, 0, true, false);
+            Check.Equal(Position.Any, role.Now);
+        }
+
+        public static void OnlyTheAlertsOfTheRoleAreGiven()
+        {
+            MatchTimings timings = MatchTimings.CreateDefault();
+            timings.Find("power").Positions = new Dictionary<string, int> { { "mid", 1200 }, { "support", 600 } };
+            MatchTracker t = new MatchTracker(timings);
+            t.Enabled.Clear();
+            t.Enabled.Add("power");
+            Func<Position, int, string> said = (role, clock) =>
+            {
+                t.Reset();
+                t.Roles = role;
+                t.TakeAlerts(clock - 1);
+                return string.Join(",", t.TakeAlerts(clock).Select(a => a.Id));
+            };
+            Check.Equal("power", said(Position.Mid, 6 * 60 - 30));
+            Check.Equal("", said(Position.Carry, 6 * 60 - 30), "al carry no");
+            Check.Equal(true, Status(t, "power", 6 * 60 - 30).OffRole);
+            Check.Equal("power", said(Position.Carry | Position.Mid, 6 * 60 - 30), "si no se sabe, si");
+            Check.Equal("power", said(Position.Support4, 10 * 60 - 30));
+            Check.Equal("", said(Position.Support4, 12 * 60 - 30), "ya no le toca");
+            Check.Equal("power", said(Position.Mid, 20 * 60 - 30));
+            Check.Equal("", said(Position.Mid, 22 * 60 - 30));
+            Check.Equal("power", said(Position.Any, 40 * 60 - 30), "Todo es todo");
+            timings.Find("power").Positions["camarero"] = 5;
+            Check.True(timings.Validate() != null, "una posicion mal escrita se avisa");
+        }
+
+        public static void EveryRoleHearsWhatItNeeds()
+        {
+            MatchTimings timings = MatchTimings.CreateDefault();
+            Func<Position, int, int, string> hears = (role, from, to) =>
+            {
+                MatchTracker t = new MatchTracker(timings) { Roles = role };
+                t.Enabled.Remove(MatchTracker.Roshan);
+                t.Enabled.Remove(MatchTracker.Tormentor);
+                List<string> ids = new List<string>();
+                for (int clock = from; clock < to; clock++)
+                    ids.AddRange(t.TakeAlerts(clock).Select(a => a.Id));
+                return string.Join(" ", ids.GroupBy(id => id).Select(g => g.Key + g.Count()));
+            };
+            Check.Equal("lotus2 siege1", hears(Position.Carry, 0, 600 - 30), "los diez primeros minutos del carry");
+            Check.Equal("water2 siege1 power2", hears(Position.Mid, 0, 600 - 30));
+            Check.Equal("lotus3 siege1 wisdom1", hears(Position.Offlane, 0, 600 - 30));
+            Check.Equal("stack8 lotus3 bounty2 power2 wisdom1", hears(Position.Support4, 0, 600 - 30));
+            Check.Equal("bounty3 lotus3 wisdom1", hears(Position.Support5, 1800, 2400 - 30).Replace("wisdom2", "wisdom1").Replace("bounty2", "bounty3"));
+            Check.Equal("siege3", hears(Position.Offlane, 1801, 2250));
+        }
+
+        public static void OldTimingsFilesLearnTheRoles()
+        {
+            string file = Path.Combine(TempFolder(), "timings.json");
+            try
+            {
+                string error, json = File.ReadAllText(Data("timings.json"));
+                File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(json, ",\\s*\"Positions\": \\{[^}]*\\}", ""));
+                MatchTimings old = MatchTimings.Load(file, out error);
+                Check.Equal(null, error);
+                Check.Equal(false, old.Find("water").IsFor(Position.Carry, 120));
+                File.WriteAllText(file, json.Replace("{ \"mid\": 0 }", "{}"));
+                old = MatchTimings.Load(file, out error);
+                Check.Equal(null, error);
+                Check.Equal(true, old.Find("water").IsFor(Position.Carry, 120), "vacio es para todos");
+            }
+            finally { Directory.Delete(Path.GetDirectoryName(file), true); }
+        }
+
+        public static void EveryHeroHasItsPositions()
+        {
+            Check.Equal("", string.Join(" ", HeroCatalog.All.Where(h => h.Positions == Position.None).Select(h => h.Name)));
+            Check.Equal(Position.Offlane, Hero("axe").Positions);
+            Check.Equal(Position.Offlane, Hero("mars").Positions);
+            Check.Equal(Position.Mid, Hero("storm_spirit").Positions);
+            foreach (Position p in new[] { Position.Carry, Position.Mid, Position.Offlane, Position.Support4, Position.Support5 })
+                Check.True(HeroCatalog.All.Count(h => (h.Positions & p) != 0) >= 25, "hay donde elegir de " + p);
+        }
+
+        // ---- El buyback y el TP del jugador ----
+
+        /// <summary>El jugador, con su oro, su buyback y sus objetos.</summary>
+        private static string Mine(int clock, int gold, string items = "\"teleport0\":{\"name\":\"item_tpscroll\"}", int cooldown = 0, bool alive = true,
+            int deaths = 2, string place = "-698,-642", int cost = 1500)
+        {
+            string[] at = place.Split(',');
+            return Phase("GAME_IN_PROGRESS", clock, "npc_dota_hero_axe", Stats(50, 400).Replace("\"deaths\":2", "\"deaths\":" + deaths) + ",\"gold\":" + gold)
+                .Replace("\"npc_dota_hero_axe\"", "\"npc_dota_hero_axe\",\"xpos\":" + at[0] + ",\"ypos\":" + at[1] + ",\"alive\":" + (alive ? "true" : "false")
+                    + ",\"buyback_cost\":" + cost + ",\"buyback_cooldown\":" + cooldown)
+                .Replace("\"events\"", (items == null ? "" : "\"items\":{" + items + "},") + "\"events\"");
+        }
+
+        private static string Own(MatchSession session, string body)
+        {
+            GsiSnapshot s = GsiSnapshot.Parse(body);
+            session.Apply(s);
+            MatchTimings timings = MatchTimings.CreateDefault();
+            return string.Join(" + ", ObjectiveTexts.Alerts(session.TakeAlerts(s.ClockTime), timings)) + "|" + string.Join(" + ", session.Statuses(s.ClockTime)
+                .Select(r => (ObjectiveTexts.Name(r.Id, timings) + " " + ObjectiveTexts.Detail(r, timings) + " " + ObjectiveTexts.Value(r)).Replace("  ", " ").TrimEnd() + (r.Quiet ? "" : " !")));
+        }
+
+        private static MatchSession OwnSession()
+        {
+            MatchSession session = NewSession(() => 0);
+            session.Turbo = TurboMode.Off;
+            session.Tracker.Enabled.Clear();
+            session.Tracker.Enabled.UnionWith(new[] { OwnWatch.Buyback, OwnWatch.Teleport });
+            return session;
+        }
+
+        public static void OwnBuybackIsFollowed()
+        {
+            MatchSession session = OwnSession();
+            Check.Equal("|", Own(session, Mine(1790, 100)), "antes del 30 no se mira");
+            Check.Equal("|Tu buyback oro que te falta " + 1400.ToString("N0"), Own(session, Mine(1800, 100)), "nunca lo tuvo: no se dice");
+            Check.Equal("|Tu buyback Listo", Own(session, Mine(1810, 1600)));
+            Check.Equal("|Tu buyback oro que te falta 100", Own(session, Mine(1812, 1400)), "por tan poco no se avisa");
+            Check.Equal("|Tu buyback Listo", Own(session, Mine(1814, 1600)));
+            Check.Equal("Te quedaste sin oro para el buyback|Tu buyback oro que te falta 700 !", Own(session, Mine(1816, 800)));
+            Check.Equal("|Tu buyback oro que te falta 690 !", Own(session, Mine(1830, 810)), "una vez");
+            Check.Equal("|Tu buyback oro que te falta 600", Own(session, Mine(1835, 900)).Replace(" !", ""));
+            Check.Equal("|Tu buyback oro que te falta 500", Own(session, Mine(1845, 1000)).Replace(" !", ""));
+            Check.Equal("|Tu buyback oro que te falta 400", Own(session, Mine(1880, 1100)), "al minuto deja de urgir");
+            // Muere y pierde oro: no compro nada.
+            Own(session, Mine(1990, 1600));
+            Check.Equal("|Tu buyback oro que te falta 600", Own(session, Mine(1992, 900, alive: false, deaths: 3)));
+            Check.Equal("|Tu buyback oro que te falta 600", Own(session, Mine(2010, 900, deaths: 3)));
+            // Al morir se pierde oro: con lo justo no llega. 1500 cuesta; 422 se perderian.
+            session.Tracker.Enabled.Remove(OwnWatch.Teleport);
+            Check.Equal("|Tu buyback oro que te falta 322", Own(session, Mine(2012, 1600, deaths: 3).Replace("\"gold\":1600", "\"gold\":1600,\"gold_unreliable\":1500")));
+            Check.Equal("|Tu buyback oro que te falta 50", Own(session, Mine(2014, 1600, deaths: 3).Replace("\"gold\":1600", "\"gold\":1600,\"gold_unreliable\":150")));
+            Check.Equal("|Tu buyback Listo", Own(session, Mine(2016, 1600, alive: false, deaths: 4).Replace("\"gold\":1600", "\"gold\":1600,\"gold_unreliable\":1500")));
+            session.Role.Chosen = Position.Support;
+            Check.Equal("|", Own(session, Mine(2018, 1600, deaths: 4)), "a un support, desde el 40");
+            session.Role.Chosen = Position.Any;
+            // Lo usa.
+            Check.Equal("|Tu buyback vuelve en 8:00", Own(session, Mine(2020, 100, cooldown: 480)));
+            Check.Equal("|Tu buyback vuelve en 7:50", Own(session, Mine(2030, 100, cooldown: 470)));
+        }
+
+        public static void MissingTeleportIsCalled()
+        {
+            const string none = "\"slot0\":{\"name\":\"item_blink\"},\"teleport0\":{\"name\":\"empty\"}";
+            MatchSession session = OwnSession();
+            session.Tracker.Enabled.Remove(OwnWatch.Buyback);
+            Check.Equal("|", Own(session, Mine(580, 0, none)));
+            Check.Equal("|", Own(session, Mine(595, 0, none)));
+            for (int clock = 610; clock < 640; clock += 10)
+                Check.Equal("|", Own(session, Mine(clock, 0, none)), "aun no hace un minuto");
+            Check.Equal("No llevas TP|Sin TP desde hace 1:00 !", Own(session, Mine(640, 0, none)));
+            Check.Equal("|Sin TP desde hace 1:10 !", Own(session, Mine(650, 0, none)));
+            Check.Equal("|", Own(session, Mine(660, 0, none, alive: false, deaths: 3)), "muerto no lo necesita");
+            Check.Equal("|", Own(session, Mine(670, 0, deaths: 3)));
+            for (int clock = 680; clock < 740; clock += 10)
+                Own(session, Mine(clock, 0, none, deaths: 3));
+            string stash = none + ",\"stash0\":{\"name\":\"item_tpscroll\"}";
+            Check.Equal("|Sin TP lo tienes en el alijo !", Own(session, Mine(745, 0, stash, deaths: 3)), "no repite tan pronto");
+            Check.Equal("|", Own(session, Mine(755, 0, none, deaths: 3)), "lo trae el mensajero");
+            for (int clock = 765; clock < 880; clock += 10)
+                Own(session, Mine(clock, 0, none, deaths: 3));
+            Check.Equal("Tu TP está en el alijo|Sin TP lo tienes en el alijo !", Own(session, Mine(885, 0, stash, deaths: 3)));
+            Check.Equal("|", Own(session, Mine(890, 0, none + ",\"slot3\":{\"name\":\"item_travel_boots_2\"}", deaths: 3)), "las botas valen");
+
+            Check.Equal("|", Own(session, Mine(900, 0, none + ",\"slot7\":{\"name\":\"item_travel_boots\"}", deaths: 3)), "en la mochila no, pero acaba de quitarselas");
+            for (int clock = 910; clock < 970; clock += 10)
+                Own(session, Mine(clock, 0, none + ",\"slot7\":{\"name\":\"item_travel_boots\"}", deaths: 3));
+            Check.Equal("|Sin TP desde hace 1:10 !", Own(session, Mine(970, 0, none + ",\"slot7\":{\"name\":\"item_travel_boots\"}", deaths: 3)));
+
+            // Con el archivo de conexion de antes no vienen los objetos: no se inventa nada.
+            session = OwnSession();
+            session.Tracker.Enabled.Remove(OwnWatch.Buyback);
+            for (int clock = 600; clock < 800; clock += 10)
+                Check.Equal("|", Own(session, Mine(clock, 0, null)));
+            Check.Equal<bool?>(false, session.SendsItems);
+            Own(session, Mine(800, 0, none));
+            Check.Equal<bool?>(true, session.SendsItems);
+            // Nature's Prophet no lo necesita.
+            session = OwnSession();
+            session.Tracker.Enabled.Remove(OwnWatch.Buyback);
+            for (int clock = 600; clock < 800; clock += 10)
+                Check.Equal("|", Own(session, Mine(clock, 0, none).Replace("npc_dota_hero_axe", "npc_dota_hero_furion")));
+        }
+
+        // ---- Muertes ----
+
+        public static void DeathsAreWrittenDown()
+        {
+            MatchSession session = NewSession(() => 0);
+            List<MatchRecord> done = new List<MatchRecord>();
+            session.Recorder.Finished += done.Add;
+            Action<string> send = body => session.Apply(GsiSnapshot.Parse(body));
+            send(Mine(700, 1800, place: "-698,-642"));
+            send(Mine(701, 1100, place: "-698,-642", alive: false, deaths: 3));
+            send(Mine(740, 1300, place: "-6000,-5500", deaths: 3));
+            // La Egida: muerto, pero el contador no sube.
+            send(Mine(900, 2000, place: "2500,5500", deaths: 3));
+            send(Mine(901, 2000, place: "2500,5500", alive: false, deaths: 3));
+            send(Mine(906, 2000, place: "2500,5500", deaths: 3));
+            // Un corte: murio, pero no se vio.
+            send(Mine(1000, 2000, place: "2500,5500", deaths: 4));
+            // Tarde, el oro del buyback no es oro sin gastar.
+            send(Mine(2000, 2100, place: "-2000,-4500", deaths: 4));
+            send(Mine(2001, 900, place: "-2000,-4500", alive: false, deaths: 5));
+            send(Mine(2100, 5000, place: "5300,4800", deaths: 5, cooldown: 300));
+            send(Mine(2101, 5000, place: "5300,4800", alive: false, deaths: 6, cooldown: 299));
+            send(Phase("POST_GAME", 2200, "npc_dota_hero_axe", Stats(240, 612).Replace("\"deaths\":2", "\"deaths\":6"), "dire"));
+            MatchRecord r = done[0];
+            Check.Equal("radiant", r.Team);
+            Check.Equal("11:41  medio 1800, 33:21  tu bosque 600, 35:01  base enemiga 5000",
+                string.Join(", ", r.DeathLog.Select(d => DeathTexts.Where(d, true) + " " + d.Unspent())));
+            Check.Equal("medio base enemiga", DeathTexts.Place(r.DeathLog[0], false) + " " + DeathTexts.Place(new DeathNote { X = -5900, Y = -5300 }, false));
+            Check.Equal("abajo, en tu lado/arriba, en su lado/río/bosque enemigo", string.Join("/", new[] { BotNear, TopFar, new MapPoint(-2300, 1900), new MapPoint(1200, 3800) }
+                .Select(p => DeathTexts.Place(new DeathNote { X = (int)p.X, Y = (int)p.Y }, true))));
+            Card card = Card.Summary(r, null, "");
+            Check.Equal("3 de tus 6 muertes; todas, en MATCHES", card.Lines.Find(l => l.Value == null).Label);
+            Check.Equal("False,,False", string.Join(",", card.Lines.Skip(card.Lines.FindIndex(l => l.Value == null) + 1).Select(l => l.Better.ToString())));
+            Check.Equal(true, card.Lines.Count <= 12);
+        }
+
+        private static readonly MapPoint BotNear = new MapPoint(1000, -6200), TopFar = new MapPoint(-1000, 6000);
+
+        public static void MatchesAreComparedWithTheSameHero()
+        {
+            string folder = TempFolder();
+            try
+            {
+                string notice;
+                MatchHistory h = new MatchHistory(folder, out notice);
+                Func<string, int, string, MatchRecord> game = (id, gpm, hero) =>
+                {
+                    MatchRecord r = Record(id, gpm);
+                    r.Hero = "npc_dota_hero_" + hero;
+                    h.Add(r);
+                    return r;
+                };
+                game("1", 300, "lion");
+                game("2", 340, "lion");
+                game("3", 700, "axe");
+                MatchRecord mine = game("4", 330, "lion");
+                Check.Equal("3 " + null, h.Usual(mine).Count + " " + h.Usual(mine).Hero, "dos con Lion son pocas: se compara con todas");
+                game("5", 320, "lion");
+                MatchAverages usual = h.Usual(mine);
+                Check.Equal("3 320", usual.Count + " " + usual.GoldPerMinute, "solo las de Lion, sin esta");
+                Card card = Card.Summary(mine, usual, "");
+                Check.Equal("Comparado con tus últimas 3 partidas con Lion.", card.Footer);
+                mine.Deaths = 5;
+                CardLine deaths = Card.Summary(mine, usual, "").Lines.Find(l => l.Label == "Muertes tuyas");
+                Check.Equal("5 media 2 False", deaths.Value + " " + deaths.Note + " " + deaths.Better, "morir mas es peor");
+                // Lo que se guardo antes de la 2.5 no trae las muertes.
+                h = new MatchHistory(folder, out notice);
+                Check.Equal(null, h.Records[0].DeathLog);
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+
         // ---- Notas y resumen ----
 
         private static string Phase(string state, int clock, string hero, string stats, string winner = "none")
@@ -1005,9 +1310,10 @@ namespace Tests
                 Check.Equal<int?>(null, h.Records[4].LastHitsAt10);
                 MatchAverages a = h.Average(false, null);
                 Check.Equal("2 1 450 6 50", a.Count + " " + a.Wins + " " + a.GoldPerMinute + " " + a.LastHitsPerMinute + " " + a.LastHitsAt10, "Turbo va aparte y las de bots no cuentan");
-                for (int i = 10; i < 230; i++)
-                    h.Add(Record(i.ToString(), 100));
-                Check.Equal(200, h.Records.Count, "tope");
+                File.WriteAllText(Path.Combine(folder, "matches.json"), new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(Enumerable.Range(10, 1000).Select(i => Record(i.ToString(), 100)).ToList()));
+                h = new MatchHistory(folder, out notice);
+                h.Add(Record("9999", 100));
+                Check.Equal(1000, h.Records.Count, "tope");
                 Check.Equal(100.0, h.Average(false, null).GoldPerMinute, "solo las 20 ultimas");
                 File.WriteAllText(Path.Combine(folder, "matches.json"), "{ roto");
                 h = new MatchHistory(folder, out notice);
@@ -1448,7 +1754,7 @@ namespace Tests
             MatchupTable table = Download(new FakeOpenDota { Density = 200 }).Table;
             DraftBoard board = new DraftBoard();
             HeroInfo axe = Hero("axe"), lina = Hero("lina");
-            List<Suggestion> general = DraftAdvisor.Rank(table, board, HeroRole.None);
+            List<Suggestion> general = DraftAdvisor.Rank(table, board, Position.None);
             Check.Equal(128, general.Count);
             Check.Equal(0.0, general[0].Edge);
             Check.Equal(general.Max(s => s.WinRate), general[0].WinRate, "sin rivales, el que mas gana");
@@ -1456,7 +1762,7 @@ namespace Tests
             board.ToggleEnemy(axe);
             board.ToggleEnemy(lina);
             board.ToggleGone(Hero("pudge"));
-            List<Suggestion> picks = DraftAdvisor.Rank(table, board, HeroRole.None);
+            List<Suggestion> picks = DraftAdvisor.Rank(table, board, Position.None);
             Check.Equal(125, picks.Count);
             Check.Equal(false, picks.Any(s => s.Hero == axe || s.Hero == lina || s.Hero.Key == "pudge"));
             Suggestion best = picks[0];
@@ -1464,7 +1770,7 @@ namespace Tests
             Check.Near(100 * table.Advantage(best.Hero, axe), best.Against[0], 1e-9);
             Check.Near(best.Against.Sum() + best.WinRate - 50, best.Score, 1e-9);
             Check.Equal(true, picks.Zip(picks.Skip(1), (a, b) => a.Score >= b.Score).All(ok => ok), "del mejor al peor");
-            Check.Equal(true, DraftAdvisor.Rank(table, board, HeroRole.Support).All(s => (s.Hero.Roles & HeroRole.Support) != 0));
+            Check.Equal(true, DraftAdvisor.Rank(table, board, Position.Support).All(s => (s.Hero.Positions & Position.Support) != 0));
         }
 
         public static void MissingTimerCounts()
