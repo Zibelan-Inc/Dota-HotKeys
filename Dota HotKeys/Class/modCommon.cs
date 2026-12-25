@@ -154,6 +154,42 @@ public class modCommon
     public static Dota_HotKeys.Hero.Wraith_Knight Wraith_Knight = new Dota_HotKeys.Hero.Wraith_Knight();
     public static Dota_HotKeys.Hero.Zeus Zeus = new Dota_HotKeys.Hero.Zeus();
 
+
+    public static void Unbind(string funtion)
+    {
+        if (funtion == "Hero")
+        {
+            CloseHero();
+        }
+        else if (funtion == "All")
+        {
+            try { modCommon._hotkeyBinder.Unbind(Modifiers.Alt, Keys.Home); } catch { }
+
+            CloseHero();
+        }
+    }
+    private static void CloseHero()
+    {
+        try { modCommon._hotkeyBinder.Unbind(Modifiers.Alt, Keys.H); } catch { }
+        Keys key = (Keys)Enum.Parse(typeof(Keys), modCommon.confi.Keys19, true);
+        try { modCommon._hotkeyBinder.Unbind(Modifiers.Alt, key); } catch { }
+        Keys key2 = (Keys)Enum.Parse(typeof(Keys), modCommon.confi.Keys18, true);
+        try { modCommon._hotkeyBinder.Unbind(Modifiers.Control, key2); } catch { }
+
+        #region Hero
+
+        //Invoker
+        try
+        {
+            Process[] proc = Process.GetProcessesByName("Invoker_Script");
+            proc[0].Kill();
+        }
+        catch (Exception)
+        {
+        }
+
+        #endregion
+    }
     public static string CurrentDirectory
     {
         get

@@ -109,6 +109,8 @@ namespace Dota_HotKeys
         }
         private void Menu_Click(object sender, EventArgs e)
         {
+            modCommon.Unbind("Hero");
+
             Guna.UI2.WinForms.Guna2Button button = (Guna.UI2.WinForms.Guna2Button)sender;
             button.ForeColor = Color.White;
             menusselecter = button.Text;
@@ -164,7 +166,7 @@ namespace Dota_HotKeys
         }
         private void frmMain_FormClosing(object sender, FormClosingEventArgs e)
         {
-            modCommon._hotkeyBinder.Unbind(Modifiers.Alt, Keys.Home);
+            modCommon.Unbind("All");
         }
         private void MiniBox_Click(object sender, EventArgs e)
         {

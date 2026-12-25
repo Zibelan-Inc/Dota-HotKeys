@@ -17,6 +17,7 @@ using System.Diagnostics;
 using Microsoft.VisualBasic;
 using static System.Resources.ResXFileRef;
 using System.Timers;
+using Ini;
 
 namespace Dota_HotKeys.frm
 {
@@ -1128,6 +1129,12 @@ namespace Dota_HotKeys.frm
             {
                 modCommon._hotkeyBinder.Bind(Modifiers.Alt, Keys.H).To(RoshanHour);
 
+                modCommon._hotkeyBinder.Bind(Modifiers.Control, Keys.NumPad1).To(ComboH1);
+                modCommon._hotkeyBinder.Bind(Modifiers.Control, Keys.NumPad2).To(ComboH2);
+                modCommon._hotkeyBinder.Bind(Modifiers.Control, Keys.NumPad3).To(ComboH3);
+                modCommon._hotkeyBinder.Bind(Modifiers.Control, Keys.NumPad4).To(ComboH4);
+                modCommon._hotkeyBinder.Bind(Modifiers.Control, Keys.NumPad5).To(ComboH5);
+
                 if (modCommon.confi.AutoDelivery == "True")
                 {
                     Keys key = (Keys)Enum.Parse(typeof(Keys), modCommon.confi.Keys19, true);
@@ -1135,12 +1142,92 @@ namespace Dota_HotKeys.frm
                 }
 
                 Start.Text = "Stop";
+
+                if (originalnamehero == "Invoker")
+                {
+                    try
+                    {
+                        IniFile ini = new IniFile(modCommon.CurrentDirectory + @"\Hero\" + originalnamehero + @"\Config.ini");
+                        string[] temp = Convert.ToString(modCommon.confi.Keys7).Split('+');
+
+                        if (temp.Length > 1)
+                        {
+                            ini.IniWriteValue("Keys", "item1", temp[0]);
+                            ini.IniWriteValue("Keys2", "item1", temp[1]);
+                        }
+                        else
+                        {
+                            ini.IniWriteValue("Keys", "item1", Convert.ToString(modCommon.confi.Keys7));
+                        }
+                        temp = Convert.ToString(modCommon.confi.Keys8).Split('+');
+                        if (temp.Length > 1)
+                        {
+                            ini.IniWriteValue("Keys", "item2", temp[0]);
+                            ini.IniWriteValue("Keys2", "item2", temp[1]);
+                        }
+                        else
+                        {
+                            ini.IniWriteValue("Keys", "item2", Convert.ToString(modCommon.confi.Keys8));
+                        }
+                        temp = Convert.ToString(modCommon.confi.Keys9).Split('+');
+                        if (temp.Length > 1)
+                        {
+                            ini.IniWriteValue("Keys", "item3", temp[0]);
+                            ini.IniWriteValue("Keys2", "item3", temp[1]);
+                        }
+                        else
+                        {
+                            ini.IniWriteValue("Keys", "item3", Convert.ToString(modCommon.confi.Keys9));
+                        }
+                        temp = Convert.ToString(modCommon.confi.Keys10).Split('+');
+                        if (temp.Length > 1)
+                        {
+                            ini.IniWriteValue("Keys", "item4", temp[0]);
+                            ini.IniWriteValue("Keys2", "item4", temp[1]);
+                        }
+                        else
+                        {
+                            ini.IniWriteValue("Keys", "item4", Convert.ToString(modCommon.confi.Keys10));
+                        }
+                        temp = Convert.ToString(modCommon.confi.Keys11).Split('+');
+                        if (temp.Length > 1)
+                        {
+                            ini.IniWriteValue("Keys", "item5", temp[0]);
+                            ini.IniWriteValue("Keys2", "item5", temp[1]);
+                        }
+                        else
+                        {
+                            ini.IniWriteValue("Keys", "item5", Convert.ToString(modCommon.confi.Keys11));
+                        }
+                        temp = Convert.ToString(modCommon.confi.Keys12).Split('+');
+                        if (temp.Length > 1)
+                        {
+                            ini.IniWriteValue("Keys", "item6", temp[0]);
+                            ini.IniWriteValue("Keys2", "item6", temp[1]);
+                        }
+                        else
+                        {
+                            ini.IniWriteValue("Keys", "item6", Convert.ToString(modCommon.confi.Keys12));
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+
+                    try
+                    {
+                        Process p = new Process();
+                        p.StartInfo = new ProcessStartInfo(modCommon.CurrentDirectory + @"\Hero\" + originalnamehero + @"\Invoker_Script.exe");
+                        p.Start();
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
             }
             else
             {
-                modCommon._hotkeyBinder.Unbind(Modifiers.Alt, Keys.H);
-                Keys key = (Keys)Enum.Parse(typeof(Keys), modCommon.confi.Keys19, true);
-                modCommon._hotkeyBinder.Unbind(Modifiers.Alt, key);
+                modCommon.Unbind("Hero");
                 Start.Text = "Start";
             }
         }
@@ -1155,9 +1242,32 @@ namespace Dota_HotKeys.frm
         private void Shop()
         {
             var ahk = new AutoHotkeyEngine();
-            string sayshopFunction = "Shop() \r\n { \r\n Send {" + modCommon.confi.Keys19 + " Down} \r\n Sleep, 100 \r\n Send {" + modCommon.confi.Keys19 + " Up} \r\n Send {" + modCommon.confi.Keys18 + " Down} \r\n Sleep, 100 \r\n Send {" + modCommon.confi.Keys18 + " Up} \r\n return \r\n }";
-            ahk.ExecRaw(sayshopFunction);
-            ahk.ExecRaw(@"Shop() ");
+            ahk.Load("functions.ahk");
+            //ahk.ExecFunction("Shop");
+            ahk.ExecFunction("SendInput", Convert.ToString(modCommon.confi.Keys19), Convert.ToString(modCommon.confi.Keys18));
+        }
+        private void ComboH1()
+        {
+            var ahk = new AutoHotkeyEngine();
+            ahk.Load("Invoker_Script.ahk");
+            //ahk.ExecFunction("Shop");
+            ahk.ExecFunction("Combo1");
+        }
+        private void ComboH2()
+        {
+
+        }
+        private void ComboH3()
+        {
+
+        }
+        private void ComboH4()
+        {
+
+        }
+        private void ComboH5()
+        {
+
         }
     }
 }
