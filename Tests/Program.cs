@@ -560,9 +560,20 @@ namespace Tests
             return folder;
         }
 
+        /// <summary>El objeto en texto, con las propiedades siempre en el mismo orden.</summary>
         private static string Json(object value)
         {
-            return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(value);
+            var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
+            return Sorted(serializer.DeserializeObject(serializer.Serialize(value)));
+        }
+
+        private static string Sorted(object value)
+        {
+            Dictionary<string, object> map = value as Dictionary<string, object>;
+            if (map != null)
+                return "{" + string.Join(",", map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + Sorted(p.Value))) + "}";
+            object[] list = value as object[];
+            return list != null ? "[" + string.Join(",", list.Select(Sorted)) + "]" : Convert.ToString(value);
         }
     }
 }
