@@ -226,6 +226,8 @@ namespace Dota_HotKeys.Class
                 if (dota == null || !GsiInstaller.HasFile(dota)
                     || GsiInstaller.IsInstalled(dota, Settings.GsiPort, Settings.GsiToken, Settings.WatchEnemies))
                     return;
+                // La clave que va en el archivo puede ser nueva: hay que guardarla.
+                SaveSettings();
                 AppLog.Add(Txt.Get("Conexión con Dota puesta al día: ", "Dota connection updated: ")
                     + GsiInstaller.Install(dota, Settings.GsiPort, Settings.GsiToken, Settings.WatchEnemies));
             }

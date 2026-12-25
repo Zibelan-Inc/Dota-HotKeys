@@ -35,7 +35,7 @@ namespace Dota_HotKeys.Timers
         // Lo que hay que tener para poder pagarlo despues de morir.
         private int _gold, _cost;
         private int? _backAt;
-        private bool _could;
+        private bool _could, _dead;
         private bool _shortNew;
         private int? _shortAt, _shortSaidAt;
         private int? _noTeleportSince, _stashSeen, _teleportSaidAt;
@@ -45,7 +45,7 @@ namespace Dota_HotKeys.Timers
         {
             _clock = _backAt = _shortAt = _shortSaidAt = _noTeleportSince = _stashSeen = _teleportSaidAt = null;
             _gold = _cost = 0;
-            _could = _shortNew = _inStash = false;
+            _could = _dead = _shortNew = _inStash = false;
         }
 
         public static int KeepGoldFrom(bool turbo, Position role)
@@ -87,10 +87,14 @@ namespace Dota_HotKeys.Timers
             _gold = s.Gold;
             _cost = GoldToKeep(s, turbo);
             _backAt = s.BuybackCooldown > 0 ? clock + s.BuybackCooldown : (int?)null;
-            if (s.HeroDead || _cost <= 0 || _backAt.HasValue)
+            bool changed = s.HeroDead != _dead;
+            _dead = s.HeroDead;
+            if (changed || _cost <= 0 || _backAt.HasValue)
             {
-                // Al morir se pierde oro: eso no es una compra.
-                _could = _shortNew = false;
+                // Al morir se pierde oro, y al volver hace falta mas: eso no es una compra. Lo que
+                // compre estando muerto, si.
+                _could = changed && _cost > 0 && !_backAt.HasValue && _gold >= _cost;
+                _shortNew = false;
             }
             else if (_gold >= _cost)
             {

@@ -88,7 +88,7 @@ namespace Dota_HotKeys.frm
 
             MatchAverages a = _core.History.Average(_turbo, null, chosen == null ? null : chosen.Hero);
             HeroInfo hero = chosen == null ? null : HeroCatalog.Find(chosen.Hero);
-            string with = hero == null ? "" : Txt.Get(" con ", " as ") + hero.Name;
+            string with = chosen == null ? "" : Txt.Get(" con ", " as ") + (hero == null ? chosen.Hero : hero.Name);
             _sample.Text = a == null ? "" : (a.Count == 1 ? Txt.Get("1 partida", "1 match")
                 : Txt.Get("Media de las últimas " + a.Count, "Average of the last " + a.Count)) + with
                 + (chosen == null ? Txt.Get(". Pulsa una partida para ver sus muertes.", ". Click a match to see its deaths.") : "");
@@ -292,7 +292,8 @@ namespace Dota_HotKeys.frm
             int missed = _match.Deaths - _match.DeathLog.Count;
             if (missed > 0)
                 return Txt.Get("De " + _match.Deaths + " muertes, " + missed + (missed == 1 ? " no se pudo seguir." : " no se pudieron seguir."), missed + " of " + _match.Deaths + " deaths could not be followed.");
-            return Txt.Get("Desde el 30:00 no cuenta lo que hay que guardar para el buyback.", "From 30:00 on, the gold to keep for buyback is not counted.");
+            string from = GameClock.Format(OwnWatch.KeepGoldFrom(_match.Turbo, Position.Core));
+            return Txt.Get("Desde el " + from + " no cuenta lo que hay que guardar para el buyback.", "From " + from + " on, the gold to keep for buyback is not counted.");
         }
     }
 }

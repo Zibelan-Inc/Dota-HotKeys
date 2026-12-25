@@ -50,7 +50,7 @@ En TIMERS eliges **Auto**, Carry, Mid, Offlane, Support o **Todo**. Cada rol oye
 
 Roshan, el Tormentor, el glifo, el buyback enemigo y el TP son para todos. El reparto sale de guías de la 7.42 ([Dota2ProTracker](https://dota2protracker.com/guides/role/mid), [Hotspawn](https://www.hotspawn.com/dota2/guide/dota-2-runes-guide) y otras); donde no dan un minuto, lo hemos puesto nosotros. Se cambia en `timings.json`, en `Positions`: el número es el último segundo en que se avisa, y 0 es toda la partida.
 
-**Auto** lo deduce en cada partida: empieza por donde se suele jugar tu héroe y, desde el 2:30, mira en qué carril estás y tus last hits. Mientras duda, avisa de todo lo que te podría tocar. Debajo de los botones pone de qué cree que juegas; si se equivoca, elígelo a mano. Sin conexión con Dota no puede saberlo.
+**Auto** lo deduce en cada partida: empieza por donde se suele jugar tu héroe y, desde el 2:30, mira en qué carril estás y tus last hits. Los casos dudosos espera a decidirlos a los 5:00. Mientras duda, avisa de todo lo que te podría tocar. Debajo de los botones pone de qué cree que juegas; si se equivoca, elígelo a mano. Sin conexión con Dota no puede saberlo.
 
 **Rival perdido:** pulsa Alt+T cuando dejes de ver a tu rival del carril y el aviso cuenta cuánto lleva sin aparecer. A los 15 segundos te lo dice. Con la misma tecla lo quitas cuando vuelve, y si no, se quita solo a los 90 segundos. Lo apuntas tú: no usa ningún dato del juego y no tiene riesgo.
 
@@ -69,7 +69,7 @@ En la pestaña **DRAFT** marcas los héroes que ya eligió el rival y salen los 
 - **Marcar:** clic en la foto, o escribe el nombre y pulsa Intro. Con el botón derecho marcas los de tu equipo y los baneados, que ya no salen en la lista. Se limpia sola al empezar la selección de otra partida.
 - **Tus héroes:** los marcas con **Mis héroes**. Hasta que marques el primero, son los que has jugado con el programa abierto. Los cinco mejores salen arriba y el resto, con su estrella, entre los demás.
 - **Los números:** debajo de cada rival van los puntos de victoria que el héroe gana o pierde contra él. El total les suma lo que ese héroe gana en general por encima del 50 %. Con pocas partidas, la ventaja se acerca a cero a propósito.
-- **Las posiciones** (Carry, Mid, Offlane, Sup. 4 y Sup. 5) son en las que se juega cada héroe en la 7.42a, según [Dota2ProTracker](https://dota2protracker.com/), [Dotabuff](https://www.dotabuff.com/heroes/lanes) y [dotacoach](https://dotacoach.gg/en/heroes). Un héroe puede salir en varias. Están en `Class/HeroCatalog.cs`.
+- **Las posiciones** (Carry, Mid, Offlane, Sup. 4 y Sup. 5) son en las que se juega cada héroe en la 7.42a, según [Dota2ProTracker](https://dota2protracker.com/) y [dotacoach](https://dotacoach.gg/en/heroes). Un héroe sale en todas las que supongan al menos una de cada ocho partidas suyas, más o menos. Están en `Class/HeroCatalog.cs`.
 
 Los datos se cuentan en [OpenDota](https://www.opendota.com/), con las partidas clasificatorias del último mes, hasta 300.000. La primera vez tienes que pulsar **Descargar**; después se renuevan solos cada semana al abrir la pestaña. No se envía tu cuenta ni la de nadie.
 

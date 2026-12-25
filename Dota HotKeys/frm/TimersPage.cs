@@ -445,8 +445,8 @@ namespace Dota_HotKeys.frm
                 text = Txt.Get("No se puede escuchar en el puerto ", "Cannot listen on port ") + _core.Settings.GsiPort + ": " + _core.GsiError;
             else if (_restart)
                 text = Txt.Get(
-                    "Reinicia Dota una vez: esta versión le pide un dato más, tus objetos, para saber si llevas TP. Lo demás ya funciona.",
-                    "Restart Dota once: this version asks it for one more thing, your items, to know whether you carry a TP scroll. Everything else already works.");
+                    "Reinicia Dota una vez: se abrió antes de cambiar su archivo de conexión y aún no manda todos los datos, como si llevas TP. Lo demás ya funciona.",
+                    "Restart Dota once: it was opened before its connection file changed and does not send everything yet, such as whether you carry a TP scroll. The rest already works.");
             else if (_installed && _answered)
                 text = Txt.Get(
                     "Todo listo: el reloj y la muerte de Roshan llegan solos del juego. Para ver el aviso, en Vídeo usa \"Ventana sin bordes\".",
@@ -464,10 +464,14 @@ namespace Dota_HotKeys.frm
             _connection.Text = text;
         }
 
-        /// <summary>Dota contesta, pero con el archivo de una version anterior.</summary>
+        /// <summary>Dota contesta, pero sigue con el archivo de conexion de antes.</summary>
         private bool MustRestart()
         {
-            return _installed && _core.Settings.DotaAnswered && _core.Session.SendsItems == false;
+            if (!_installed || !_core.Settings.DotaAnswered)
+                return false;
+            // Fuera de la partida no se sabe que manda: se miran las fechas.
+            bool? sends = _core.Session.SendsItems;
+            return sends == false || (sends == null && DotaIsOlder());
         }
 
         private void Connect()

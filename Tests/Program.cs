@@ -932,8 +932,10 @@ namespace Tests
         public static void RoleRespectsTheHeroAndTheChoice()
         {
             Check.Equal(Position.Mid | Position.Carry, Played(Position.Mid | Position.Carry, BotLane, 6, until: 100).Now, "mientras tanto, lo que puede ser");
-            Check.Equal(Position.Carry, Played(Position.Carry, BotLane, 1).Now, "un carry al que le va mal no es support");
-            Check.Equal(Position.Support5, Played(Position.Support, BotLane, 3).Now, "un support que farmea algo sigue siendolo");
+            Check.Equal(Position.Carry, Played(Position.Carry, BotLane, 1.5).Now, "un carry al que le va mal no es support");
+            Check.Equal(Position.Support5, Played(Position.Carry, BotLane, 0.8).Now, "pero tambien se juega de support con un carry");
+            Check.Equal(Position.Mid, Played(Position.Support, MidLane, 3.5).Now, "y de mid con un support");
+            Check.Equal(Position.Support5, Played(Position.Support, BotLane, 2).Now, "un support que farmea algo sigue siendolo");
             Check.Equal(Position.Support, Played(Position.Support, MidLane, 1).Now, "ni es mid por pasar por ahi");
             Check.Equal(Position.Offlane, Played(Position.Offlane, BotLane, 6).Now, "carriles cambiados");
             RoleGuess role = Played(Position.None, BotLane, 6);
@@ -943,6 +945,18 @@ namespace Tests
             Check.Equal(Position.Carry, role.Now);
             role.Reset();
             Check.Equal(Position.Any, role.Now, "otra partida");
+            // Un support que ayuda en medio, y un mid con mal principio.
+            Check.Equal(Position.Support, Played(Position.Offlane | Position.Support, MidLane, 0.7).Now);
+            Check.Equal(Position.Mid, Played(Position.Mid | Position.Support, MidLane, 1.5, until: 200).Now);
+            // Con pocos last hits de diferencia no se decide hasta el 5:00.
+            Check.Equal(Position.Offlane | Position.Support, Played(Position.Offlane | Position.Support, TopLane, 1.6, until: 280).Now);
+            Check.Equal(Position.Support4, Played(Position.Offlane | Position.Support, TopLane, 1.6).Now);
+            // Abierto a los 20:00.
+            role = new RoleGuess { Hero = Position.Carry | Position.Support };
+            role.Observe(1200, BotLane, 40, true, false);
+            Check.Equal(Position.Carry | Position.Support, role.Now);
+            role.Observe(1210, BotLane, 154, true, false);
+            Check.Equal(Position.Carry, role.Now);
             // Va de un carril a otro: no se decide.
             role = new RoleGuess();
             for (int clock = 0; clock <= 400; clock += 5)
@@ -1079,6 +1093,8 @@ namespace Tests
             Check.Equal("|Tu buyback oro que te falta 322", Own(session, Mine(2012, 1600, deaths: 3).Replace("\"gold\":1600", "\"gold\":1600,\"gold_unreliable\":1500")));
             Check.Equal("|Tu buyback oro que te falta 50", Own(session, Mine(2014, 1600, deaths: 3).Replace("\"gold\":1600", "\"gold\":1600,\"gold_unreliable\":150")));
             Check.Equal("|Tu buyback Listo", Own(session, Mine(2016, 1600, alive: false, deaths: 4).Replace("\"gold\":1600", "\"gold\":1600,\"gold_unreliable\":1500")));
+            // Compra estando muerto.
+            Check.Equal("Te quedaste sin oro para el buyback|Tu buyback oro que te falta " + 1100.ToString("N0") + " !", Own(session, Mine(2017, 400, alive: false, deaths: 4)));
             session.Role.Chosen = Position.Support;
             Check.Equal("|", Own(session, Mine(2018, 1600, deaths: 4)), "a un support, desde el 40");
             session.Role.Chosen = Position.Any;
@@ -1158,10 +1174,15 @@ namespace Tests
             Check.Equal("11:41  medio 1800, 33:21  tu bosque 600, 35:01  base enemiga 5000",
                 string.Join(", ", r.DeathLog.Select(d => DeathTexts.Where(d, true) + " " + d.Unspent())));
             Check.Equal("medio base enemiga", DeathTexts.Place(r.DeathLog[0], false) + " " + DeathTexts.Place(new DeathNote { X = -5900, Y = -5300 }, false));
+            Check.Equal("tu base", DeathTexts.Place(new DeathNote { X = 7408, Y = 6848 }, false), "la fuente");
+            while (r.DeathLog.Count < 6)
+                r.DeathLog.Add(new DeathNote { At = 2150 });
+            Check.Equal("5 de tus 6 muertes; más, en MATCHES", Card.Summary(r, null, "").Lines.Find(l => l.Value == null).Label);
+            r.DeathLog.RemoveRange(3, 3);
             Check.Equal("abajo, en tu lado/arriba, en su lado/río/bosque enemigo", string.Join("/", new[] { BotNear, TopFar, new MapPoint(-2300, 1900), new MapPoint(1200, 3800) }
                 .Select(p => DeathTexts.Place(new DeathNote { X = (int)p.X, Y = (int)p.Y }, true))));
             Card card = Card.Summary(r, null, "");
-            Check.Equal("3 de tus 6 muertes; todas, en MATCHES", card.Lines.Find(l => l.Value == null).Label);
+            Check.Equal("3 de tus 6 muertes; el resto no se vio", card.Lines.Find(l => l.Value == null).Label);
             Check.Equal("False,,False", string.Join(",", card.Lines.Skip(card.Lines.FindIndex(l => l.Value == null) + 1).Select(l => l.Better.ToString())));
             Check.Equal(true, card.Lines.Count <= 12);
         }

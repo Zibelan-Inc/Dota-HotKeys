@@ -110,7 +110,9 @@ namespace Dota_HotKeys.Overlay
             {
                 Label = shown.Count == r.Deaths
                     ? Txt.Get("Dónde moriste y el oro sin gastar", "Where you died and unspent gold")
-                    : Txt.Get(shown.Count + " de tus " + r.Deaths + " muertes; todas, en MATCHES", shown.Count + " of your " + r.Deaths + " deaths; all in MATCHES")
+                    : r.DeathLog.Count > shown.Count
+                    ? Txt.Get(shown.Count + " de tus " + r.Deaths + " muertes; más, en MATCHES", shown.Count + " of your " + r.Deaths + " deaths; more in MATCHES")
+                    : Txt.Get(shown.Count + " de tus " + r.Deaths + " muertes; el resto no se vio", shown.Count + " of your " + r.Deaths + " deaths; the rest were not seen")
             });
             foreach (DeathNote d in shown)
                 Lines.Add(new CardLine

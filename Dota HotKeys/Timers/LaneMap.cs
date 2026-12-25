@@ -47,11 +47,13 @@ namespace Dota_HotKeys.Timers
         };
 
         private static readonly MapPoint RadiantAncient = new MapPoint(-5920, -5352), DireAncient = new MapPoint(5528, 5000);
+        private static readonly MapPoint RadiantFountain = new MapPoint(-7456, -6938), DireFountain = new MapPoint(7408, 6848);
 
-        /// <summary>Dentro de la base, contando sus torres de la entrada.</summary>
+        /// <summary>Dentro de la base, contando sus torres de la entrada y la fuente.</summary>
         public static bool InBase(MapPoint p, bool radiant)
         {
-            return MapPoint.Distance(p, radiant ? RadiantAncient : DireAncient) < 2400;
+            return MapPoint.Distance(p, radiant ? RadiantAncient : DireAncient) < 2400
+                || MapPoint.Distance(p, radiant ? RadiantFountain : DireFountain) < 1500;
         }
 
         /// <summary>El rio va de la esquina de arriba a la izquierda a la de abajo a la derecha.</summary>
