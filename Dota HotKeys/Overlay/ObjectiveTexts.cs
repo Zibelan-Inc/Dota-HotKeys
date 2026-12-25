@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Dota_HotKeys.Class;
 using Dota_HotKeys.Timers;
 
@@ -25,12 +26,17 @@ namespace Dota_HotKeys.Overlay
                 return Txt.Get("Vivo", "Alive");
             if (s.Phase == ObjectivePhase.Unknown)
                 return "?";
+            if (s.Phase == ObjectivePhase.Now)
+                return Txt.Get("¡Ya!", "Now!");
             return s.SecondsLeft.HasValue ? GameClock.Format(s.SecondsLeft.Value) : "";
         }
 
         /// <summary>Letra pequena de la fila; puede ir vacia.</summary>
-        public static string Detail(ObjectiveStatus s)
+        public static string Detail(ObjectiveStatus s, MatchTimings timings)
         {
+            ScheduledObjective o = timings.Find(s.Id);
+            if (o != null)
+                return Txt.Get(o.NoteEs, o.NoteEn) ?? "";
             string text = "";
             if (s.Phase == ObjectivePhase.Unknown)
                 text = Txt.Get("pudo morir antes", "may have died before");
@@ -46,7 +52,58 @@ namespace Dota_HotKeys.Overlay
             return text;
         }
 
-        public static string Alert(ObjectiveAlert a, MatchTimings timings)
+        /// <summary>
+        /// Las frases que hay que decir. Lo que sale a la vez va junto: "Runa de poder
+        /// y catapulta en 30 segundos", en vez de dos frases en cola.
+        /// </summary>
+        public static List<string> Alerts(IList<ObjectiveAlert> alerts, MatchTimings timings)
+        {
+            List<string> texts = new List<string>();
+            HashSet<int> joined = new HashSet<int>();
+            foreach (ObjectiveAlert a in alerts)
+            {
+                if (!CanJoin(a))
+                {
+                    texts.Add(Alert(a, timings));
+                    continue;
+                }
+                if (!joined.Add(a.SecondsLeft))
+                    continue;
+                List<string> names = new List<string>();
+                foreach (ObjectiveAlert b in alerts)
+                {
+                    if (CanJoin(b) && b.SecondsLeft == a.SecondsLeft)
+                        names.Add(Name(b.Id, timings));
+                }
+                texts.Add(Spawning(Join(names), a.SecondsLeft));
+            }
+            return texts;
+        }
+
+        /// <summary>Roshan y el stack llevan su propia frase.</summary>
+        private static bool CanJoin(ObjectiveAlert a)
+        {
+            return a.Kind == AlertKind.Soon && a.Id != MatchTracker.Roshan && a.Id != MatchTracker.Stack;
+        }
+
+        private static string Join(List<string> names)
+        {
+            string text = names[0];
+            for (int i = 1; i < names.Count; i++)
+            {
+                // Dentro de la frase va en minuscula, salvo el Tormentor, que es un nombre.
+                string name = names[i] == "Tormentor" ? names[i] : char.ToLower(names[i][0]) + names[i].Substring(1);
+                text += (i == names.Count - 1 ? Txt.Get(" y ", " and ") : ", ") + name;
+            }
+            return text;
+        }
+
+        private static string Spawning(string name, int seconds)
+        {
+            return Txt.Get(name + " en " + seconds + " segundos", name + " in " + seconds + " seconds");
+        }
+
+        private static string Alert(ObjectiveAlert a, MatchTimings timings)
         {
             switch (a.Kind)
             {
@@ -55,10 +112,11 @@ namespace Dota_HotKeys.Overlay
                 case AlertKind.AegisEnding:
                     return Txt.Get("La Égida caduca en " + a.SecondsLeft + " segundos", "Aegis expires in " + a.SecondsLeft + " seconds");
                 default:
-                    string name = Name(a.Id, timings);
+                    if (a.Id == MatchTracker.Stack)
+                        return Txt.Get("Prepara el stack", "Get ready to stack");
                     if (a.Id == MatchTracker.Roshan)
                         return Txt.Get("Roshan puede salir en " + a.SecondsLeft + " segundos", "Roshan may spawn in " + a.SecondsLeft + " seconds");
-                    return Txt.Get(name + " en " + a.SecondsLeft + " segundos", name + " in " + a.SecondsLeft + " seconds");
+                    return Spawning(Name(a.Id, timings), a.SecondsLeft);
             }
         }
     }

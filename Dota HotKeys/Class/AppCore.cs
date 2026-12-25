@@ -95,6 +95,7 @@ namespace Dota_HotKeys.Class
         public void ApplyTimerSettings()
         {
             Session.Tracker.WarnSeconds = Settings.WarnSeconds;
+            Session.Tracker.StackWarnSeconds = Settings.StackWarnSeconds;
             Session.Tracker.Enabled.Clear();
             Session.Tracker.Enabled.UnionWith(Settings.Objectives);
             TurboMode mode = Settings.Turbo == "on" ? TurboMode.On : Settings.Turbo == "off" ? TurboMode.Off : TurboMode.Auto;
@@ -214,11 +215,11 @@ namespace Dota_HotKeys.Class
             }
             if (Session.Live)
             {
-                foreach (ObjectiveAlert alert in Session.Tracker.TakeAlerts(Session.Clock.Seconds))
-                {
-                    if (!Session.RoshanOnly || alert.Id == MatchTracker.Roshan)
-                        Announce(alert);
-                }
+                List<ObjectiveAlert> alerts = Session.Tracker.TakeAlerts(Session.Clock.Seconds);
+                if (Session.RoshanOnly)
+                    alerts.RemoveAll(a => a.Id != MatchTracker.Roshan);
+                if (alerts.Count > 0)
+                    Announce(alerts);
             }
             RefreshOverlay();
             Action ticked = Ticked;
@@ -226,29 +227,41 @@ namespace Dota_HotKeys.Class
                 ticked();
         }
 
-        private void Announce(ObjectiveAlert alert)
+        private void Announce(List<ObjectiveAlert> alerts)
         {
-            string text = ObjectiveTexts.Alert(alert, Timings);
-            AppLog.Add(GameClock.Format(Session.Clock.Seconds) + "  " + text);
-            bool spoken = Settings.Voice && Speaker.Say(text);
+            bool spoken = false;
+            foreach (string text in ObjectiveTexts.Alerts(alerts, Timings))
+            {
+                AppLog.Add(GameClock.Format(Session.Clock.Seconds) + "  " + text);
+                spoken = Settings.Voice && Speaker.Say(text);
+            }
+            // Suspense dura 9 segundos: se queda para Roshan, y lo que sale a menudo suena corto.
             if (!spoken && Settings.Sound)
-                Speaker.Play("Suspense.wav");
+                Speaker.Play(alerts.Exists(a => a.Id == MatchTracker.Roshan) ? "Suspense.wav" : "Setting1.wav");
         }
 
-        /// <summary>Filas que tocan ahora: las fijas y las que estan a punto de salir.</summary>
+        /// <summary>
+        /// Filas que tocan ahora: las que estan a punto de salir y, debajo, las fijas.
+        /// El aviso crece hacia arriba, asi que las fijas no se mueven de su sitio.
+        /// </summary>
         public List<OverlayRow> BuildRows()
         {
             List<OverlayRow> rows = new List<OverlayRow>();
+            int passing = 0;
             foreach (ObjectiveStatus status in Session.Tracker.GetStatuses(Session.Clock.Seconds))
             {
                 if (Session.RoshanOnly && status.Id != MatchTracker.Roshan)
                     continue;
-                if (status.Phase == ObjectivePhase.Waiting && !Settings.AlwaysVisible.Contains(status.Id))
+                bool always = Settings.AlwaysVisible.Contains(status.Id);
+                if (status.Phase == ObjectivePhase.Waiting && !always)
                     continue;
                 OverlayRow row = ToRow(status);
                 if (Session.RoshanOnly)
                     row.Detail = "";
-                rows.Add(row);
+                if (always)
+                    rows.Add(row);
+                else
+                    rows.Insert(passing++, row);
             }
             return rows;
         }
@@ -259,7 +272,7 @@ namespace Dota_HotKeys.Class
             {
                 Id = status.Id,
                 Title = ObjectiveTexts.Name(status.Id, Timings),
-                Detail = ObjectiveTexts.Detail(status),
+                Detail = ObjectiveTexts.Detail(status, Timings),
                 Value = ObjectiveTexts.Value(status),
                 Phase = status.Phase
             };

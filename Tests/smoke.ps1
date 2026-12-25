@@ -101,6 +101,9 @@ $seen = Different $before (Overlay)
 Write-Host "Aviso en pantalla: cambia el $seen % de su zona."
 if ($seen -lt 60) { throw 'El aviso no se ve.' }
 
+Send 1184 ''
+Shot '4b-stack'
+
 Keys 0x12, 0x4A   # Alt+J: Tormentor muerto
 Keys 0x12, 0x48   # Alt+H: el mismo Roshan otra vez, no debe contar
 Shot '5-atajos'
@@ -123,5 +126,7 @@ if ($log -match 'ERROR') { throw 'Hay errores en el registro.' }
 $text = $log -join "`n"
 if ($text -notmatch 'Roshan muerto \(lo dijo el juego\)') { throw 'No conto a Roshan.' }
 if ($text -notmatch 'Tormentor muerto \(con el atajo\)') { throw 'El atajo del Tormentor no funciona.' }
+if ($text -notmatch 'Runa de poder, runa de recompensa y catapulta en \d+ segundos') { throw 'No junto los avisos de los 20:00.' }
+if ($text -notmatch 'Prepara el stack') { throw 'No aviso para stackear.' }
 if ($text -match 'Roshan muerto \(con el atajo\)') { throw 'Conto dos veces a Roshan.' }
 Write-Host 'Todo bien.'

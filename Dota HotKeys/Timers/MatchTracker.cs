@@ -13,6 +13,8 @@ namespace Dota_HotKeys.Timers
         Maybe,
         /// <summary>Esta en el mapa.</summary>
         Up,
+        /// <summary>Es el momento justo de hacerlo (stackear).</summary>
+        Now,
         /// <summary>Se empezo a mirar a mitad de partida: pudo morir antes.</summary>
         Unknown
     }
@@ -55,6 +57,8 @@ namespace Dota_HotKeys.Timers
     {
         public const string Roshan = "roshan";
         public const string Tormentor = "tormentor";
+        /// <summary>Se avisa cada minuto, asi que lleva su propia antelacion.</summary>
+        public const string Stack = "stack";
         /// <summary>La Egida avisa cuando le queda este tiempo.</summary>
         public const int AegisWarning = 30;
         /// <summary>Nadie mata a Roshan antes de esta hora.</summary>
@@ -77,6 +81,7 @@ namespace Dota_HotKeys.Timers
                 throw new ArgumentNullException("timings");
             _timings = timings;
             WarnSeconds = 30;
+            StackWarnSeconds = 10;
             Enabled = new HashSet<string> { Roshan, Tormentor };
             foreach (ScheduledObjective o in timings.Objectives)
                 Enabled.Add(o.Id);
@@ -84,6 +89,8 @@ namespace Dota_HotKeys.Timers
 
         /// <summary>Segundos de antelacion de los avisos.</summary>
         public int WarnSeconds { get; set; }
+        /// <summary>Segundos de antelacion para llegar al campamento.</summary>
+        public int StackWarnSeconds { get; set; }
         public bool Turbo { get; set; }
         /// <summary>Hora desde la que se sigue la partida; lo anterior no se sabe.</summary>
         public int Since { get; set; }
@@ -242,9 +249,13 @@ namespace Dota_HotKeys.Timers
             {
                 if (!Enabled.Contains(o.Id))
                     continue;
-                int? next = o.NextSpawn(clock, Turbo);
-                if (next.HasValue)
-                    rows.Add(Countdown(o.Id, next.Value, clock));
+                int? at = o.CurrentOrNext(clock, Turbo);
+                if (!at.HasValue)
+                    continue;
+                ObjectiveStatus row = Countdown(o.Id, at.Value, clock);
+                if (o.Stay > 0 && at.Value <= clock)
+                    row.Phase = ObjectivePhase.Now;
+                rows.Add(row);
             }
             return rows;
         }
@@ -263,8 +274,13 @@ namespace Dota_HotKeys.Timers
                 Id = id,
                 At = at,
                 SecondsLeft = left,
-                Phase = left <= WarnSeconds ? ObjectivePhase.Soon : ObjectivePhase.Waiting
+                Phase = left <= WarnFor(id) ? ObjectivePhase.Soon : ObjectivePhase.Waiting
             };
+        }
+
+        private int WarnFor(string id)
+        {
+            return id == Stack ? StackWarnSeconds : WarnSeconds;
         }
 
         private ObjectiveStatus RoshanStatus(int clock)
@@ -347,7 +363,7 @@ namespace Dota_HotKeys.Timers
         private void Before(List<ObjectiveAlert> alerts, string id, int at, int clock)
         {
             int left = at - clock;
-            if (left <= 0 || left > WarnSeconds)
+            if (left <= 0 || left > WarnFor(id))
                 return;
             Fire(alerts, id, AlertKind.Soon, at, left);
         }

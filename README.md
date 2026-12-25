@@ -16,8 +16,12 @@ Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormen
 | Runas de recompensa | A los 0:00 y cada 4 minutos. |
 | Santuarios de sabiduría | A los 7:00 y cada 7 minutos. |
 | Lotos curativos | A los 3:00 y cada 3 minutos. |
+| Oleadas con catapulta | A los 5:00 y cada 5 minutos. Desde los 30:00, cada 2:30. |
+| Stackear campamentos | Cada minuto desde el 1:53: los campamentos grandes al segundo 53, los medianos al 54 y los pequeños al 55. |
 
-En Turbo cambian algunos tiempos. El programa lo deduce del oro pasivo, y también se puede elegir a mano.
+El aviso para stackear sale 10 segundos antes, para que te dé tiempo a llegar. Los segundos se cambian en TIMERS, y ahí también se apaga. Lo que sale a la vez se dice en una sola frase.
+
+En Turbo cambian algunos tiempos. El programa lo deduce del oro pasivo, y también se puede elegir a mano. Valve no publica cuándo salen las catapultas en Turbo: se usan los tiempos normales.
 
 Si Valve cambia los tiempos, basta con corregir `timings.json`, que está al lado del programa. No hace falta volver a compilar.
 

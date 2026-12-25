@@ -37,9 +37,13 @@ namespace Dota_HotKeys.Class
         public string DotaFolder { get; set; }
 
         public List<string> Objectives { get; set; }
+        /// <summary>Los que ya existian al guardar: los de una version nueva se encienden solos.</summary>
+        public List<string> KnownObjectives { get; set; }
         /// <summary>Los que se ven siempre; el resto solo aparece al acercarse.</summary>
         public List<string> AlwaysVisible { get; set; }
         public int WarnSeconds { get; set; }
+        /// <summary>Antelacion del aviso para stackear, que sale cada minuto.</summary>
+        public int StackWarnSeconds { get; set; }
         /// <summary>"auto", "on" u "off".</summary>
         public string Turbo { get; set; }
         /// <summary>Notas del jugador para cada heroe.</summary>
@@ -70,6 +74,7 @@ namespace Dota_HotKeys.Class
             GsiEnabled = true;
             GsiPort = 47010;
             WarnSeconds = 30;
+            StackWarnSeconds = 10;
             Sound = true;
             Voice = true;
             OverlayEnabled = true;
@@ -198,8 +203,7 @@ namespace Dota_HotKeys.Class
                 GsiToken = Guid.NewGuid().ToString("N");
             if (GsiPort < 1024 || GsiPort > 65535)
                 GsiPort = 47010;
-            if (Objectives == null)
-                Objectives = new List<string> { "roshan", "tormentor", "power", "water", "bounty", "wisdom", "lotus" };
+            FillObjectives();
             if (AlwaysVisible == null)
                 AlwaysVisible = new List<string> { "roshan", "tormentor", "power" };
             Language = Language ?? "";
@@ -207,10 +211,27 @@ namespace Dota_HotKeys.Class
                 Turbo = "auto";
             HeroNotes = HeroNotes ?? new Dictionary<string, string>();
             WarnSeconds = Math.Max(5, Math.Min(120, WarnSeconds));
+            StackWarnSeconds = Math.Max(3, Math.Min(30, StackWarnSeconds));
             OverlayX = Clamp(OverlayX, 0, 1);
             OverlayY = Clamp(OverlayY, 0, 1);
             OverlayScale = Clamp(OverlayScale, 0.7, 2);
             OverlayOpacity = Clamp(OverlayOpacity, 0.3, 1);
+        }
+
+        /// <summary>Enciende los objetivos que no existian cuando se guardaron los ajustes.</summary>
+        private void FillObjectives()
+        {
+            string[] all = { "roshan", "tormentor", "power", "water", "bounty", "wisdom", "lotus", "siege", "stack" };
+            // La 2.0 no guardaba esta lista: tenia los siete primeros.
+            List<string> known = KnownObjectives ?? new List<string>(all).GetRange(0, 7);
+            if (Objectives == null)
+                Objectives = new List<string>(all);
+            foreach (string id in all)
+            {
+                if (!known.Contains(id) && !Objectives.Contains(id))
+                    Objectives.Add(id);
+            }
+            KnownObjectives = new List<string>(all);
         }
 
         private static double Clamp(double value, double min, double max)

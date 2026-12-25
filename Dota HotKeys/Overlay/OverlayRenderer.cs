@@ -37,7 +37,8 @@ namespace Dota_HotKeys.Overlay
             {
                 case ObjectivePhase.Soon: return Color.FromArgb(255, 193, 64);
                 case ObjectivePhase.Maybe: return Color.FromArgb(255, 122, 69);
-                case ObjectivePhase.Up: return Color.FromArgb(42, 171, 160);
+                case ObjectivePhase.Up:
+                case ObjectivePhase.Now: return Color.FromArgb(42, 171, 160);
                 default: return Color.FromArgb(100, 88, 255);
             }
         }
@@ -159,6 +160,30 @@ namespace Dota_HotKeys.Overlay
                         foreach (PointF v in Polygon(new PointF(r.X + r.Width / 2, r.Y + r.Height / 2), r.Width * 0.29f, 5, -90))
                             g.FillEllipse(petal, v.X - p / 2, v.Y - p / 2, p, p);
                         g.FillEllipse(heart, r.X + r.Width * 0.36f, r.Y + r.Height * 0.36f, r.Width * 0.28f, r.Height * 0.28f);
+                    }
+                    break;
+                case "siege":
+                    // Una catapulta: carro con dos ruedas, brazo y piedra.
+                    using (Pen arm = new Pen(Color.FromArgb(214, 160, 98), r.Width * 0.11f))
+                    using (SolidBrush wood = new SolidBrush(Color.FromArgb(176, 116, 62)))
+                    using (SolidBrush wheel = new SolidBrush(Color.FromArgb(226, 178, 118)))
+                    using (SolidBrush stone = new SolidBrush(Color.FromArgb(205, 210, 216)))
+                    {
+                        g.DrawLine(arm, r.X + r.Width * 0.62f, r.Y + r.Height * 0.62f, r.X + r.Width * 0.26f, r.Y + r.Height * 0.24f);
+                        g.FillEllipse(stone, r.X + r.Width * 0.06f, r.Y + r.Height * 0.03f, r.Width * 0.32f, r.Height * 0.32f);
+                        g.FillRectangle(wood, r.X + r.Width * 0.08f, r.Y + r.Height * 0.56f, r.Width * 0.84f, r.Height * 0.16f);
+                        g.FillEllipse(wheel, r.X + r.Width * 0.08f, r.Y + r.Height * 0.64f, r.Width * 0.33f, r.Height * 0.33f);
+                        g.FillEllipse(wheel, r.X + r.Width * 0.59f, r.Y + r.Height * 0.64f, r.Width * 0.33f, r.Height * 0.33f);
+                    }
+                    break;
+                case MatchTracker.Stack:
+                    // Tres capas, una encima de otra.
+                    for (int i = 2; i >= 0; i--)
+                    {
+                        float x = r.X + r.Width / 2, y = r.Y + r.Height * (0.28f + 0.22f * i);
+                        float w = r.Width * 0.48f, h = r.Height * 0.25f;
+                        Fill(g, new[] { new PointF(x, y - h), new PointF(x + w, y), new PointF(x, y + h), new PointF(x - w, y) },
+                            Color.FromArgb(132 - 32 * i, 214 - 38 * i, 110 - 22 * i));
                     }
                     break;
                 default:

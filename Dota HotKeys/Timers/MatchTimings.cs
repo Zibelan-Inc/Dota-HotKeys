@@ -20,6 +20,14 @@ namespace Dota_HotKeys.Timers
         public int Interval { get; set; }
         /// <summary>Ultima aparicion. 0 = sin limite.</summary>
         public int Last { get; set; }
+        /// <summary>Desde esta hora se repite cada LaterInterval. 0 = no cambia nunca.</summary>
+        public int LaterFrom { get; set; }
+        public int LaterInterval { get; set; }
+        /// <summary>Segundos que sigue siendo buen momento, contando el primero. 0 = no se dice.</summary>
+        public int Stay { get; set; }
+        /// <summary>Letra pequena de la fila; puede faltar.</summary>
+        public string NoteEs { get; set; }
+        public string NoteEn { get; set; }
         /// <summary>Valores para Turbo; 0 = igual que en una partida normal.</summary>
         public int TurboFirst { get; set; }
         public int TurboInterval { get; set; }
@@ -40,12 +48,28 @@ namespace Dota_HotKeys.Timers
             }
             else
             {
-                int rounds = (clock - first + interval - 1) / interval;
-                next = first + rounds * interval;
+                next = NextInSeries(first, interval, clock);
             }
+            if (LaterFrom > 0 && LaterInterval > 0 && next > LaterFrom)
+                next = clock <= LaterFrom ? LaterFrom : NextInSeries(LaterFrom, LaterInterval, clock);
             if (Last > 0 && next > Last)
                 return null;
             return next;
+        }
+
+        /// <summary>Primera hora de la serie que no ha pasado, con clock posterior a start.</summary>
+        private static int NextInSeries(int start, int interval, int clock)
+        {
+            return start + (clock - start + interval - 1) / interval * interval;
+        }
+
+        /// <summary>
+        /// Como NextSpawn, pero sigue devolviendo la aparicion que acaba de pasar
+        /// mientras dure su momento (Stay).
+        /// </summary>
+        public int? CurrentOrNext(int clock, bool turbo)
+        {
+            return NextSpawn(clock - Math.Max(0, Stay - 1), turbo);
         }
     }
 
@@ -165,7 +189,7 @@ namespace Dota_HotKeys.Timers
             foreach (ScheduledObjective o in Objectives)
             {
                 if (o == null || string.IsNullOrEmpty(o.Id) || !ids.Add(o.Id) || o.First < 0 || o.Interval < 0
-                    || o.TurboFirst < 0 || o.TurboInterval < 0)
+                    || o.TurboFirst < 0 || o.TurboInterval < 0 || o.LaterFrom < 0 || o.LaterInterval < 0 || o.Stay < 0)
                     return "Objectives: " + (o == null ? "null" : o.Id);
             }
             return null;
@@ -206,7 +230,10 @@ namespace Dota_HotKeys.Timers
                     new ScheduledObjective { Id = "water",  NameEs = "Runa de agua",      NameEn = "Water rune",    First = 2 * 60, Interval = 2 * 60, Last = 4 * 60 },
                     new ScheduledObjective { Id = "bounty", NameEs = "Runa de recompensa", NameEn = "Bounty rune",  First = 0,      Interval = 4 * 60 },
                     new ScheduledObjective { Id = "wisdom", NameEs = "Sabiduría", NameEn = "Wisdom shrine", First = 7 * 60, Interval = 7 * 60 },
-                    new ScheduledObjective { Id = "lotus",  NameEs = "Lotos curativos",   NameEn = "Healing lotus", First = 3 * 60, Interval = 3 * 60, TurboFirst = 90, TurboInterval = 90 }
+                    new ScheduledObjective { Id = "lotus",  NameEs = "Lotos curativos",   NameEn = "Healing lotus", First = 3 * 60, Interval = 3 * 60, TurboFirst = 90, TurboInterval = 90 },
+                    new ScheduledObjective { Id = "siege",  NameEs = "Catapulta",         NameEn = "Siege wave",    First = 5 * 60, Interval = 5 * 60, LaterFrom = 30 * 60, LaterInterval = 150 },
+                    // Los campamentos salen en cada minuto en punto. Los grandes se sacan al segundo 53, los medianos al 54 y los pequenos al 55.
+                    new ScheduledObjective { Id = MatchTracker.Stack, NameEs = "Stackear", NameEn = "Stack camps",  First = 60 + 53, Interval = 60, Stay = 3, NoteEs = "grande :53, pequeño :55", NoteEn = "large :53, small :55" }
                 }
             };
         }

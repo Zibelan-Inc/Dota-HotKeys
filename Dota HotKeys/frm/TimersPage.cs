@@ -153,30 +153,39 @@ namespace Dota_HotKeys.frm
                 Ui.Label(this, ObjectiveTexts.Name(id, _core.Timings), x + 74, y + 5, 9f, Color.White, false);
                 _times[id] = Ui.Label(this, "", x + 222, y + 4, 9.75f, Color.White, true);
                 Ui.Toggle(this, x + 288, y + 4, _core.Settings.AlwaysVisible.Contains(id), on => SetMember(_core.Settings.AlwaysVisible, id, on));
-                y += 34;
+                y += 30;
             }
 
-            Ui.Label(this, Txt.Get("Avisar", "Warn"), x, y + 14, 9f, Color.White, false);
+            SecondsRow(x, y + 8, Txt.Get("Avisar", "Warn"), 5, 120, 5, _core.Settings.WarnSeconds, value => _core.Settings.WarnSeconds = value);
+            NumericUpDown stack = SecondsRow(x, y + 36, "Stack", 3, 30, 1, _core.Settings.StackWarnSeconds, value => _core.Settings.StackWarnSeconds = value);
+            _tips.SetToolTip(stack, Txt.Get("Lo que tardas en llegar al campamento.", "How long you need to reach the camp."));
+
+            Ui.Label(this, "Turbo", x, y + 69, 9f, Color.White, false);
+            _turbo = Ui.Button(this, TurboText(), x + 52, y + 65, 110, NextTurbo);
+            Ui.Label(this, Txt.Get("Tiempos del parche ", "Timings for patch ") + _core.Timings.Patch, x + 174, y + 70, 8.25f, Ui.Muted, false);
+        }
+
+        /// <summary>"Avisar [30] segundos antes".</summary>
+        private NumericUpDown SecondsRow(int x, int y, string text, int min, int max, int step, int value, Action<int> save)
+        {
+            Ui.Label(this, text, x, y + 3, 9f, Color.White, false);
             NumericUpDown seconds = new NumericUpDown
             {
-                Location = new Point(x + 52, y + 11),
+                Location = new Point(x + 52, y),
                 Size = new Size(52, 24),
-                Minimum = 5,
-                Maximum = 120,
-                Increment = 5,
-                Value = _core.Settings.WarnSeconds,
+                Minimum = min,
+                Maximum = max,
+                Increment = step,
+                Value = value,
                 BackColor = Ui.Field,
                 ForeColor = Color.White,
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Segoe UI", 9f)
             };
-            seconds.ValueChanged += (s, e) => { _core.Settings.WarnSeconds = (int)seconds.Value; Apply(); };
+            seconds.ValueChanged += (s, e) => { save((int)seconds.Value); Apply(); };
             Controls.Add(seconds);
-            Ui.Label(this, Txt.Get("segundos antes", "seconds before"), x + 110, y + 14, 9f, Color.White, false);
-
-            Ui.Label(this, "Turbo", x, y + 50, 9f, Color.White, false);
-            _turbo = Ui.Button(this, TurboText(), x + 52, y + 46, 110, NextTurbo);
-            Ui.Label(this, Txt.Get("Tiempos del parche ", "Timings for patch ") + _core.Timings.Patch, x, y + 86, 8.25f, Ui.Muted, false);
+            Ui.Label(this, Txt.Get("segundos antes", "seconds before"), x + 110, y + 3, 9f, Color.White, false);
+            return seconds;
         }
 
         private void SetMember(List<string> list, string id, bool on)

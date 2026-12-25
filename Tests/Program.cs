@@ -102,6 +102,57 @@ namespace Tests
             Check.Equal<int?>(90, lotus.NextSpawn(10, true));
         }
 
+        public static void SiegeWavesTwiceAsOftenFromMinuteThirty()
+        {
+            ScheduledObjective siege = MatchTimings.CreateDefault().Find("siege");
+            int[] clocks = { -90, 300, 301, 1499, 1501, 1800, 1801, 1950, 1951, 3600, 3601 };
+            int[] nexts = { 300, 300, 600, 1500, 1800, 1800, 1950, 1950, 2100, 3600, 3750 };
+            for (int i = 0; i < clocks.Length; i++)
+                Check.Equal<int?>(nexts[i], siege.NextSpawn(clocks[i], false), "a los " + clocks[i]);
+            // Aunque la primera serie no caiga justo en el cambio, el cambio cuenta.
+            ScheduledObjective odd = new ScheduledObjective { First = 100, Interval = 70, LaterFrom = 200, LaterInterval = 50 };
+            Check.Equal<int?>(170, odd.NextSpawn(101, false));
+            Check.Equal<int?>(200, odd.NextSpawn(171, false));
+            Check.Equal<int?>(250, odd.NextSpawn(201, false));
+        }
+
+        public static void StackIsCalledEveryMinuteFromTheSecond()
+        {
+            MatchTracker t = NewTracker();
+            t.Enabled.RemoveWhere(id => id != "stack");
+            Check.Equal(ObjectivePhase.Waiting, Status(t, "stack", 53).Phase, "a los 0:53 aun no hay campamentos");
+            Check.Equal(ObjectivePhase.Waiting, Status(t, "stack", 102).Phase);
+            Check.Equal("", Alerts(t, 102));
+            Check.Equal(ObjectivePhase.Soon, Status(t, "stack", 103).Phase);
+            Check.Equal("stack:Soon:10", Alerts(t, 103));
+            Check.Equal("", Alerts(t, 104));
+            foreach (int now in new[] { 113, 114, 115 })
+                Check.Equal(ObjectivePhase.Now, Status(t, "stack", now).Phase, "a los " + now);
+            Check.Equal(ObjectivePhase.Waiting, Status(t, "stack", 116).Phase);
+            Check.Equal<int?>(57, Status(t, "stack", 116).SecondsLeft);
+            t.StackWarnSeconds = 5;
+            Check.Equal("", Alerts(t, 163));
+            Check.Equal("stack:Soon:5", Alerts(t, 168));
+        }
+
+        public static void AlertsAtTheSameTimeShareOneSentence()
+        {
+            MatchTimings timings = MatchTimings.CreateDefault();
+            MatchTracker t = new MatchTracker(timings);
+            Check.Equal("Runa de poder y catapulta en 30 segundos", Said(t, timings, 570));
+            Check.Equal("Prepara el stack", Said(t, timings, 583));
+            Check.Equal("Runa de poder, runa de recompensa, lotos curativos y catapulta en 30 segundos", Said(t, timings, 3570));
+            t.RoshanKilled(3600, true);
+            t.Enabled.Remove("lotus");
+            t.Enabled.Remove("bounty");
+            Check.Equal("Runa de poder en 30 segundos|Roshan puede salir en 30 segundos", Said(t, timings, 4050));
+        }
+
+        private static string Said(MatchTracker tracker, MatchTimings timings, int clock)
+        {
+            return string.Join("|", ObjectiveTexts.Alerts(tracker.TakeAlerts(clock), timings));
+        }
+
         public static void RoshanWindowShrinksDownToFive()
         {
             BossTimings normal = MatchTimings.CreateDefault().Normal;
@@ -485,6 +536,27 @@ namespace Tests
                 Check.Equal("comprar botas ñ", again.HeroNotes["Invoker"]);
                 Check.Equal(0, again.AlwaysVisible.Count, "una lista vacia se respeta");
                 Check.Equal(s.GsiToken, again.GsiToken);
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+
+        public static void NewObjectivesTurnOnByThemselvesOnce()
+        {
+            string folder = TempFolder();
+            try
+            {
+                string notice, nothing = Path.Combine(folder, "nada.dat");
+                // Ajustes de la 2.0, con los lotos apagados por el jugador.
+                File.WriteAllText(Path.Combine(folder, "settings.json"),
+                    "{\"Objectives\":[\"roshan\",\"tormentor\",\"power\",\"water\",\"bounty\",\"wisdom\"],\"AlwaysVisible\":[\"roshan\"],\"WarnSeconds\":45}");
+                AppSettings s = AppSettings.Load(folder, nothing, out notice);
+                Check.Equal("roshan tormentor power water bounty wisdom siege stack", string.Join(" ", s.Objectives));
+                Check.Equal(45, s.WarnSeconds);
+                Check.Equal(10, s.StackWarnSeconds);
+                s.Objectives.Remove("stack");
+                s.Save();
+                s = AppSettings.Load(folder, nothing, out notice);
+                Check.Equal("roshan tormentor power water bounty wisdom siege", string.Join(" ", s.Objectives), "lo apagado sigue apagado");
             }
             finally { Directory.Delete(folder, true); }
         }
