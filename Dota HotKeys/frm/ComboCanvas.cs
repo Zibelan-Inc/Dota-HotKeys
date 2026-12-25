@@ -14,6 +14,7 @@ namespace Dota_HotKeys.frm
         private readonly ComboTrainer _trainer;
         /// <summary>El ultimo paso en el que se fallo: ahi se ensena la tecla aunque esten ocultas.</summary>
         private int _failed = -1;
+        private int _focusedAt;
 
         public ComboCanvas(ComboTrainer trainer, AppSettings settings) : base(trainer, settings)
         {
@@ -64,11 +65,24 @@ namespace Dota_HotKeys.frm
             return step;
         }
 
+        public override void Reset()
+        {
+            _failed = -1;
+            base.Reset();
+        }
+
+        protected override void OnGotFocus(EventArgs e)
+        {
+            base.OnGotFocus(e);
+            _focusedAt = Environment.TickCount;
+        }
+
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            bool ready = Focused;
+            // El clic que activa la zona, o que trae la ventana delante, no cuenta.
+            bool ready = Focused && unchecked(Environment.TickCount - _focusedAt) > 150;
             base.OnMouseDown(e);
-            // Como en Dota. El primer clic, el que activa la zona, no cuenta.
+            // Como en Dota.
             if (ready && e.Button == MouseButtons.Right)
                 Show(Press(new[] { GameKey.Attack }));
         }

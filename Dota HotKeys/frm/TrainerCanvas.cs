@@ -50,7 +50,7 @@ namespace Dota_HotKeys.frm
         /// <summary>Lo que hace esa tecla en el ejercicio; null si no es de las del juego.</summary>
         protected abstract TrainerStep? Press(string key);
         protected abstract void DrawExercise(Graphics g, Fonts fonts);
-        public void Reset()
+        public virtual void Reset()
         {
             NewBest = false;
             _last = TrainerStep.None;
@@ -82,14 +82,20 @@ namespace Dota_HotKeys.frm
             // Una tecla mantenida se repite sola: solo cuenta la primera.
             if (!_down.Add(e.KeyCode))
                 return;
+            bool again = e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter;
             string pressed = HotkeyText.FromKeyEvent(e.KeyCode, e.Control, e.Alt, e.Shift);
-            TrainerStep? step = pressed == null ? null : Press(pressed);
+            // Al acabar, Espacio repite siempre, aunque tambien sea una tecla del juego.
+            TrainerStep? step = pressed == null || again && _drill.Finished ? null : Press(pressed);
+            // Hay hechizos que se lanzan con Alt: sin un atajo propio, vale la tecla sola.
+            if (step == null && pressed != null && e.Alt)
+                step = Press(HotkeyText.FromKeyEvent(e.KeyCode, e.Control, false, e.Shift));
             if (step != null)
             {
-                e.Handled = true;
+                // Sin esto Windows pita con las que llevan Alt.
+                e.SuppressKeyPress = true;
                 Show(step.Value);
             }
-            else if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)
+            else if (again)
             {
                 _drill.Restart();
                 Reset();

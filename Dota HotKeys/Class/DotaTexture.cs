@@ -36,10 +36,14 @@ namespace Dota_HotKeys.Class
                 return null;
             int width = BitConverter.ToUInt16(texture, data + 20), height = BitConverter.ToUInt16(texture, data + 22);
             int columns = (width + 3) / 4, rows = (height + 3) / 4;
-            if (width == 0 || height == 0 || width > Largest || height > Largest || start + columns * (long)rows * 16 > texture.Length)
+            if (width == 0 || height == 0 || width > Largest || height > Largest)
+                return null;
+            // Si trae copias mas pequenas van delante: la foto entera es siempre lo ultimo.
+            long pixels = texture.Length - columns * (long)rows * 16;
+            if (pixels < start)
                 return null;
             bool yCoCg = Enumerable.Range(0, (int)start).Any(i => texture[i] == YCoCgMark[0] && Has(texture, i, YCoCgMark));
-            return Save(Decode(texture, (int)start, width, height, yCoCg), width, height);
+            return Save(Decode(texture, (int)pixels, width, height, yCoCg), width, height);
         }
 
         private static bool Has(byte[] bytes, int at, byte[] what)

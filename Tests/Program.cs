@@ -762,6 +762,10 @@ namespace Tests
                 Check.Equal("168,101,30", Rgb(image.GetPixel(138, 0)), "penultimo cuadro");
                 Check.Equal("68,100,131", Rgb(image.GetPixel(141, 187)), "ultimo punto");
             }
+            // Con una copia pequena delante, la foto entera sigue siendo lo ultimo.
+            byte[] one = FakeDota.Compressed(142, 188);
+            byte[] two = one.Take(136).Concat(new byte[320]).Concat(one.Skip(136)).ToArray();
+            Check.True(DotaTexture.ToPng(one).SequenceEqual(DotaTexture.ToPng(two)), "con copias mas pequenas");
             byte[] cut = FakeDota.Compressed(142, 188);
             Array.Resize(ref cut, cut.Length - 1);
             Check.Equal(null, DotaTexture.ToPng(cut), "cortada");
