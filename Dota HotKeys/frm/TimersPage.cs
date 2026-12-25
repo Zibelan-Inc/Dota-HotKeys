@@ -18,7 +18,9 @@ namespace Dota_HotKeys.frm
         private readonly ToolTip _tips = new ToolTip();
         private Label _clock, _state, _connection, _byKey, _watchState;
         private Guna2Button _connect, _place, _turbo;
-        private bool _installed;
+        private string _dota;
+        private bool _installed, _oldDota;
+        private DateTime _lookedAt;
 
         public TimersPage()
         {
@@ -79,8 +81,8 @@ namespace Dota_HotKeys.frm
             _byKey = Ui.Label(this, "", 40, 354, 9f, Color.White, false);
             Guna2ToggleSwitch auto = Ui.Option(this, Txt.Get("Automático", "Automatic"), 40, 377, _core.Settings.WatchEnemies, WatchChanged);
             _tips.SetToolTip(auto, Txt.Get(
-                "Dota manda qué enemigos se ven en tu minimapa. Avisa si tu rival o el de medio\nfaltan, si alguien sale de su carril y si no se ve a ninguno.",
-                "Dota sends which enemies your minimap shows. Warns when your lane enemy or the mid\none goes missing, when someone leaves their lane, and when nobody is in sight."));
+                "Dota manda qué enemigos se ven en tu minimapa. Hasta los 12:00 avisa si tu rival o el\nde medio faltan o salen de su carril, y si alguien viene al tuyo. Toda la partida, si no\nse ve a ningún enemigo.",
+                "Dota sends which enemies your minimap shows. Until 12:00 it warns when your lane enemy or\nthe mid one goes missing or leaves their lane, and when someone comes to yours. All match\nlong, when no enemy is in sight."));
             _watchState = Ui.Label(this, "", 172, 379, 8.25f, Ui.Muted, false);
             Label risk = Ui.Label(this, Txt.Get(
                 "El acuerdo de Steam (4.B) prohíbe programas no autorizados que den ventaja: Valve puede sancionar la cuenta.",
@@ -111,14 +113,25 @@ namespace Dota_HotKeys.frm
             Color pending = OverlayRenderer.PhaseColor(ObjectivePhase.Soon);
             if (!_core.Settings.WatchEnemies)
                 Say("", Ui.Muted);
-            else if (_core.Session.Enemies.Receiving)
-                Say(Txt.Get("Funciona", "Working"), Ui.Good);
             else if (!_installed)
                 Say(Txt.Get("Conecta con Dota", "Connect to Dota"), pending);
-            else if (_core.WatchNeedsRestart)
+            else if (_core.Session.SendsMinimap == true)
+                Say(Txt.Get("Funciona", "Working"), Ui.Good);
+            else if (_core.Session.SendsMinimap == false || DotaIsOlder())
                 Say(Txt.Get("Reinicia Dota", "Restart Dota"), pending);
             else
                 Say(Txt.Get("Esperando partida", "Waiting for a match"), Ui.Muted);
+        }
+
+        /// <summary>Dota estaba abierto antes de cambiar su archivo. Se mira cada pocos segundos.</summary>
+        private bool DotaIsOlder()
+        {
+            if (DateTime.UtcNow - _lookedAt > TimeSpan.FromSeconds(3))
+            {
+                _lookedAt = DateTime.UtcNow;
+                _oldDota = GsiInstaller.NeedsRestart(_dota);
+            }
+            return _oldDota;
         }
 
         private void Say(string text, Color color)
@@ -346,7 +359,8 @@ namespace Dota_HotKeys.frm
 
         private void RefreshConnection()
         {
-            string dota = _core.DotaFolder;
+            string dota = _dota = _core.DotaFolder;
+            _lookedAt = DateTime.MinValue;
             _installed = dota != null && GsiInstaller.IsInstalled(dota, _core.Settings.GsiPort, _core.Settings.GsiToken, _core.Settings.WatchEnemies);
             _connect.Text = _installed ? Txt.Get("Desconectar", "Disconnect") : Txt.Get("Conectar con Dota", "Connect to Dota");
 

@@ -28,6 +28,7 @@ namespace Dota_HotKeys.Timers
         private string _team = "";
         private int _lastGameTime;
         private bool _inMatch;
+        private bool _minimap;
         private bool _playing;
         private bool _drafting;
         private string _draftId;
@@ -97,6 +98,15 @@ namespace Dota_HotKeys.Timers
         }
 
         /// <summary>
+        /// Si el juego manda el minimapa en la partida en curso. Null sin partida, o si se
+        /// mira la de otros.
+        /// </summary>
+        public bool? SendsMinimap
+        {
+            get { return Live && !Manual && _team.Length > 0 ? _minimap : (bool?)null; }
+        }
+
+        /// <summary>
         /// Desde que se eligen heroes hasta que cae el Ancestro. Al cargar, el juego puede
         /// callarse un rato: eso no cuenta como que la partida acabo.
         /// </summary>
@@ -145,6 +155,7 @@ namespace Dota_HotKeys.Timers
             Manual = false;
             RoshanOnly = false;
             _team = s.Team;
+            _minimap = s.HasMinimap;
             _lastGameTime = s.GameTime;
             Clock.Sync(s.ClockTime, !s.Paused);
             // Con el reloj ya en hora: segun cuando se elige, salen las notas o no.

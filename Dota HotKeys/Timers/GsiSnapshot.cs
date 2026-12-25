@@ -65,9 +65,11 @@ namespace Dota_HotKeys.Timers
         public int XpPerMinute { get; private set; }
         /// <summary>Donde esta el heroe del jugador, o null si no viene.</summary>
         public MapPoint? Place { get; private set; }
+        /// <summary>El mensaje trae el minimapa.</summary>
+        public bool HasMinimap { get; private set; }
         /// <summary>
-        /// Los heroes enemigos que se ven en el minimapa del jugador. Null si el juego no lo
-        /// manda: solo lo hace si se le pide en el archivo de conexion.
+        /// Los heroes enemigos que se ven en el minimapa del jugador. Null de espectador, o si
+        /// el juego no lo manda: solo lo hace si se le pide en el archivo de conexion.
         /// </summary>
         public List<EnemySight> EnemiesInSight { get; private set; }
         /// <summary>Las cruces que salen en el minimapa donde muere alguien, de los dos equipos.</summary>
@@ -210,7 +212,8 @@ namespace Dota_HotKeys.Timers
 
         private void ReadMinimap(Dictionary<string, object> minimap)
         {
-            if (minimap == null || Team.Length == 0)
+            HasMinimap = minimap != null;
+            if (!HasMinimap || Team.Length == 0)
                 return;
             int own = Team == "radiant" ? 2 : 3;
             EnemiesInSight = new List<EnemySight>();

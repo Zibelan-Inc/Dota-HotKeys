@@ -554,6 +554,7 @@ namespace Tests
                 Check.True(!GsiInstaller.IsInstalled(dota, 47010, "abc", true), "falta pedir el minimapa");
                 GsiInstaller.Install(dota, 47010, "abc", true);
                 Check.True(File.ReadAllText(path).Contains("\"minimap\"  \"1\""), "pide el minimapa");
+                Check.True(!GsiInstaller.NeedsRestart(dota), "Dota no esta abierto");
                 Check.True(GsiInstaller.HasFile(dota) && GsiInstaller.IsInstalled(dota, 47010, "abc", true), "con minimapa");
                 GsiInstaller.Uninstall(dota);
                 Check.True(!File.Exists(path), "quitado");
@@ -1560,11 +1561,18 @@ namespace Tests
             double now = 0;
             MatchSession session = NewSession(() => now);
             session.Apply(GsiSnapshot.Parse(Payload(799, 527, "")));
-            Check.Equal(false, session.Enemies.Receiving);
+            Check.Equal<bool?>(false, session.SendsMinimap);
             session.Apply(s);
-            Check.Equal(true, session.Enemies.Receiving);
+            Check.Equal<bool?>(true, session.SendsMinimap);
+            Check.Equal(2, session.Enemies.Known);
             session.Apply(GsiSnapshot.Parse(body.Replace("8612345678", "8612349999").Replace(minimap, "\"events\"")));
-            Check.Equal(false, session.Enemies.Receiving, "otra partida");
+            Check.Equal<bool?>(false, session.SendsMinimap, "otra partida, sin minimapa");
+            Check.Equal(0, session.Enemies.Known);
+            session.Apply(GsiSnapshot.Parse(body.Replace("\"team_name\":\"radiant\"", "\"team_name\":\"spectator\"")));
+            Check.Equal<bool?>(null, session.SendsMinimap, "de espectador no hay nada que arreglar");
+            session.Apply(s);
+            now = 60;
+            Check.Equal<bool?>(null, session.SendsMinimap, "Dota se cerro");
         }
 
         public static void MissingEnemiesAreAnnouncedOnce()

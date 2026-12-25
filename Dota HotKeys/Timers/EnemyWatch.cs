@@ -126,10 +126,10 @@ namespace Dota_HotKeys.Timers
         private bool _nobodySaid;
         private int? _nobodySaidAt;
 
-        /// <summary>El juego manda el minimapa en esta partida.</summary>
-        public bool Receiving
+        /// <summary>Enemigos vistos en esta partida.</summary>
+        public int Known
         {
-            get { return _clock.HasValue; }
+            get { return _enemies.Count; }
         }
 
         /// <summary>Otra partida.</summary>

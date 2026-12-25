@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -57,6 +58,30 @@ namespace Dota_HotKeys.Timers
         public static bool HasFile(string dota)
         {
             return File.Exists(CfgPath(dota));
+        }
+
+        /// <summary>
+        /// Dota lee el archivo al abrirse: si ya estaba abierto cuando se escribio, no se
+        /// entera hasta que se reinicia.
+        /// </summary>
+        public static bool NeedsRestart(string dota)
+        {
+            if (!HasFile(dota))
+                return false;
+            DateTime written = File.GetLastWriteTime(CfgPath(dota));
+            bool old = false;
+            foreach (Process process in Process.GetProcessesByName("dota2"))
+            {
+                using (process)
+                {
+                    try { old |= process.StartTime < written; }
+                    catch (Exception)
+                    {
+                        // Abierto como administrador, o cerrandose: no se sabe.
+                    }
+                }
+            }
+            return old;
         }
 
         /// <param name="minimap">Pedir tambien lo que se ve en el minimapa.</param>

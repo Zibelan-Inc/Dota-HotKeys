@@ -33,7 +33,6 @@ namespace Dota_HotKeys.Class
         private bool _overlayFailed;
         private DateTime _roshanSoundUntil;
         private readonly MissingTimer _missing = new MissingTimer();
-        private bool _watchNeedsRestart;
 
         public static AppCore Current { get; private set; }
 
@@ -51,11 +50,6 @@ namespace Dota_HotKeys.Class
         public MatchupStore Matchups { get; private set; }
         /// <summary>Heroe con el que se juega, o null.</summary>
         public HeroInfo Hero { get { return HeroCatalog.Find(Session.Hero); } }
-        /// <summary>Dota no leera el archivo cambiado hasta que se abra otra vez.</summary>
-        public bool WatchNeedsRestart
-        {
-            get { return !Session.Enemies.Receiving && (_watchNeedsRestart || (Session.Live && !Session.Manual)); }
-        }
         /// <summary>Por que no se escucha a Dota; null si todo va bien.</summary>
         public string GsiError { get; private set; }
 
@@ -221,10 +215,8 @@ namespace Dota_HotKeys.Class
             Settings.WatchEnemies = on;
             SaveSettings();
             string dota = DotaFolder;
-            if (dota == null || !GsiInstaller.HasFile(dota))
-                return;
-            GsiInstaller.Install(dota, Settings.GsiPort, Settings.GsiToken, on);
-            _watchNeedsRestart = on && Session.Connected;
+            if (dota != null && GsiInstaller.HasFile(dota))
+                GsiInstaller.Install(dota, Settings.GsiPort, Settings.GsiToken, on);
         }
 
         /// <summary>Vuelve a buscar las fotos: al empezar y al elegir la carpeta de Dota.</summary>
@@ -439,7 +431,6 @@ namespace Dota_HotKeys.Class
             if (Session.Connected != _wasConnected)
             {
                 _wasConnected = Session.Connected;
-                _watchNeedsRestart = false;
                 AppLog.Add(_wasConnected ? Txt.Get("Dota conectado", "Dota connected")
                                          : Txt.Get("Dota dejó de mandar datos", "Dota stopped sending data"));
             }
