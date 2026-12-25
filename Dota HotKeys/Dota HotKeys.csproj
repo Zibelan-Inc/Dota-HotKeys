@@ -86,6 +86,7 @@
     </Compile>
     <Compile Include="Overlay\NativeMethods.cs" />
     <Compile Include="Overlay\ObjectiveTexts.cs" />
+    <Compile Include="Overlay\EnemyTexts.cs" />
     <Compile Include="Overlay\OverlayRenderer.cs" />
     <Compile Include="Overlay\OverlayWindow.cs" />
     <Compile Include="Timers\EnemyTracker.cs" />
@@ -98,6 +99,8 @@
     <Compile Include="Timers\MatchTimings.cs" />
     <Compile Include="Timers\MatchTracker.cs" />
     <Compile Include="Timers\MissingTimer.cs" />
+    <Compile Include="Timers\EnemyWatch.cs" />
+    <Compile Include="Timers\LaneMap.cs" />
     <Compile Include="Trainer\ComboTrainer.cs" />
     <Compile Include="Trainer\Drill.cs" />
     <Compile Include="Trainer\HeroCombos.cs" />

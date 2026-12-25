@@ -39,6 +39,7 @@ namespace Dota_HotKeys.Timers
             Clock = clock;
             Tracker = new MatchTracker(timings);
             Recorder = new MatchRecorder();
+            Enemies = new EnemyWatch();
             Hero = "";
         }
 
@@ -46,6 +47,8 @@ namespace Dota_HotKeys.Timers
         public MatchTracker Tracker { get; private set; }
         /// <summary>Guarda los numeros del jugador para el resumen del final.</summary>
         public MatchRecorder Recorder { get; private set; }
+        /// <summary>Los enemigos que se ven en el minimapa, si el juego los manda.</summary>
+        public EnemyWatch Enemies { get; private set; }
         /// <summary>Heroe del jugador (npc_dota_hero_...), vacio si aun no eligio.</summary>
         public string Hero { get; private set; }
         public bool Manual { get; private set; }
@@ -126,6 +129,7 @@ namespace Dota_HotKeys.Timers
             {
                 _matchId = s.MatchId;
                 Tracker.Reset();
+                Enemies.Reset();
                 Tracker.Since = s.ClockTime;
                 _seenEvents.Clear();
                 Tracker.Turbo = _turbo == TurboMode.On;
@@ -145,6 +149,8 @@ namespace Dota_HotKeys.Timers
             Clock.Sync(s.ClockTime, !s.Paused);
             // Con el reloj ya en hora: segun cuando se elige, salen las notas o no.
             FollowHero(s);
+            if (s.EnemiesInSight != null)
+                Enemies.Observe(s.ClockTime, s.EnemiesInSight, s.Team == "radiant" ? s.RadiantKills : s.DireKills, s.Place);
 
             if (_turbo == TurboMode.Auto && s.LooksTurbo.HasValue)
                 Tracker.Turbo = s.LooksTurbo.Value;
@@ -226,6 +232,7 @@ namespace Dota_HotKeys.Timers
         public void StartManual(int clock)
         {
             Tracker.Reset();
+            Enemies.Reset();
             Tracker.Since = clock;
             Manual = true;
             RoshanOnly = false;
@@ -260,6 +267,7 @@ namespace Dota_HotKeys.Timers
             RoshanOnly = false;
             Clock.Reset();
             Tracker.Reset();
+            Enemies.Reset();
         }
     }
 }

@@ -1,8 +1,8 @@
 namespace Dota_HotKeys.Timers
 {
     /// <summary>
-    /// Cuanto lleva sin verse el rival del carril. Lo apunta el jugador con una tecla: el
-    /// programa no mira la pantalla.
+    /// Cuanto lleva sin verse el rival del carril. Lo apunta el jugador con una tecla: no
+    /// usa ningun dato del juego. El automatico es EnemyWatch.
     /// </summary>
     public sealed class MissingTimer
     {

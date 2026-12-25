@@ -33,6 +33,7 @@ namespace Dota_HotKeys.Class
         private bool _overlayFailed;
         private DateTime _roshanSoundUntil;
         private readonly MissingTimer _missing = new MissingTimer();
+        private bool _watchNeedsRestart;
 
         public static AppCore Current { get; private set; }
 
@@ -50,6 +51,11 @@ namespace Dota_HotKeys.Class
         public MatchupStore Matchups { get; private set; }
         /// <summary>Heroe con el que se juega, o null.</summary>
         public HeroInfo Hero { get { return HeroCatalog.Find(Session.Hero); } }
+        /// <summary>Dota no leera el archivo cambiado hasta que se abra otra vez.</summary>
+        public bool WatchNeedsRestart
+        {
+            get { return !Session.Enemies.Receiving && (_watchNeedsRestart || (Session.Live && !Session.Manual)); }
+        }
         /// <summary>Por que no se escucha a Dota; null si todo va bien.</summary>
         public string GsiError { get; private set; }
 
@@ -202,6 +208,21 @@ namespace Dota_HotKeys.Class
         public string DotaFolder
         {
             get { return GsiInstaller.IsDota(Settings.DotaFolder) ? Settings.DotaFolder : GsiInstaller.FindDota(); }
+        }
+
+        /// <summary>
+        /// Enciende o apaga el aviso automatico de enemigos perdidos. Apagado, a Dota ni
+        /// siquiera se le piden esos datos.
+        /// </summary>
+        public void SetWatchEnemies(bool on)
+        {
+            Settings.WatchEnemies = on;
+            SaveSettings();
+            string dota = DotaFolder;
+            if (dota == null || !GsiInstaller.HasFile(dota))
+                return;
+            GsiInstaller.Install(dota, Settings.GsiPort, Settings.GsiToken, on);
+            _watchNeedsRestart = on && Session.Connected;
         }
 
         /// <summary>Vuelve a buscar las fotos: al empezar y al elegir la carpeta de Dota.</summary>
@@ -416,6 +437,7 @@ namespace Dota_HotKeys.Class
             if (Session.Connected != _wasConnected)
             {
                 _wasConnected = Session.Connected;
+                _watchNeedsRestart = false;
                 AppLog.Add(_wasConnected ? Txt.Get("Dota conectado", "Dota connected")
                                          : Txt.Get("Dota dejó de mandar datos", "Dota stopped sending data"));
             }
@@ -428,6 +450,8 @@ namespace Dota_HotKeys.Class
                     Announce(alerts);
                 if (_missing.TakeWarning(Session.Clock.Seconds))
                     WarnMissing();
+                if (Settings.WatchEnemies)
+                    AnnounceEnemies(EnemyTexts.Alerts(Session.Enemies.TakeAlerts(Session.Clock.Seconds)));
             }
             RefreshOverlay();
             Action ticked = Ticked;
@@ -438,8 +462,20 @@ namespace Dota_HotKeys.Class
         private void WarnMissing()
         {
             string text = Txt.Get("Tu rival lleva " + MissingTimer.WarnAt + " segundos perdido", "Your lane enemy has been missing for " + MissingTimer.WarnAt + " seconds");
-            AppLog.Add(GameClock.Format(Session.Clock.Seconds) + "  " + text);
-            if (!(Settings.Voice && Speaker.Say(text)) && Settings.Sound && DateTime.UtcNow >= _roshanSoundUntil)
+            AnnounceEnemies(new List<string> { text });
+        }
+
+        private void AnnounceEnemies(List<string> texts)
+        {
+            if (texts.Count == 0)
+                return;
+            bool spoken = false;
+            foreach (string text in texts)
+            {
+                AppLog.Add(GameClock.Format(Session.Clock.Seconds) + "  " + text);
+                spoken = Settings.Voice && Speaker.Say(text);
+            }
+            if (!spoken && Settings.Sound && DateTime.UtcNow >= _roshanSoundUntil)
                 Speaker.Play("Setting1.wav");
         }
 
@@ -487,6 +523,14 @@ namespace Dota_HotKeys.Class
                 });
                 passing++;
             }
+            if (Settings.WatchEnemies)
+            {
+                foreach (EnemyNotice notice in Session.Enemies.Notices(Session.Clock.Seconds))
+                {
+                    rows.Add(ToRow(notice));
+                    passing++;
+                }
+            }
             foreach (ObjectiveStatus status in Session.Tracker.GetStatuses(Session.Clock.Seconds))
             {
                 if (Session.RoshanOnly && status.Id != MatchTracker.Roshan)
@@ -516,6 +560,21 @@ namespace Dota_HotKeys.Class
                 Detail = ObjectiveTexts.Detail(status, Timings),
                 Value = ObjectiveTexts.Value(status),
                 Phase = status.Phase
+            };
+        }
+
+        private OverlayRow ToRow(EnemyNotice notice)
+        {
+            HeroInfo hero = notice.Hero == null ? null : HeroCatalog.Find(notice.Hero);
+            return new OverlayRow
+            {
+                Id = "missing",
+                Title = EnemyTexts.Title(notice),
+                Detail = EnemyTexts.Detail(notice),
+                Value = EnemyTexts.Value(notice),
+                Phase = notice.Kind == EnemyNoticeKind.Away ? ObjectivePhase.Soon : ObjectivePhase.Maybe,
+                Picture = hero == null ? null : Pictures.Get(hero),
+                Passing = true
             };
         }
 

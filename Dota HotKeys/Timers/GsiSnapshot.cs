@@ -63,6 +63,13 @@ namespace Dota_HotKeys.Timers
         public int Denies { get; private set; }
         public int GoldPerMinute { get; private set; }
         public int XpPerMinute { get; private set; }
+        /// <summary>Donde esta el heroe del jugador, o null si no viene.</summary>
+        public MapPoint? Place { get; private set; }
+        /// <summary>
+        /// Los heroes enemigos que se ven en el minimapa del jugador. Null si el juego no lo
+        /// manda: solo lo hace si se le pide en el archivo de conexion.
+        /// </summary>
+        public List<EnemySight> EnemiesInSight { get; private set; }
         public List<GsiEvent> Events { get; private set; }
 
         private GsiSnapshot()
@@ -148,7 +155,10 @@ namespace Dota_HotKeys.Timers
             s.Denies = Number(player, "denies");
             s.GoldPerMinute = Number(player, "gpm");
             s.XpPerMinute = Number(player, "xpm");
-            s.Hero = Text(Child(root, "hero"), "name") ?? "";
+            Dictionary<string, object> hero = Child(root, "hero");
+            s.Hero = Text(hero, "name") ?? "";
+            s.Place = ReadPlace(hero);
+            s.EnemiesInSight = ReadEnemies(Child(root, "minimap"), s.Team);
 
             object events;
             if (root.TryGetValue("events", out events))
@@ -193,6 +203,33 @@ namespace Dota_HotKeys.Timers
                     return null;
             }
             return new GsiEvent { Type = type, GameTime = Number(e, "game_time"), Player = player };
+        }
+
+        private static List<EnemySight> ReadEnemies(Dictionary<string, object> minimap, string team)
+        {
+            if (minimap == null || team.Length == 0)
+                return null;
+            int own = team == "radiant" ? 2 : 3;
+            List<EnemySight> enemies = new List<EnemySight>();
+            foreach (object value in minimap.Values)
+            {
+                Dictionary<string, object> icon = value as Dictionary<string, object>;
+                // Con otro dibujo vienen los heroes elegidos y otros que no estan en la partida.
+                if (Text(icon, "image") != "minimap_enemyicon" || Number(icon, "team") == own)
+                    continue;
+                string hero = Text(icon, "unitname") ?? "";
+                MapPoint? place = ReadPlace(icon);
+                if (hero.StartsWith("npc_dota_hero_", StringComparison.Ordinal) && place.HasValue)
+                    enemies.Add(new EnemySight { Hero = hero, Place = place.Value });
+            }
+            return enemies;
+        }
+
+        /// <summary>En 0, 0 justo es que aun no esta puesto en el mapa.</summary>
+        private static MapPoint? ReadPlace(Dictionary<string, object> unit)
+        {
+            int x = Number(unit, "xpos"), y = Number(unit, "ypos");
+            return x == 0 && y == 0 ? (MapPoint?)null : new MapPoint(x, y);
         }
 
         private static string TeamName(string text)

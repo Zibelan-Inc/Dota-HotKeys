@@ -16,8 +16,9 @@ namespace Dota_HotKeys.frm
         private readonly AppCore _core = AppCore.Current;
         private readonly Dictionary<string, Label> _times = new Dictionary<string, Label>();
         private readonly ToolTip _tips = new ToolTip();
-        private Label _clock, _state, _connection;
+        private Label _clock, _state, _connection, _byKey, _watchState;
         private Guna2Button _connect, _place, _turbo;
+        private bool _installed;
 
         public TimersPage()
         {
@@ -25,6 +26,7 @@ namespace Dota_HotKeys.frm
             Size = new Size(1044, 547);
             SuspendLayout();
             BuildMatch();
+            BuildEnemies();
             BuildObjectives();
             BuildOptions();
             BuildConnection();
@@ -70,6 +72,61 @@ namespace Dota_HotKeys.frm
             Ui.Button(this, Txt.Get("Parar", "Stop"), 188, 294, 80, StopManual);
         }
 
+        /// <summary>Las dos formas de saber que falta un enemigo, cada una con su riesgo.</summary>
+        private void BuildEnemies()
+        {
+            Ui.Heading(this, Txt.Get("ENEMIGOS PERDIDOS", "MISSING ENEMIES"), 40, 334);
+            _byKey = Ui.Label(this, "", 40, 354, 9f, Color.White, false);
+            Guna2ToggleSwitch auto = Ui.Option(this, Txt.Get("Automático", "Automatic"), 40, 377, _core.Settings.WatchEnemies, WatchChanged);
+            _tips.SetToolTip(auto, Txt.Get(
+                "Dota manda qué enemigos se ven en tu minimapa. Avisa si tu rival o el de medio\nfaltan, si alguien sale de su carril y si no se ve a ninguno.",
+                "Dota sends which enemies your minimap shows. Warns when your lane enemy or the mid\none goes missing, when someone leaves their lane, and when nobody is in sight."));
+            _watchState = Ui.Label(this, "", 172, 379, 8.25f, Ui.Muted, false);
+            Label risk = Ui.Label(this, Txt.Get(
+                "El acuerdo de Steam (4.B) prohíbe programas no autorizados que den ventaja: Valve puede sancionar la cuenta.",
+                "The Steam agreement (4.B) forbids unauthorised programs that give an advantage: Valve may penalise the account."), 40, 403, 8.25f, Ui.Muted, false);
+            risk.AutoSize = false;
+            risk.Size = new Size(262, 48);
+        }
+
+        private void WatchChanged(bool on)
+        {
+            try
+            {
+                _core.SetWatchEnemies(on);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error(Txt.Get("conectar con Dota", "connecting to Dota"), ex);
+                MessageBox.Show(this, ex.Message, "Dota HotKeys", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            RefreshConnection();
+            RefreshMatch();
+        }
+
+        private void RefreshEnemies()
+        {
+            string key = _core.Settings.AppKey(AppSettings.MissingKey);
+            SetText(_byKey, Txt.Get("Con tecla, sin riesgo: ", "With a key, no risk: ") + (key.Length == 0 ? Txt.Get("sin asignar", "not set") : key));
+            Color pending = OverlayRenderer.PhaseColor(ObjectivePhase.Soon);
+            if (!_core.Settings.WatchEnemies)
+                Say("", Ui.Muted);
+            else if (_core.Session.Enemies.Receiving)
+                Say(Txt.Get("Funciona", "Working"), Ui.Good);
+            else if (!_installed)
+                Say(Txt.Get("Conecta con Dota", "Connect to Dota"), pending);
+            else if (_core.WatchNeedsRestart)
+                Say(Txt.Get("Reinicia Dota", "Restart Dota"), pending);
+            else
+                Say(Txt.Get("Esperando partida", "Waiting for a match"), Ui.Muted);
+        }
+
+        private void Say(string text, Color color)
+        {
+            _watchState.ForeColor = color;
+            SetText(_watchState, text);
+        }
+
         private void Adjust(int seconds)
         {
             _core.Session.AdjustManual(seconds);
@@ -98,6 +155,7 @@ namespace Dota_HotKeys.frm
             else
                 state = Txt.Get("Esperando a Dota", "Waiting for Dota");
             SetText(_state, state);
+            RefreshEnemies();
 
             Dictionary<string, ObjectiveStatus> statuses = new Dictionary<string, ObjectiveStatus>();
             if (session.Live)
@@ -289,13 +347,13 @@ namespace Dota_HotKeys.frm
         private void RefreshConnection()
         {
             string dota = _core.DotaFolder;
-            bool installed = dota != null && GsiInstaller.IsInstalled(dota, _core.Settings.GsiPort, _core.Settings.GsiToken);
-            _connect.Text = installed ? Txt.Get("Desconectar", "Disconnect") : Txt.Get("Conectar con Dota", "Connect to Dota");
+            _installed = dota != null && GsiInstaller.IsInstalled(dota, _core.Settings.GsiPort, _core.Settings.GsiToken, _core.Settings.WatchEnemies);
+            _connect.Text = _installed ? Txt.Get("Desconectar", "Disconnect") : Txt.Get("Conectar con Dota", "Connect to Dota");
 
             string text;
             if (_core.GsiError != null)
                 text = Txt.Get("No se puede escuchar en el puerto ", "Cannot listen on port ") + _core.Settings.GsiPort + ": " + _core.GsiError;
-            else if (installed)
+            else if (_installed)
                 text = Txt.Get(
                     "Archivo creado en la carpeta de Dota. Falta un paso, una sola vez: en Steam, clic derecho en Dota 2 > Propiedades > Parámetros de lanzamiento, pega " + GsiInstaller.LaunchOption + " y reinicia Dota. En Vídeo, usa \"Ventana sin bordes\".",
                     "File created in the Dota folder. One step left, only once: in Steam, right-click Dota 2 > Properties > Launch options, paste " + GsiInstaller.LaunchOption + " and restart Dota. In Video, use \"Borderless window\".");
@@ -322,14 +380,14 @@ namespace Dota_HotKeys.frm
                     s.DotaFolder = dota;
                     _core.RefreshPictures();
                 }
-                if (GsiInstaller.IsInstalled(dota, s.GsiPort, s.GsiToken))
+                if (GsiInstaller.IsInstalled(dota, s.GsiPort, s.GsiToken, s.WatchEnemies))
                 {
                     GsiInstaller.Uninstall(dota);
                     AppLog.Add(Txt.Get("Conexión con Dota quitada", "Dota connection removed"));
                 }
                 else
                 {
-                    AppLog.Add(Txt.Get("Creado ", "Created ") + GsiInstaller.Install(dota, s.GsiPort, s.GsiToken));
+                    AppLog.Add(Txt.Get("Creado ", "Created ") + GsiInstaller.Install(dota, s.GsiPort, s.GsiToken, s.WatchEnemies));
                 }
                 _core.SaveSettings();
             }

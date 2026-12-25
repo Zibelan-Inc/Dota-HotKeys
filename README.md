@@ -29,7 +29,15 @@ Si Valve cambia los tiempos, basta con corregir `timings.json`, que está al lad
 
 El glifo y el buyback se cuentan cuando el juego los anuncia, o con un atajo que eliges en TIMERS. El programa no sabe si un enemigo tiene oro para el buyback, solo si ya puede volver a usarlo. Si el primer glifo sale antes del minuto 12, pone "como mucho 1 carga", porque Valve no dice con cuántas se empieza.
 
-**Rival perdido:** pulsa Alt+T cuando dejes de ver a tu rival del carril y el aviso cuenta cuánto lleva sin aparecer. A los 15 segundos te lo dice. Con la misma tecla lo quitas cuando vuelve, y si no, se quita solo a los 90 segundos. El programa no mira la pantalla ni el minimapa: lo apuntas tú.
+**Rival perdido:** pulsa Alt+T cuando dejes de ver a tu rival del carril y el aviso cuenta cuánto lleva sin aparecer. A los 15 segundos te lo dice. Con la misma tecla lo quitas cuando vuelve, y si no, se quita solo a los 90 segundos. Lo apuntas tú: no usa ningún dato del juego y no tiene riesgo.
+
+**Enemigos perdidos, automático:** se enciende en TIMERS y viene apagado. Dota le manda al programa los enemigos que se ven en tu minimapa, y con eso avisa de tres cosas:
+
+- tu rival del carril, o el de medio, lleva 15 segundos sin verse (hasta los 12:00);
+- un enemigo salió de su carril y está en otro;
+- no se ve a ningún enemigo desde hace 15 segundos.
+
+De lo que está en la niebla no sabe nada, igual que tú. Al encenderlo hay que reiniciar Dota una vez, y al lado del interruptor pone si ya funciona. **Tiene riesgo:** el acuerdo de Steam (4.B) prohíbe programas no autorizados que den ventaja, y Valve no ha aprobado estos avisos.
 
 ## Elegir héroe
 

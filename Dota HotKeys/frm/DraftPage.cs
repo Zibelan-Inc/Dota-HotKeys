@@ -34,7 +34,7 @@ namespace Dota_HotKeys.frm
             AddMark(DraftMark.Enemy, Txt.Get("Rival", "Enemy"), 30, 76, Txt.Get("Los que ya eligió el otro equipo.", "Heroes the other team already picked."));
             AddMark(DraftMark.Gone, Txt.Get("No disponible", "Unavailable"), 110, 106, Txt.Get("Los de tu equipo y los baneados. También con el botón derecho.", "Your team's heroes and the banned ones. Right click does it too."));
             AddMark(DraftMark.Mine, Txt.Get("Mis héroes", "My heroes"), 220, 94, Txt.Get("Los que tú juegas: salen los primeros de la lista.", "The ones you play: they come first in the list."));
-            Ui.Button(this, Txt.Get("Limpiar", "Clear"), 548, 14, 74, _core.Draft.Clear);
+            Ui.Button(this, Txt.Get("Limpiar", "Clear"), 548, 14, 74, () => { _core.Draft.Clear(); _grid.Focus(); });
             _grid.Location = new Point(30, 54);
             Controls.Add(_grid);
             _hint = Ui.Label(this, "", 28, 516, 9f, Ui.Muted, false);
@@ -49,7 +49,7 @@ namespace Dota_HotKeys.frm
                                             "Each number is how many win points it gains or loses against that enemy.\nThe total also adds how far above 50 % the hero wins overall."));
             _state = Ui.Label(this, "", ListX, 508, 8.25f, Ui.Muted, false);
             _state.MaximumSize = new Size(258, 0);
-            _download = Ui.Button(this, "", 910, 508, 104, _core.Matchups.Download);
+            _download = Ui.Button(this, "", 910, 508, 104, () => { _grid.Focus(); _core.Matchups.Download(); });
 
             _grid.MineChanged += RefreshList;
             _grid.HintChanged += RefreshHint;
@@ -77,9 +77,9 @@ namespace Dota_HotKeys.frm
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
-            // Para escribir sin pulsar antes. Con otra ventana delante, coger el foco la taparia.
-            if (Form.ActiveForm != null && Form.ActiveForm == FindForm())
-                _grid.Select();
+            // Para escribir sin pulsar antes. Con otra ventana delante no le quita el foco: queda
+            // apuntado para cuando se vuelva a esta.
+            _grid.Select();
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)

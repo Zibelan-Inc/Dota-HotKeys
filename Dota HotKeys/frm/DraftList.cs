@@ -31,7 +31,7 @@ namespace Dota_HotKeys.frm
         private IList<HeroInfo> _enemies = new HeroInfo[0];
         private List<Row> _rows = new List<Row>();
         private string _message = "";
-        private int _first;
+        private int _first, _wheel;
 
         public DraftList(HeroPictures pictures)
         {
@@ -89,13 +89,17 @@ namespace Dota_HotKeys.frm
 
         public void ToTop()
         {
-            _first = 0;
+            _first = _wheel = 0;
             Invalidate();
         }
 
         public void ScrollBy(int delta)
         {
-            _first = Math.Max(0, Math.Min(Last, _first - Math.Sign(delta) * 3));
+            // Tres filas por muesca de la rueda, que son 120; un panel tactil manda trozos.
+            _wheel += delta;
+            int rows = _wheel / 40;
+            _wheel -= rows * 40;
+            _first = Math.Max(0, Math.Min(Last, _first - rows));
             Invalidate();
         }
 

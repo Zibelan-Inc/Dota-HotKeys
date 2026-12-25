@@ -63,6 +63,11 @@ namespace Dota_HotKeys.Class
         public string TrainerHero { get; set; }
         /// <summary>DRAFT: los heroes que el jugador marco como suyos; null si aun no marco.</summary>
         public List<string> MyHeroes { get; set; }
+        /// <summary>
+        /// Avisar solo de enemigos perdidos, con lo que Dota manda del minimapa. Apagado de
+        /// fabrica: Valve no lo ha aprobado.
+        /// </summary>
+        public bool WatchEnemies { get; set; }
         /// <summary>De donde se descargan los datos de heroes.</summary>
         public string MatchupService { get; set; }
         public bool Sound { get; set; }

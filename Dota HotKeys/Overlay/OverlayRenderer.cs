@@ -16,6 +16,8 @@ namespace Dota_HotKeys.Overlay
         public string Detail;
         public string Value;
         public ObjectivePhase Phase;
+        /// <summary>Foto del heroe, en vez del icono. Solo vale mientras se pinta.</summary>
+        public Image Picture;
         /// <summary>Solo se ve un rato; las demas estan siempre.</summary>
         public bool Passing;
 
@@ -110,7 +112,10 @@ namespace Dota_HotKeys.Overlay
                 g.Clip = previous;
             }
 
-            DrawIcon(g, row.Id, new RectangleF(11, 7, 24, 24), roshanIcon);
+            if (row.Picture != null)
+                DrawFace(g, row.Picture, new RectangleF(9, 5, 28, 28));
+            else
+                DrawIcon(g, row.Id, new RectangleF(11, 7, 24, 24), roshanIcon);
 
             bool hasDetail = !string.IsNullOrEmpty(row.Detail);
             using (Font title = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
@@ -134,6 +139,19 @@ namespace Dota_HotKeys.Overlay
                     g.DrawString(row.Title, title, white, area, left);
                 }
                 g.DrawString(row.Value, value, strong, new RectangleF(0, 0, RowWidth - 6, RowHeight), right);
+            }
+        }
+
+        /// <summary>La cara del heroe: su foto es mas alta que ancha, y la cara queda arriba.</summary>
+        private static void DrawFace(Graphics g, Image picture, RectangleF r)
+        {
+            using (GraphicsPath box = Rounded(r, 5))
+            {
+                Region previous = g.Clip;
+                g.SetClip(box, CombineMode.Intersect);
+                float side = Math.Min(picture.Width, picture.Height);
+                g.DrawImage(picture, r, new RectangleF((picture.Width - side) / 2, (picture.Height - side) * 0.3f, side, side), GraphicsUnit.Pixel);
+                g.Clip = previous;
             }
         }
 

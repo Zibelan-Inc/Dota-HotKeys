@@ -27,7 +27,7 @@ Remove-Item $folder, $local -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $folder | Out-Null
 $dota = Join-Path $env:TEMP 'dota-falso'
 & $Tests --dota-falso $dota
-@{ Language = 'es'; GsiToken = 'prueba'; OverlayOnlyInDota = $false; MatchupService = 'http://localhost:47099/'; DotaFolder = $dota; HeroNotes = @{ Muerta = 'Comprar dos ramas.' } } |
+@{ Language = 'es'; GsiToken = 'prueba'; OverlayOnlyInDota = $false; MatchupService = 'http://localhost:47099/'; DotaFolder = $dota; WatchEnemies = $true; HeroNotes = @{ Muerta = 'Comprar dos ramas.' } } |
     ConvertTo-Json | Set-Content (Join-Path $folder 'settings.json') -Encoding ascii
 
 # Los datos de heroes salen de un servicio inventado: la prueba no va a OpenDota.
@@ -113,17 +113,23 @@ function Keys([byte[]]$codes) {
     Start-Sleep -Milliseconds 800
 }
 
-function Send([int]$clock, [string]$events, [string]$state = 'GAME_IN_PROGRESS', [string]$winner = 'none') {
+function Send([int]$clock, [string]$events, [string]$state = 'GAME_IN_PROGRESS', [string]$winner = 'none', [string]$enemies = $null) {
     $gold = [int]($clock * 1.5)
     $body = '{"map":{"matchid":"8600000001","game_time":' + ($clock + 270) + ',"clock_time":' + $clock +
         ',"game_state":"DOTA_GAMERULES_STATE_' + $state + '","paused":false,"customgamename":"","win_team":"' + $winner +
         '","radiant_score":31,"dire_score":22},' +
         '"player":{"team_name":"radiant","activity":"playing","gold_from_income":' + $gold +
         ',"kills":9,"deaths":3,"assists":12,"last_hits":' + [int]($clock / 8) + ',"denies":4,"gpm":588,"xpm":655},' +
-        '"hero":{"name":"npc_dota_hero_muerta"},' +
+        '"hero":{"name":"npc_dota_hero_muerta","xpos":5503,"ypos":-5384},' +
+        '"minimap":{' + $enemies + '},' +
         '"events":[' + $events + '],"auth":{"token":"prueba"}}'
     Invoke-WebRequest 'http://localhost:47010/' -Method Post -Body $body -UseBasicParsing | Out-Null
     Start-Sleep -Milliseconds 700
+}
+
+# Un enemigo a la vista en el minimapa, como lo manda Dota.
+function Enemy([string]$hero, [int]$x, [int]$y) {
+    return '"o' + $x + '":{"xpos":' + $x + ',"ypos":' + $y + ',"image":"minimap_enemyicon","team":3,"yaw":26,"unitname":"npc_dota_hero_' + $hero + '","visionrange":800}'
 }
 
 function Generic([string]$type, [int]$player, [int]$clock) {
@@ -192,7 +198,22 @@ Send 0 ''
 Keys 0x12, 0x4E   # Alt+N: quitar las notas
 $notes = Different $empty (Card)
 if ($notes -gt 10) { throw "Alt+N no quita las notas ($notes %)." }
-Send 1100 ''
+
+# Fase de carriles: Pudge en medio y Lina abajo; Pudge desaparece y luego se le ve abajo.
+$pudge = Enemy 'pudge' -698 -642
+$lina = Enemy 'lina' 5690 -5150
+foreach ($clock in 60, 66, 72, 78, 90) { Send $clock '' -enemies "$pudge,$lina" }
+$calm = Overlay
+Send 100 '' -enemies $lina
+Send 106 '' -enemies $lina
+Shot '3c-falta-pudge'
+$missing = Different $calm (Overlay)
+Write-Host "Enemigo perdido: cambia el $missing % de la zona del aviso."
+if ($missing -lt 15) { Fail 'no-falta' 'El aviso de enemigo perdido no se ve.' }
+foreach ($clock in 107, 109, 110) { Send $clock '' -enemies "$lina,$(Enemy 'pudge' 5503 -5384)" }
+Shot '3d-pudge-abajo'
+
+Send 1100 '' -enemies $lina
 Send 1101 '{"game_time":1370,"event_type":"roshan_killed","killed_by_team":"dire","killer_player_id":6}'
 Send 1172 ''
 Shot '4-partida'
@@ -200,7 +221,7 @@ $seen = Different $before (Overlay)
 Write-Host "Aviso en pantalla: cambia el $seen % de su zona."
 if ($seen -lt 60) { throw 'El aviso no se ve.' }
 
-Send 1184 ''
+Send 1184 '' -enemies $lina
 Shot '4b-stack'
 
 Keys 0x12, 0x54   # Alt+T: rival perdido
@@ -289,6 +310,9 @@ if ($text -notmatch 'Tormentor muerto \(con el atajo\)') { throw 'El atajo del T
 if ($text -notmatch 'Runa de poder, runa de recompensa y catapulta en \d+ segundos') { throw 'No junto los avisos de los 20:00.' }
 if ($text -notmatch 'Datos de h.roes: \d+ partidas de OpenDota') { throw 'No apunto la descarga.' }
 if ($text -notmatch 'Tu rival lleva 15 segundos perdido') { throw 'No aviso del rival perdido.' }
+if (([regex]::Matches($text, 'Falta Pudge en medio')).Count -ne 1) { throw 'No aviso una vez de que falta Pudge.' }
+if ($text -notmatch 'Pudge sali. de medio y est. abajo') { throw 'No aviso de que Pudge salio de su carril.' }
+if ($text -notmatch 'Ning.n enemigo a la vista') { throw 'No aviso de que no se ve a nadie.' }
 if ($text -notmatch 'Prepara el stack') { throw 'No aviso para stackear.' }
 if ($text -match 'Roshan muerto \(con el atajo\)') { throw 'Conto dos veces a Roshan.' }
 if (([regex]::Matches($text, 'El enemigo us. el glifo')).Count -ne 1) { throw 'No conto bien el glifo enemigo.' }

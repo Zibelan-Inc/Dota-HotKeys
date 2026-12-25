@@ -542,13 +542,19 @@ namespace Tests
                 Check.True(!GsiInstaller.IsDota(dota), "carpeta cualquiera");
                 Directory.CreateDirectory(GsiInstaller.CfgFolder(dota));
                 Check.True(GsiInstaller.IsDota(dota), "carpeta de Dota");
-                string path = GsiInstaller.Install(dota, 47010, "abc");
+                Check.True(!GsiInstaller.HasFile(dota), "sin archivo");
+                string path = GsiInstaller.Install(dota, 47010, "abc", false);
                 Check.True(path.EndsWith(Path.Combine("cfg", "gamestate_integration", "gamestate_integration_dotahotkeys.cfg")), path);
                 string text = File.ReadAllText(path);
                 Check.True(text.Contains("\"http://localhost:47010/\"") && text.Contains("\"abc\"") && text.Contains("\"events\""), text);
                 Check.Equal(text.Count(c => c == '{'), text.Count(c => c == '}'));
-                Check.True(GsiInstaller.IsInstalled(dota, 47010, "abc"), "instalado");
-                Check.True(!GsiInstaller.IsInstalled(dota, 47011, "abc"), "otro puerto");
+                Check.True(GsiInstaller.IsInstalled(dota, 47010, "abc", false), "instalado");
+                Check.True(!GsiInstaller.IsInstalled(dota, 47011, "abc", false), "otro puerto");
+                Check.True(!text.Contains("minimap"), "apagado, el minimapa ni se pide");
+                Check.True(!GsiInstaller.IsInstalled(dota, 47010, "abc", true), "falta pedir el minimapa");
+                GsiInstaller.Install(dota, 47010, "abc", true);
+                Check.True(File.ReadAllText(path).Contains("\"minimap\"  \"1\""), "pide el minimapa");
+                Check.True(GsiInstaller.HasFile(dota) && GsiInstaller.IsInstalled(dota, 47010, "abc", true), "con minimapa");
                 GsiInstaller.Uninstall(dota);
                 Check.True(!File.Exists(path), "quitado");
             }
@@ -1481,6 +1487,192 @@ namespace Tests
             Check.Equal(false, timer.Seconds(400).HasValue);
         }
 
+        // ---- Enemigos perdidos, automatico ----
+
+        private static readonly MapPoint MidLane = new MapPoint(-698, -642), BotLane = new MapPoint(5503, -5384), TopLane = new MapPoint(-6347, 2800);
+
+        private static EnemySight At(string hero, MapPoint place)
+        {
+            return new EnemySight { Hero = "npc_dota_hero_" + hero, Place = place };
+        }
+
+        /// <summary>Pudge en medio y Lina abajo, con el jugador abajo, hasta esa hora.</summary>
+        private static EnemyWatch Laned(int until)
+        {
+            EnemyWatch watch = new EnemyWatch();
+            for (int clock = 0; clock <= until; clock++)
+                watch.Observe(clock, new[] { At("pudge", MidLane), At("lina", BotLane) }, 0, BotLane);
+            return watch;
+        }
+
+        private static string Texts(EnemyWatch watch, int clock)
+        {
+            return string.Join("; ", EnemyTexts.Alerts(watch.TakeAlerts(clock)));
+        }
+
+        public static void LanesMatchTheRealMap()
+        {
+            // Posiciones de partidas de verdad.
+            foreach (int[] p in new[] { new[] { -6336, 1856 }, new[] { -6347, 2800 }, new[] { -6875, 2087 }, new[] { -5274, 6036 }, new[] { -1409, 5848 }, new[] { -5360, 5609 }, new[] { 3552, 5776 } })
+                Check.Equal(Lane.Top, LaneMap.At(new MapPoint(p[0], p[1])), p[0] + ", " + p[1]);
+            foreach (int[] p in new[] { new[] { -4640, -4144 }, new[] { -698, -642 }, new[] { 524, 652 }, new[] { 608, -1100 }, new[] { 4272, 3759 } })
+                Check.Equal(Lane.Mid, LaneMap.At(new MapPoint(p[0], p[1])), p[0] + ", " + p[1]);
+            foreach (int[] p in new[] { new[] { 4859, -6379 }, new[] { 6191, -4415 }, new[] { 5152, -4064 }, new[] { 5272, -5603 }, new[] { 6269, -2240 }, new[] { -360, -6256 } })
+                Check.Equal(Lane.Bot, LaneMap.At(new MapPoint(p[0], p[1])), p[0] + ", " + p[1]);
+            // Bosque, rio y las dos bases.
+            foreach (int[] p in new[] { new[] { -3823, 3810 }, new[] { 1299, -1860 }, new[] { -7100, -6600 }, new[] { 7300, 6100 } })
+                Check.Equal(Lane.None, LaneMap.At(new MapPoint(p[0], p[1])), p[0] + ", " + p[1]);
+        }
+
+        public static void OnlyVisibleEnemiesAreRead()
+        {
+            Check.True(GsiSnapshot.Parse(Payload(799, 527, "")).EnemiesInSight == null, "sin minimapa no se sabe nada");
+            Func<string, string, int, int, int, string> icon = (image, unit, team, x, y) => "{\"image\":\"" + image + "\",\"unitname\":\"" + unit
+                + "\",\"team\":" + team + ",\"xpos\":" + x + ",\"ypos\":" + y + ",\"yaw\":26,\"visionrange\":800}";
+            string[] icons =
+            {
+                icon("minimap_enemyicon", "npc_dota_hero_lina", 3, -698, -642),
+                icon("minimap_enemyicon", "npc_dota_hero_legion_commander", 3, 0, 0),
+                icon("minimap_plaincircle", "npc_dota_hero_muerta", 3, 0, 0),
+                icon("minimap_plaincircle", "npc_dota_hero_kez", 3, 500, 500),
+                icon("minimap_herocircle", "npc_dota_hero_undying", 2, 5272, -5603),
+                icon("minimap_creep", "npc_dota_creep_badguys_melee", 3, 5000, -5603),
+                icon("minimap_enemyicon", "npc_dota_hero_zuus", 2, 100, 100),
+                "{\"xpos\":5272,\"ypos\":-5600,\"remainingtime\":3.08,\"eventduration\":4,\"image\":\"minimap_death\"}",
+                "null"
+            };
+            string minimap = "\"minimap\":{" + string.Join(",", icons.Select((text, i) => "\"o" + i + "\":" + text)) + "},\"events\"";
+            string body = Payload(799, 527, "").Replace("\"events\"", minimap).Replace("\"npc_dota_hero_invoker\"", "\"npc_dota_hero_invoker\",\"xpos\":6191,\"ypos\":-4419");
+            GsiSnapshot s = GsiSnapshot.Parse(body);
+            Check.Equal(1, s.EnemiesInSight.Count);
+            Check.Equal("npc_dota_hero_lina", s.EnemiesInSight[0].Hero);
+            Check.Equal(Lane.Mid, LaneMap.At(s.EnemiesInSight[0].Place));
+            Check.Equal(Lane.Bot, LaneMap.At(s.Place.Value));
+            Check.True(GsiSnapshot.Parse(body.Replace("\"team_name\":\"radiant\"", "\"team_name\":\"spectator\"")).EnemiesInSight == null, "de espectador no hay rival");
+
+            double now = 0;
+            MatchSession session = NewSession(() => now);
+            session.Apply(GsiSnapshot.Parse(Payload(799, 527, "")));
+            Check.Equal(false, session.Enemies.Receiving);
+            session.Apply(s);
+            Check.Equal(true, session.Enemies.Receiving);
+            session.Apply(GsiSnapshot.Parse(body.Replace("8612345678", "8612349999").Replace(minimap, "\"events\"")));
+            Check.Equal(false, session.Enemies.Receiving, "otra partida");
+        }
+
+        public static void MissingEnemiesAreAnnouncedOnce()
+        {
+            EnemyWatch watch = Laned(200);
+            Check.Equal(0, watch.Notices(200).Count);
+            List<string> said = new List<string>();
+            for (int clock = 201; clock <= 300; clock++)
+            {
+                watch.Observe(clock, new[] { At("lina", BotLane) }, 0, BotLane);
+                said.AddRange(EnemyTexts.Alerts(watch.TakeAlerts(clock)));
+                Check.Equal(clock >= 215 && clock <= 290 ? 1 : 0, watch.Notices(clock).Count, "a los " + clock);
+            }
+            Check.Equal("Falta Pudge en medio", string.Join("; ", said));
+            EnemyNotice notice = watch.Notices(230).Count == 0 ? null : watch.Notices(230)[0];
+            Check.True(notice == null, "una hora anterior no se contesta");
+
+            // Vuelve y se va enseguida: la fila sale otra vez y la voz espera un poco mas.
+            watch = Laned(200);
+            Check.Equal("Falta Pudge en medio", Gone(watch, 201, 216));
+            watch.Observe(217, new[] { At("pudge", MidLane), At("lina", BotLane) }, 0, BotLane);
+            Check.Equal("", Gone(watch, 218, 240));
+            Check.Equal(1, watch.Notices(240).Count);
+        }
+
+        /// <summary>Solo se ve a Lina entre esas horas; devuelve lo que se dice.</summary>
+        private static string Gone(EnemyWatch watch, int from, int to)
+        {
+            List<string> said = new List<string>();
+            for (int clock = from; clock <= to; clock++)
+            {
+                watch.Observe(clock, new[] { At("lina", BotLane) }, 0, BotLane);
+                said.AddRange(EnemyTexts.Alerts(watch.TakeAlerts(clock)));
+            }
+            return string.Join("; ", said);
+        }
+
+        public static void OnlyLanesThatMatterAreAnnounced()
+        {
+            // El jugador esta arriba: que falte la de abajo no le dice nada; el de medio, si.
+            EnemyWatch watch = new EnemyWatch();
+            for (int clock = 0; clock <= 200; clock++)
+                watch.Observe(clock, new[] { At("pudge", MidLane), At("lina", BotLane), At("axe", TopLane) }, 0, TopLane);
+            string said = "";
+            for (int clock = 201; clock <= 216; clock++)
+            {
+                watch.Observe(clock, new[] { At("axe", TopLane) }, 0, TopLane);
+                said += Texts(watch, clock);
+            }
+            Check.Equal("Falta Pudge en medio", said);
+
+            // Pero si la de abajo aparece en el carril del jugador, se avisa.
+            for (int clock = 217; clock <= 219; clock++)
+                watch.Observe(clock, new[] { At("axe", TopLane), At("lina", TopLane) }, 0, TopLane);
+            Check.Equal("Lina salió de abajo y está arriba", Texts(watch, 219));
+            EnemyNotice first = watch.Notices(219)[0];
+            Check.Equal("Lina|Salió de abajo|arriba", EnemyTexts.Title(first) + "|" + EnemyTexts.Detail(first) + "|" + EnemyTexts.Value(first));
+            Check.Equal("Pudge|Falta en medio|0:19", string.Join("|", watch.Notices(219).Skip(1).Select(n => EnemyTexts.Title(n) + "|" + EnemyTexts.Detail(n) + "|" + EnemyTexts.Value(n))));
+            Check.Equal("", Texts(watch, 220), "una sola vez");
+        }
+
+        public static void DeadEnemiesAreNotMissing()
+        {
+            EnemyWatch watch = Laned(200);
+            // Se le deja de ver un momento antes de que suba el marcador.
+            watch.Observe(201, new[] { At("lina", BotLane) }, 0, BotLane);
+            for (int clock = 202; clock <= 230; clock++)
+                watch.Observe(clock, new[] { At("lina", BotLane) }, 1, BotLane);
+            Check.Equal(0, watch.Notices(230).Count, "murio Pudge");
+            // Y al reves: el marcador sube con el heroe todavia en el mapa.
+            watch.Observe(231, new[] { At("lina", BotLane) }, 2, BotLane);
+            for (int clock = 232; clock <= 260; clock++)
+                watch.Observe(clock, new EnemySight[0], 2, BotLane);
+            Check.Equal(0, watch.Notices(260).Count, "muertos los dos: no falta nadie");
+            // Al volver a verlos, cuentan otra vez.
+            watch.Observe(261, new[] { At("pudge", MidLane) }, 2, BotLane);
+            for (int clock = 262; clock <= 280; clock++)
+                watch.Observe(clock, new EnemySight[0], 2, BotLane);
+            Check.Equal("Falta Pudge en medio", Texts(watch, 280));
+        }
+
+        public static void NobodyInSight()
+        {
+            EnemyWatch watch = Laned(200);
+            for (int clock = 201; clock <= EnemyWatch.LanesEnd + 10; clock++)
+                watch.Observe(clock, new[] { At("pudge", BotLane) }, 0, BotLane);
+            int start = EnemyWatch.LanesEnd + 10;
+            string said = "";
+            for (int clock = start + 1; clock <= start + 60; clock++)
+            {
+                watch.Observe(clock, new EnemySight[0], 0, BotLane);
+                said += Texts(watch, clock);
+            }
+            Check.Equal("Ningún enemigo a la vista", said);
+            Check.Equal("Nadie a la vista|1:00", EnemyTexts.Title(watch.Notices(start + 60)[0]) + "|" + EnemyTexts.Value(watch.Notices(start + 60)[0]));
+            Check.Equal(0, watch.Notices(start + 60 + 13).Count, "el juego dejo de mandar datos");
+
+            // Tras un corte no se sabe si se les vio mientras tanto.
+            watch.Observe(start + 200, new EnemySight[0], 0, BotLane);
+            Check.Equal(0, watch.Notices(start + 200).Count);
+            Check.Equal(0, new EnemyWatch().Notices(100).Count);
+        }
+
+        public static void IllusionsDoNotLookLikeLeaving()
+        {
+            EnemyWatch watch = Laned(200);
+            for (int clock = 201; clock <= 210; clock++)
+                watch.Observe(clock, new[] { At("pudge", MidLane), At("pudge", BotLane), At("lina", BotLane) }, 0, BotLane);
+            Check.Equal(0, watch.Notices(210).Count);
+            // Cruzar el bosque o pasar un segundo por el borde tampoco es irse a otro carril.
+            for (int clock = 211; clock <= 220; clock++)
+                watch.Observe(clock, new[] { At("pudge", new MapPoint(1299, -2200)), At("lina", BotLane) }, 0, BotLane);
+            Check.Equal(0, watch.Notices(220).Count);
+        }
+
         public static void DraftStartsOncePerSelection()
         {
             double now = 0;
@@ -1515,6 +1707,7 @@ namespace Tests
                 Check.Equal("Alt+T", s.AppKey(AppSettings.MissingKey));
                 Check.Equal(MatchupDownload.Service, s.MatchupService);
                 Check.Equal(true, s.MyHeroes == null);
+                Check.Equal(false, s.WatchEnemies, "tiene riesgo: lo enciende el jugador");
                 File.WriteAllText(Path.Combine(folder, "settings.json"), "{\"Keys\":{\"Keys7\":\"Alt+T\"},\"AppKeys\":{\"Card\":\"Alt+N\"}}");
                 s = AppSettings.Load(folder, "no-existe", out notice);
                 Check.Equal("", s.AppKey(AppSettings.MissingKey), "ya la usaba un objeto");

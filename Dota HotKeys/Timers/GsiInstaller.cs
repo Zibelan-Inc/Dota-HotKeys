@@ -48,17 +48,23 @@ namespace Dota_HotKeys.Timers
             return Path.Combine(CfgFolder(dota), "gamestate_integration", FileName);
         }
 
-        public static bool IsInstalled(string dota, int port, string token)
+        public static bool IsInstalled(string dota, int port, string token, bool minimap)
         {
-            string path = CfgPath(dota);
-            return File.Exists(path) && File.ReadAllText(path) == BuildCfg(port, token);
+            return HasFile(dota) && File.ReadAllText(CfgPath(dota)) == BuildCfg(port, token, minimap);
         }
 
-        public static string Install(string dota, int port, string token)
+        /// <summary>Hay un archivo nuestro, aunque sea de otra version o con otros ajustes.</summary>
+        public static bool HasFile(string dota)
+        {
+            return File.Exists(CfgPath(dota));
+        }
+
+        /// <param name="minimap">Pedir tambien lo que se ve en el minimapa.</param>
+        public static string Install(string dota, int port, string token, bool minimap)
         {
             string path = CfgPath(dota);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, BuildCfg(port, token), new UTF8Encoding(false));
+            File.WriteAllText(path, BuildCfg(port, token, minimap), new UTF8Encoding(false));
             return path;
         }
 
@@ -69,7 +75,7 @@ namespace Dota_HotKeys.Timers
                 File.Delete(path);
         }
 
-        public static string BuildCfg(int port, string token)
+        public static string BuildCfg(int port, string token, bool minimap)
         {
             StringBuilder cfg = new StringBuilder();
             cfg.Append("\"Dota HotKeys\"\r\n{\r\n");
@@ -83,6 +89,8 @@ namespace Dota_HotKeys.Timers
             cfg.Append("    \"data\"\r\n    {\r\n");
             foreach (string block in new[] { "provider", "map", "player", "hero", "events" })
                 cfg.Append("        \"").Append(block).Append("\"  \"1\"\r\n");
+            if (minimap)
+                cfg.Append("        \"minimap\"  \"1\"\r\n");
             cfg.Append("    }\r\n}\r\n");
             return cfg.ToString();
         }
