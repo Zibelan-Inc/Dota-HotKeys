@@ -55,9 +55,9 @@ function Pixels([int]$left, [int]$top, [int]$width, [int]$height) {
 }
 
 # Trozo donde sale el aviso: su esquina de abajo a la izquierda esta al 0.5 % y al 72 %.
-function Overlay() {
+function Overlay([int]$height = 160) {
     $size = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
-    return Pixels ([int]($size.Width * 0.005)) ([int]($size.Height * 0.72) - 160) 215 160
+    return Pixels ([int]($size.Width * 0.005)) ([int]($size.Height * 0.72) - $height) 215 $height
 }
 
 # Trozo donde salen las notas y el resumen: arriba a la derecha.
@@ -202,19 +202,20 @@ if ($notes -gt 10) { throw "Alt+N no quita las notas ($notes %)." }
 # Fase de carriles: Pudge en medio y Lina abajo; Pudge desaparece y luego se le ve abajo.
 $pudge = Enemy 'pudge' -698 -642
 $lina = Enemy 'lina' 5690 -5150
-foreach ($clock in 60, 66, 72, 78, 90) { Send $clock '' -enemies "$pudge,$lina" }
-$calm = Overlay
-Send 100 '' -enemies $lina
-Send 106 '' -enemies $lina
+# A esas horas no hay aviso de runas ni de stack: lo unico que cambia es la fila de Pudge.
+foreach ($clock in 60, 66, 72, 78, 90, 105, 120, 125) { Send $clock '' -enemies "$pudge,$lina" }
+$calm = Overlay 340
+Send 133 '' -enemies $lina
+Send 141 '' -enemies $lina
 for ($i = 0; $i -lt 10; $i++) {
-    $missing = Different $calm (Overlay)
-    if ($missing -ge 15) { break }
+    $missing = Different $calm (Overlay 340)
+    if ($missing -ge 5) { break }
     Start-Sleep -Milliseconds 500
 }
 Shot '3c-falta-pudge'
 Write-Host "Enemigo perdido: cambia el $missing % de la zona del aviso."
-if ($missing -lt 15) { Fail 'no-falta' 'El aviso de enemigo perdido no se ve.' }
-foreach ($clock in 107, 109, 110) { Send $clock '' -enemies "$lina,$(Enemy 'pudge' 5503 -5384)" }
+if ($missing -lt 5) { Fail 'no-falta' 'El aviso de enemigo perdido no se ve.' }
+foreach ($clock in 142, 144, 145) { Send $clock '' -enemies "$lina,$(Enemy 'pudge' 5503 -5384)" }
 Shot '3d-pudge-abajo'
 
 Send 1100 '' -enemies $lina

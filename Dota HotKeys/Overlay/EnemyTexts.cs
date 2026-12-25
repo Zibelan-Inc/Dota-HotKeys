@@ -60,7 +60,8 @@ namespace Dota_HotKeys.Overlay
             if (missing.Count == 1)
                 texts.Add(Txt.Get("Falta " + HeroName(missing[0].Hero) + " " + At(missing[0].Home), HeroName(missing[0].Hero) + " is missing " + At(missing[0].Home)));
             else if (missing.Count > 1)
-                texts.Add(Txt.Get("Faltan ", "Missing: ") + string.Join(Txt.Get(" y ", " and "), missing.Select(n => HeroName(n.Hero))));
+                texts.Add(Txt.Get("Faltan ", "Missing: ") + string.Join(", ", missing.Take(missing.Count - 1).Select(n => HeroName(n.Hero)))
+                    + Txt.Get(" y ", " and ") + HeroName(missing[missing.Count - 1].Hero));
             foreach (EnemyNotice n in notices.Where(n => n.Kind == EnemyNoticeKind.Away))
                 texts.Add(Txt.Get(HeroName(n.Hero) + " salió " + From(n.Home) + " y está " + At(n.Place), HeroName(n.Hero) + " left " + From(n.Home) + " and is " + At(n.Place)));
             if (notices.Any(n => n.Kind == EnemyNoticeKind.Nobody))

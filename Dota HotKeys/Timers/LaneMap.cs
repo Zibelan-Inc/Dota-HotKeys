@@ -15,6 +15,11 @@ namespace Dota_HotKeys.Timers
             X = x;
             Y = y;
         }
+
+        public static double Distance(MapPoint a, MapPoint b)
+        {
+            return Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+        }
     }
 
     /// <summary>Que carril es cada sitio del mapa.</summary>
@@ -64,8 +69,7 @@ namespace Dota_HotKeys.Timers
             double dx = b.X - a.X, dy = b.Y - a.Y;
             double t = ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / (dx * dx + dy * dy);
             t = Math.Max(0, Math.Min(1, t));
-            double x = p.X - a.X - t * dx, y = p.Y - a.Y - t * dy;
-            return Math.Sqrt(x * x + y * y);
+            return MapPoint.Distance(p, new MapPoint(a.X + t * dx, a.Y + t * dy));
         }
     }
 }

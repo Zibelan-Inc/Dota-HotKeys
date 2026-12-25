@@ -70,11 +70,14 @@ namespace Dota_HotKeys.Timers
         /// manda: solo lo hace si se le pide en el archivo de conexion.
         /// </summary>
         public List<EnemySight> EnemiesInSight { get; private set; }
+        /// <summary>Las cruces que salen en el minimapa donde muere alguien, de los dos equipos.</summary>
+        public List<MapPoint> DeathMarks { get; private set; }
         public List<GsiEvent> Events { get; private set; }
 
         private GsiSnapshot()
         {
             Events = new List<GsiEvent>();
+            DeathMarks = new List<MapPoint>();
             Team = Winner = Hero = "";
         }
 
@@ -158,7 +161,7 @@ namespace Dota_HotKeys.Timers
             Dictionary<string, object> hero = Child(root, "hero");
             s.Hero = Text(hero, "name") ?? "";
             s.Place = ReadPlace(hero);
-            s.EnemiesInSight = ReadEnemies(Child(root, "minimap"), s.Team);
+            s.ReadMinimap(Child(root, "minimap"));
 
             object events;
             if (root.TryGetValue("events", out events))
@@ -205,24 +208,25 @@ namespace Dota_HotKeys.Timers
             return new GsiEvent { Type = type, GameTime = Number(e, "game_time"), Player = player };
         }
 
-        private static List<EnemySight> ReadEnemies(Dictionary<string, object> minimap, string team)
+        private void ReadMinimap(Dictionary<string, object> minimap)
         {
-            if (minimap == null || team.Length == 0)
-                return null;
-            int own = team == "radiant" ? 2 : 3;
-            List<EnemySight> enemies = new List<EnemySight>();
+            if (minimap == null || Team.Length == 0)
+                return;
+            int own = Team == "radiant" ? 2 : 3;
+            EnemiesInSight = new List<EnemySight>();
             foreach (object value in minimap.Values)
             {
                 Dictionary<string, object> icon = value as Dictionary<string, object>;
-                // Con otro dibujo vienen los heroes elegidos y otros que no estan en la partida.
-                if (Text(icon, "image") != "minimap_enemyicon" || Number(icon, "team") == own)
-                    continue;
-                string hero = Text(icon, "unitname") ?? "";
+                string image = Text(icon, "image"), hero = Text(icon, "unitname") ?? "";
                 MapPoint? place = ReadPlace(icon);
-                if (hero.StartsWith("npc_dota_hero_", StringComparison.Ordinal) && place.HasValue)
-                    enemies.Add(new EnemySight { Hero = hero, Place = place.Value });
+                if (!place.HasValue)
+                    continue;
+                if (image == "minimap_death")
+                    DeathMarks.Add(place.Value);
+                // Con otro dibujo vienen los heroes elegidos y otros que no estan en la partida.
+                else if (image == "minimap_enemyicon" && Number(icon, "team") != own && hero.StartsWith("npc_dota_hero_", StringComparison.Ordinal))
+                    EnemiesInSight.Add(new EnemySight { Hero = hero, Place = place.Value, Dead = Text(icon, "visionrange") == "0" });
             }
-            return enemies;
         }
 
         /// <summary>En 0, 0 justo es que aun no esta puesto en el mapa.</summary>
