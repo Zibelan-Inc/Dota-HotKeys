@@ -27,6 +27,7 @@ namespace Dota_HotKeys.Class
         public const string CardKey = "Card";
         public const string MissingKey = "Missing";
         public const string PlayersKey = "Players";
+        public const string ItemsKey = "Items";
         public const string AutoRole = "auto";
 
         /// <summary>Teclas de Dota: Keys1..Keys41, mas Keys42..Keys46 para los combos.</summary>
@@ -91,6 +92,14 @@ namespace Dota_HotKeys.Class
         public string SteamService { get; set; }
         /// <summary>Numero de cuenta del jugador, que lo dice el juego; 0 si aun no se sabe.</summary>
         public long AccountId { get; set; }
+        /// <summary>La fila con el siguiente objeto y el oro que falta.</summary>
+        public bool ItemRow { get; set; }
+        /// <summary>Decir de viva voz que ya hay oro para el siguiente.</summary>
+        public bool ItemVoice { get; set; }
+        /// <summary>Ensenar la compra inicial al elegir heroe.</summary>
+        public bool ItemStart { get; set; }
+        /// <summary>Buscar en opendota.com que compran los profesionales. Solo se manda el numero del heroe.</summary>
+        public bool ItemsOnline { get; set; }
         public bool Sound { get; set; }
         public bool Voice { get; set; }
 
@@ -115,6 +124,7 @@ namespace Dota_HotKeys.Class
             NotesOnPick = true;
             SummaryAtEnd = true;
             StreakCard = true;
+            ItemRow = ItemVoice = ItemStart = ItemsOnline = true;
             Language = "";
             Turbo = "auto";
             Role = AutoRole;
@@ -169,6 +179,7 @@ namespace Dota_HotKeys.Class
                 { CardKey, "Alt+N" },
                 { MissingKey, "Alt+T" },
                 { PlayersKey, "Alt+P" },
+                { ItemsKey, "Alt+I" },
                 // El juego ya avisa de estos dos: solo hacen falta sin conexion.
                 { GlyphKey, "" },
                 { BuybackKey, "" }
@@ -264,7 +275,7 @@ namespace Dota_HotKeys.Class
             Dictionary<string, string> saved = AppKeys ?? new Dictionary<string, string>();
             AppKeys = Merge(saved, DefaultAppKeys());
             // Al actualizar, un atajo nuevo no le quita la tecla a lo que ya la usaba.
-            foreach (string name in new[] { CardKey, MissingKey, PlayersKey })
+            foreach (string name in new[] { CardKey, MissingKey, PlayersKey, ItemsKey })
             {
                 if (!saved.ContainsKey(name) && FindConflict(name, AppKey(name)) != null)
                     AppKeys[name] = "";

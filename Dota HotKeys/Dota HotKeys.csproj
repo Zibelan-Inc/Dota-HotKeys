@@ -63,7 +63,10 @@
     <Compile Include="Class\Confi.cs" />
     <Compile Include="Class\HeroCatalog.cs" />
     <Compile Include="Class\DotaTexture.cs" />
+    <Compile Include="Class\GamePictures.cs" />
     <Compile Include="Class\HeroPictures.cs" />
+    <Compile Include="Class\ItemCoach.cs" />
+    <Compile Include="Class\ItemPictures.cs" />
     <Compile Include="Class\HotkeyManager.cs" />
     <Compile Include="Class\HotkeyText.cs" />
     <Compile Include="Class\MacroRunner.cs" />
@@ -79,6 +82,17 @@
     <Compile Include="Draft\MatchupDownload.cs" />
     <Compile Include="Draft\MatchupStore.cs" />
     <Compile Include="Draft\MatchupTable.cs" />
+    <Compile Include="Items\Bag.cs" />
+    <Compile Include="Items\BuildSource.cs" />
+    <Compile Include="Items\GameItem.cs" />
+    <Compile Include="Items\HeroBuild.cs" />
+    <Compile Include="Items\HeroNorms.cs" />
+    <Compile Include="Items\ItemGuide.cs" />
+    <Compile Include="Items\ItemPlan.cs" />
+    <Compile Include="Items\ItemStore.cs" />
+    <Compile Include="Items\ItemTable.cs" />
+    <Compile Include="Items\ItemWatch.cs" />
+    <Compile Include="Items\Threat.cs" />
     <Compile Include="Overlay\Card.cs" />
     <Compile Include="Overlay\CardWindow.cs">
       <SubType>Form</SubType>
@@ -101,6 +115,10 @@
     <Compile Include="Players\PlayerScout.cs" />
     <Compile Include="Players\PlayerSource.cs" />
     <Compile Include="Players\RosterSearch.cs" />
+    <Compile Include="Overlay\ItemTexts.cs" />
+    <Compile Include="Overlay\ScoreTexts.cs" />
+    <Compile Include="Score\MatchScore.cs" />
+    <Compile Include="Score\ScorePart.cs" />
     <Compile Include="Timers\EnemyTracker.cs" />
     <Compile Include="Timers\GameClock.cs" />
     <Compile Include="Timers\GsiInstaller.cs" />
@@ -150,6 +168,12 @@
     </Compile>
     <Compile Include="frm\DraftList.cs">
       <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\ItemList.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="frm\ItemsPage.cs">
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="frm\PlayerViews.cs">
       <SubType>Component</SubType>
@@ -270,6 +294,7 @@
     <None Include="Resources\M5.png" />
     <None Include="Resources\M6.png" />
     <None Include="Resources\M7.png" />
+    <None Include="Resources\M8.png" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\1.png" />
@@ -670,6 +695,9 @@
   <ItemGroup>
     <None Include="Resources\icon_roshan.png" />
     <Content Include="Dota Launcher.ico" />
+    <Content Include="items.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="timings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

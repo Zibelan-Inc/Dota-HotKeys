@@ -79,6 +79,13 @@ namespace Dota_HotKeys.Timers
         public bool CarriesTeleport { get; private set; }
         /// <summary>Compro un TP y sigue en el alijo.</summary>
         public bool TeleportInStash { get; private set; }
+        /// <summary>Lo que lleva encima, mochila incluida, sin el "item_"; null si no viene.</summary>
+        public List<string> Carried { get; private set; }
+        /// <summary>Lo que tiene en el alijo.</summary>
+        public List<string> Stash { get; private set; }
+        /// <summary>Ya uso el Aghanim's Shard, o tiene el efecto del Scepter.</summary>
+        public bool HasShard { get; private set; }
+        public bool HasScepter { get; private set; }
         /// <summary>El heroe del jugador esta muerto, o aun no ha salido.</summary>
         public bool HeroDead { get; private set; }
         /// <summary>Donde esta el heroe del jugador, o null si no viene.</summary>
@@ -196,6 +203,8 @@ namespace Dota_HotKeys.Timers
             s.XpPerMinute = Number(player, "xpm");
             Dictionary<string, object> hero = Child(root, "hero");
             s.Hero = Text(hero, "name") ?? "";
+            s.HasShard = Flag(hero, "aghanims_shard") == true;
+            s.HasScepter = Flag(hero, "aghanims_scepter") == true;
             s.HeroDead = Flag(hero, "alive") == false;
             s.Gold = Number(player, "gold");
             s.UnreliableGold = Number(player, "gold_unreliable");
@@ -259,12 +268,17 @@ namespace Dota_HotKeys.Timers
             if (!HasItems)
                 return;
             CarriesTeleport = OwnTeleport.Contains(Hero);
+            Carried = new List<string>();
+            Stash = new List<string>();
             foreach (string slot in items.Keys)
             {
                 string name = Text(Child(items, slot), "name") ?? "";
+                bool stash = slot.StartsWith("stash", StringComparison.Ordinal);
+                if (name.StartsWith("item_", StringComparison.Ordinal) && (stash || slot.StartsWith("slot", StringComparison.Ordinal)))
+                    (stash ? Stash : Carried).Add(name.Substring(5));
                 if (name != "item_tpscroll" && !name.StartsWith("item_travel_boots", StringComparison.Ordinal))
                     continue;
-                if (slot.StartsWith("stash", StringComparison.Ordinal))
+                if (stash)
                     TeleportInStash = true;
                 // En la mochila (slot6 a slot8) las botas no hacen nada.
                 else if (name == "item_tpscroll" || string.CompareOrdinal(slot, "slot5") <= 0)

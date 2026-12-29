@@ -78,7 +78,7 @@ namespace Tests
         }
     }
 
-    static class TestCases
+    static partial class TestCases
     {
         private static MatchTracker NewTracker()
         {
@@ -2680,9 +2680,9 @@ namespace Tests
                 return left + " " + most;
             };
             AppSettings s = new AppSettings();
-            int rows = OverlayRenderer.Measure(4, 1).Height;
+            int rows = OverlayRenderer.Measure(5, 1).Height;
             Check.Equal("19 " + ((int)(s.OverlayY * 1080) - rows - 8 - 108), place(s.OverlayX, s.OverlayY, 1), "de fabrica acaba encima de las filas");
-            Check.True(place(s.OverlayX, s.OverlayY, 1.5f).StartsWith(((int)(s.OverlayX * 1920) + OverlayRenderer.Measure(4, 1.5f).Width + 12) + " "), "en grande se pone al lado");
+            Check.True(place(s.OverlayX, s.OverlayY, 1.5f).StartsWith(((int)(s.OverlayX * 1920) + OverlayRenderer.Measure(5, 1.5f).Width + 12) + " "), "en grande se pone al lado");
             Check.Equal("19 648", place(0.8, 0.72, 1), "el aviso esta al otro lado");
             Check.Equal("19 648", place(0, 0.99, 1), "el aviso esta mas abajo");
         }

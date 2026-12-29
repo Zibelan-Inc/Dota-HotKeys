@@ -45,6 +45,9 @@ namespace Tests
                 new Entry { Extension = "vtex_c", Folder = cards, Name = "npc_dota_hero_muerta_png", Data = Compressed(142, 188), Preload = 100, Inside = true },
                 new Entry { Extension = "vtex_c", Folder = cards, Name = "npc_dota_hero_abaddon_png", Data = Texture(Color.SteelBlue) },
                 new Entry { Extension = "vtex_c", Folder = cards, Name = "npc_dota_hero_axe_persona1_png", Data = Texture(Color.Gray) },
+                new Entry { Extension = "vtex_c", Folder = "panorama/images/items", Name = "blink_png", Data = Texture(Color.SeaGreen) },
+                new Entry { Extension = "vtex_c", Folder = "panorama/images/items", Name = "bfury_png", Data = Texture(Color.Goldenrod) },
+                new Entry { Extension = "vtex_c", Folder = "panorama/images/items", Name = "no_existe_png", Data = Texture(Color.Gray) },
                 new Entry { Extension = "vtex_c", Folder = cards, Name = "npc_dota_hero_lina_png", Data = new byte[] { 8, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 } }
             };
             WriteVpk(Path.Combine(game, "pak01"), entries);

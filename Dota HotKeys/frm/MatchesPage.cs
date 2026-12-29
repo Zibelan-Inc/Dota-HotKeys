@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Dota_HotKeys.Class;
 using Dota_HotKeys.Overlay;
+using Dota_HotKeys.Score;
 using Dota_HotKeys.Timers;
 using Guna.UI2.WinForms;
 
@@ -19,10 +20,11 @@ namespace Dota_HotKeys.frm
         private readonly Label _sample;
         private readonly Guna2Button _mode;
         private readonly MatchList _list;
+        private readonly ScoreList _score;
         private readonly DeathList _deaths;
         private bool _turbo;
 
-        // Con una partida elegida, la lista deja sitio debajo para sus muertes.
+        // Con una partida elegida, la lista deja sitio debajo para su nota y sus muertes.
         private const int FullList = 408, ShortList = 26 + 38 * 6;
 
         public MatchesPage()
@@ -54,7 +56,9 @@ namespace Dota_HotKeys.frm
             _list = new MatchList(_core.Pictures) { Location = new Point(40, 122), Size = new Size(964, FullList) };
             _list.SelectionChanged += RefreshChosen;
             Controls.Add(_list);
-            _deaths = new DeathList { Location = new Point(40, 122 + ShortList + 10), Size = new Size(964, FullList - ShortList - 10), Visible = false };
+            _score = new ScoreList { Location = new Point(40, 122 + ShortList + 10), Size = new Size(536, FullList - ShortList - 10), Visible = false };
+            Controls.Add(_score);
+            _deaths = new DeathList { Location = new Point(592, 122 + ShortList + 10), Size = new Size(412, FullList - ShortList - 10), Visible = false };
             Controls.Add(_deaths);
 
             _core.MatchSaved += RefreshAll;
@@ -83,7 +87,8 @@ namespace Dota_HotKeys.frm
         {
             MatchRecord chosen = _list.Selected;
             _list.Height = chosen == null ? FullList : ShortList;
-            _deaths.Visible = chosen != null;
+            _score.Visible = _deaths.Visible = chosen != null;
+            _score.Show(chosen);
             _deaths.Show(chosen);
 
             long account = chosen == null || chosen.Account <= 0 ? _core.Settings.AccountId : chosen.Account;
@@ -91,8 +96,8 @@ namespace Dota_HotKeys.frm
             HeroInfo hero = chosen == null ? null : HeroCatalog.Find(chosen.Hero);
             string with = chosen == null ? "" : Txt.Get(" con ", " as ") + (hero == null ? chosen.Hero : hero.Name);
             _sample.Text = a == null ? "" : (a.Count == 1 ? Txt.Get("1 partida", "1 match")
-                : Txt.Get("Media de las últimas " + a.Count, "Average of the last " + a.Count)) + with + Streak(_core.History.Streak(_turbo, chosen == null ? null : chosen.Hero, account))
-                + (chosen == null ? Txt.Get(". Pulsa una para ver sus muertes.", ". Click one to see its deaths.") : "");
+                : Txt.Get("Media de las últimas " + a.Count, "Average of the last " + a.Count)) + with + (a.Score == null ? "" : Txt.Get(", nota ", ", score ") + a.Score.Value.ToString("0")) + Streak(_core.History.Streak(_turbo, chosen == null ? null : chosen.Hero, account))
+                + (chosen == null ? Txt.Get(". Pulsa una para ver su nota y sus muertes.", ". Click one to see its score and deaths.") : "");
             _values[0].Text = a == null || a.Decided == 0 ? "-" : (100.0 * a.Wins / a.Decided).ToString("0") + " %";
             _values[1].Text = a == null ? "-" : a.GoldPerMinute.ToString("0");
             _values[2].Text = a == null ? "-" : a.LastHitsPerMinute.ToString("0.0");
@@ -114,7 +119,7 @@ namespace Dota_HotKeys.frm
     internal sealed class MatchList : Control
     {
         private const int RowHeight = 38, HeadHeight = 26;
-        private static readonly int[] ColumnAt = { 0, 48, 214, 310, 390, 490, 570, 650, 740, 846 };
+        private static readonly int[] ColumnAt = { 0, 48, 204, 288, 338, 416, 510, 588, 664, 742, 846 };
 
         private readonly HeroPictures _pictures;
         private List<MatchRecord> _records = new List<MatchRecord>();
@@ -195,7 +200,7 @@ namespace Dota_HotKeys.frm
                                          "No matches in this mode yet. Play one with Dota connected (TIMERS tab) and it will show up here when it ends."), text, muted, 0, 10);
                     return;
                 }
-                string[] heads = { "", Txt.Get("Héroe", "Hero"), Txt.Get("Resultado", "Result"), Txt.Get("Duración", "Length"), "K / D / A",
+                string[] heads = { "", Txt.Get("Héroe", "Hero"), Txt.Get("Resultado", "Result"), Txt.Get("Nota", "Score"), Txt.Get("Duración", "Length"), "K / D / A",
                     Txt.Get("Oro/min", "Gold/min"), "XP/min", "LH/min", "LH 10:00", Txt.Get("Fecha", "Date") };
                 for (int i = 0; i < heads.Length; i++)
                     g.DrawString(heads[i], small, muted, new RectangleF(ColumnAt[i], 0, 120, HeadHeight), middle);
@@ -215,15 +220,16 @@ namespace Dota_HotKeys.frm
                     {
                         "", hero == null ? r.Hero : hero.Name,
                         r.Won == null ? "-" : r.Won.Value ? Txt.Get("Victoria", "Won") : Txt.Get("Derrota", "Lost"),
-                        GameClock.Format(r.Duration), r.Kills + " / " + r.Deaths + " / " + r.Assists,
+                        r.Score.HasValue ? r.Score.Value.ToString() : "-", GameClock.Format(r.Duration), r.Kills + " / " + r.Deaths + " / " + r.Assists,
                         r.GoldPerMinute.ToString(), r.XpPerMinute.ToString(), r.LastHitsPerMinute().ToString("0.0"),
                         r.LastHitsAt10.HasValue ? r.LastHitsAt10.Value.ToString() : "-", Day(r.EndedAt)
                     };
                     for (int i = 1; i < cells.Length; i++)
                     {
                         float width = (i + 1 < ColumnAt.Length ? ColumnAt[i + 1] : Width - 12) - ColumnAt[i] - 4;
-                        g.DrawString(cells[i], i == 1 ? bold : text, i == 2 && r.Won.HasValue ? (r.Won.Value ? good : bad) : i == 9 ? muted : Brushes.White,
-                            new RectangleF(ColumnAt[i], y, width, RowHeight), middle);
+                        using (SolidBrush mark = new SolidBrush(i == 3 && r.Score.HasValue ? ScoreTexts.ColorOf(r.Score.Value) : Color.White))
+                            g.DrawString(cells[i], i == 1 || i == 3 ? bold : text, i == 2 && r.Won.HasValue ? (r.Won.Value ? good : bad) : i == 10 ? muted : mark,
+                                new RectangleF(ColumnAt[i], y, width, RowHeight), middle);
                     }
                 }
 
@@ -244,10 +250,76 @@ namespace Dota_HotKeys.frm
         }
     }
 
+    /// <summary>La nota de la partida elegida: lo que se hizo bien y lo que se puede mejorar.</summary>
+    internal sealed class ScoreList : Control
+    {
+        private const int HeadHeight = 24, RowHeight = 38;
+        private MatchRecord _match;
+
+        public ScoreList()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        }
+
+        public void Show(MatchRecord match)
+        {
+            _match = match;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Ui.Back);
+            if (_match == null)
+                return;
+            using (Font head = new Font("Segoe UI", 9f, FontStyle.Bold))
+            using (Font text = new Font("Segoe UI", 9f))
+            using (Font small = new Font("Segoe UI", 8.25f))
+            using (Font big = new Font("Segoe UI", 30f, FontStyle.Bold))
+            using (SolidBrush accent = new SolidBrush(Ui.Accent))
+            using (SolidBrush muted = new SolidBrush(Ui.Muted))
+            using (StringFormat left = new StringFormat(StringFormatFlags.NoWrap) { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
+            using (StringFormat center = new StringFormat(StringFormatFlags.NoWrap) { LineAlignment = StringAlignment.Center, Alignment = StringAlignment.Center })
+            {
+                g.DrawString(Txt.Get("NOTA", "SCORE"), head, accent, new RectangleF(0, 0, 80, HeadHeight), left);
+                if (_match.Score == null)
+                {
+                    g.DrawString(_match.Practice() ? Txt.Get("Las partidas de práctica o con bots no llevan nota.", "Practice and bot matches get no score.")
+                        : _match.Duration < 600 ? Txt.Get("Fue demasiado corta para ponerle nota.", "It was too short to score.")
+                        : Txt.Get("Se guardó antes de la versión 2.7, que es la que pone la nota.", "It was saved before version 2.7, the first one to give a score."),
+                        text, muted, new RectangleF(0, HeadHeight, Width, 24), left);
+                    return;
+                }
+                using (SolidBrush color = new SolidBrush(ScoreTexts.ColorOf(_match.Score.Value)))
+                    g.DrawString(_match.Score.Value.ToString(), big, color, new RectangleF(0, HeadHeight, 76, 52), center);
+                g.DrawString(_match.Role ?? "", small, muted, new RectangleF(0, HeadHeight + 52, 76, 18), center);
+                const int x = 86;
+                int width = (Width - x) / 2;
+                Column(g, Txt.Get("LO QUE HICISTE BIEN", "WHAT YOU DID WELL"), MatchScore.Good(_match), p => ScoreTexts.Good(p), x, width, head, text, small, accent, muted, left);
+                Column(g, Txt.Get("LO QUE PUEDES MEJORAR", "WHAT YOU CAN IMPROVE"), MatchScore.Improve(_match), p => ScoreTexts.Improve(p, _match.Role == "Support"), x + width, width, head, text, small, accent, muted, left);
+            }
+        }
+
+        private static void Column(Graphics g, string title, List<ScorePart> parts, Func<ScorePart, string> say, int x, int width,
+            Font head, Font text, Font small, Brush accent, Brush muted, StringFormat left)
+        {
+            g.DrawString(title, head, accent, new RectangleF(x, 0, width, HeadHeight), left);
+            if (parts.Count == 0)
+                g.DrawString(Txt.Get("Nada que destacar.", "Nothing stands out."), text, muted, new RectangleF(x, HeadHeight, width, 20), left);
+            for (int i = 0; i < parts.Count; i++)
+            {
+                int y = HeadHeight + i * RowHeight;
+                g.DrawString(say(parts[i]), text, Brushes.White, new RectangleF(x, y, width - 6, 19), left);
+                g.DrawString(ScoreTexts.Numbers(parts[i]), small, muted, new RectangleF(x, y + 17, width - 6, 17), left);
+            }
+        }
+    }
+
     /// <summary>Las muertes de la partida elegida: cuando, donde y con cuanto oro sin gastar.</summary>
     internal sealed class DeathList : Control
     {
-        private const int HeadHeight = 24, RowHeight = 20, Columns = 4;
+        private const int HeadHeight = 24, RowHeight = 20, Columns = 2;
         private MatchRecord _match;
 
         public DeathList()
@@ -277,11 +349,11 @@ namespace Dota_HotKeys.frm
             {
                 string title = Txt.Get("DÓNDE MORISTE Y EL ORO SIN GASTAR", "WHERE YOU DIED AND UNSPENT GOLD");
                 g.DrawString(title, head, accent, new RectangleF(0, 0, Width, HeadHeight), left);
-                float after = g.MeasureString(title, head).Width + 8;
-                g.DrawString(Note(), text, muted, new RectangleF(after, 0, Width - after, HeadHeight), left);
+                using (Font small = new Font("Segoe UI", 8.25f))
+                    g.DrawString(Note(), small, muted, new RectangleF(0, Height - 18, Width, 18), left);
                 if (_match.DeathLog == null)
                     return;
-                int rows = (Height - HeadHeight) / RowHeight, width = Width / Columns;
+                int rows = (Height - HeadHeight - 18) / RowHeight, width = Width / Columns;
                 for (int i = 0; i < _match.DeathLog.Count && i < rows * Columns; i++)
                 {
                     DeathNote d = _match.DeathLog[i];
@@ -295,14 +367,14 @@ namespace Dota_HotKeys.frm
         private string Note()
         {
             if (_match.DeathLog == null)
-                return Txt.Get("Esta partida se guardó antes de la versión 2.5, que es la que lo apunta.", "This match was saved before version 2.5, the first one to record it.");
+                return Txt.Get("Se guardó antes de la versión 2.5, que es la que lo apunta.", "This match was saved before version 2.5, the first one to record it.");
             if (_match.Deaths == 0)
                 return Txt.Get("No moriste ninguna vez.", "You never died.");
             int missed = _match.Deaths - _match.DeathLog.Count;
             if (missed > 0)
                 return Txt.Get("De " + _match.Deaths + " muertes, " + missed + (missed == 1 ? " no se pudo seguir." : " no se pudieron seguir."), missed + " of " + _match.Deaths + " deaths could not be followed.");
             string from = GameClock.Format(OwnWatch.KeepGoldFrom(_match.Turbo, Position.Core));
-            return Txt.Get("Desde el " + from + " no cuenta lo que hay que guardar para el buyback.", "From " + from + " on, the gold to keep for buyback is not counted.");
+            return Txt.Get("Desde el " + from + " no cuenta lo que se guarda para el buyback.", "From " + from + " on, gold kept for buyback is not counted.");
         }
     }
 }

@@ -28,13 +28,14 @@ namespace Dota_HotKeys
         private void frmMain_Load(object sender, EventArgs e)
         {
             // Los botones van sobre la imagen: asi su fondo transparente la deja ver.
-            foreach (Control control in new Control[] { OpenSettings, buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, buttonPlayers, MiniBox, CloseBox })
+            foreach (Control control in new Control[] { OpenSettings, buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, buttonPlayers, buttonItems, MiniBox, CloseBox })
                 control.Parent = banner;
 
             _core = new AppCore();
             // Despues de leer los ajustes, que dicen el idioma.
             buttonTrainer.Text = Txt.Get("ENTRENADOR", "TRAINER");
             buttonPlayers.Text = Txt.Get("JUGADORES", "PLAYERS");
+            buttonItems.Text = Txt.Get("OBJETOS", "ITEMS");
             _core.WindowToggled += ToggleWindow;
             _core.DraftStarted += ShowDraft;
             _core.HeroPicked += ShowPickedHero;
@@ -53,7 +54,7 @@ namespace Dota_HotKeys
         private void OpenTab(Guna2Button tab)
         {
             _tab = tab;
-            foreach (Guna2Button button in new[] { buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, buttonPlayers })
+            foreach (Guna2Button button in new[] { buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, buttonPlayers, buttonItems })
                 button.ForeColor = button == tab ? Color.White : Color.Gray;
 
             if (tab == buttonHeroes)
@@ -86,10 +87,15 @@ namespace Dota_HotKeys
                 banner.Image = Resources.M6;
                 ShowPage(new DraftPage());
             }
-            else
+            else if (tab == buttonPlayers)
             {
                 banner.Image = Resources.M7;
                 ShowPage(new PlayersPage());
+            }
+            else
+            {
+                banner.Image = Resources.M8;
+                ShowPage(new ItemsPage());
             }
         }
 

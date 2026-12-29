@@ -133,6 +133,12 @@ namespace Dota_HotKeys.Timers
             get { return _enemies.Count; }
         }
 
+        /// <summary>Quienes son (npc_dota_hero_...).</summary>
+        public List<string> Heroes
+        {
+            get { return _enemies.Keys.ToList(); }
+        }
+
         /// <summary>Otra partida.</summary>
         public void Reset()
         {

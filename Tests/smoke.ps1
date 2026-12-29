@@ -141,7 +141,7 @@ function Send([int]$clock, [string]$events, [string]$state = 'GAME_IN_PROGRESS',
         '"player":{"accountid":"1003","team_name":"radiant","activity":"playing","gold_from_income":' + $gold +
         ',"gold":' + $mine + ',"kills":9,"deaths":' + $deaths + ',"assists":12,"last_hits":' + [int]($clock / 8) + ',"denies":4,"gpm":588,"xpm":655},' +
         '"hero":{"name":"npc_dota_hero_muerta","xpos":5503,"ypos":-5384,"alive":' + $alive + ',"buyback_cost":1480,"buyback_cooldown":0},' +
-        $(if ($tp) { '"items":{"slot0":{"name":"item_blink"},"teleport0":{"name":"' + $tp + '"}},' }) +
+        $(if ($tp) { '"items":{"slot0":{"name":"item_blink"},"slot1":{"name":"item_power_treads"},"teleport0":{"name":"' + $tp + '"}},' }) +
         '"minimap":{' + $enemies + '},' +
         '"events":[' + $events + '],"auth":{"token":"prueba"}}'
     Invoke-WebRequest 'http://localhost:47010/' -Method Post -Body $body -UseBasicParsing | Out-Null
@@ -376,6 +376,16 @@ $draft = Different $still (Inside 648 100 366 440)
 Write-Host "Draft: cambia el $draft % de la lista al marcar dos rivales."
 if ($draft -lt 5) { throw 'La lista no cambia al marcar rivales.' }
 
+# OBJETOS: Axe, y luego Sniper de rival con el boton derecho.
+Click 885 20; Start-Sleep 1
+Click 78 132; Start-Sleep 2
+Point 640 590
+Shot '6j-objetos'
+$items = @(Inside 648 125 366 300 | Sort-Object -Unique).Count
+Write-Host "Pestana OBJETOS: $items colores en el plan."
+if ((Asked) -split "`n" | Where-Object { $_ -match 'purchase_log|benchmarks' -and $_ -match '1003|account' }) { Fail 'cuenta' 'Al buscar compras se mando la cuenta.' }
+if ($items -lt 15) { Fail 'no-objetos' 'La pestana OBJETOS no ensena el plan.' }
+
 Click 25 20; Start-Sleep 2; Shot '7-ajustes'
 $app.Refresh()
 if ($app.HasExited) { throw 'El programa se cerro solo.' }
@@ -410,6 +420,10 @@ if (([regex]::Matches($text, 'No llevas TP')).Count -ne 1) { throw 'No aviso una
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"DeathLog":\[\{"At":1901') { throw 'No apunto la muerte.' }
 if (([regex]::Matches($text, 'Rachas: 10 jugadores')).Count -ne 1) { throw 'No busco una vez las rachas de la partida.' }
 if (Get-ChildItem $folder, $local -Recurse -File | Select-String -SimpleMatch $key -List) { throw 'La clave de Steam esta sin cifrar en un archivo.' }
+if ($text -notmatch 'Objetos de Muerta: 60 partidas') { throw 'No busco que se compra con Muerta.' }
+if (([regex]::Matches($text, 'Ya tienes oro para ')).Count -lt 1) { throw 'No aviso de que ya hay oro para un objeto.' }
+if ($text -notmatch 'Fotos de los objetos sacadas de Dota: 2') { throw 'No saco las fotos de los objetos.' }
+if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"Score":\d+') { throw 'La partida no tiene nota.' }
 if ($text -notmatch 'Victoria . Muerta') { throw 'No guardo la partida.' }
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"GoldPerMinute":588') { throw 'La partida no esta en matches.json.' }
 if ((Get-Content (Join-Path $folder 'settings.json') -Raw) -notmatch '"arc_flux_spark":\d+') { throw 'No guardo el mejor tiempo del entrenador.' }

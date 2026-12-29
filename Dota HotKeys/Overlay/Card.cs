@@ -7,7 +7,9 @@ using System.Drawing.Text;
 using System.Linq;
 using System.Text;
 using Dota_HotKeys.Class;
+using Dota_HotKeys.Items;
 using Dota_HotKeys.Players;
+using Dota_HotKeys.Score;
 using Dota_HotKeys.Timers;
 
 namespace Dota_HotKeys.Overlay
@@ -51,16 +53,55 @@ namespace Dota_HotKeys.Overlay
             }
         }
 
-        public static Card Notes(HeroInfo hero, string notes, string key)
+        /// <param name="guide">Las compras de ese heroe, para ensenar con que se empieza; null si no.</param>
+        public static Card Notes(HeroInfo hero, string notes, string key, ItemGuide guide = null)
         {
-            return new Card
+            bool start = guide != null && guide.Start.Count > 0;
+            Card card = new Card
             {
                 Title = hero.Name,
                 Body = string.IsNullOrWhiteSpace(notes)
-                    ? Txt.Get("Sin notas todavía. Escríbelas en la página del héroe.", "No notes yet. Write them on the hero page.")
+                    ? start ? null : Txt.Get("Sin notas todavía. Escríbelas en la página del héroe.", "No notes yet. Write them on the hero page.")
                     : notes.Trim(),
                 Footer = CloseHint(key)
             };
+            if (start)
+                card.AddStart(guide);
+            return card;
+        }
+
+        private void AddStart(ItemGuide guide)
+        {
+            Lines.Add(new CardLine { Label = Txt.Get("COMPRA INICIAL", "STARTING ITEMS") });
+            foreach (KeyValuePair<string, int> item in ItemTexts.Grouped(guide.Start))
+                Lines.Add(new CardLine { Label = item.Key, Value = "", Note = item.Value.ToString() });
+        }
+
+        private const int MostSteps = 6, MostAnswers = 4;
+
+        /// <summary>Lo que conviene comprar con ese heroe y contra esos rivales.</summary>
+        /// <param name="done">Lo que ya se tiene.</param>
+        /// <param name="begun">La partida ya empezo: la compra inicial sobra.</param>
+        /// <param name="note">Lo que se esta haciendo si aun no hay plan.</param>
+        public static Card Items(HeroInfo hero, ItemGuide guide, ICollection<string> done, bool begun, string note, string key)
+        {
+            Card card = new Card { Title = Txt.Get("Objetos · ", "Items · ") + hero.Name, Subtitle = ItemTexts.Source(guide), Footer = CloseHint(key) };
+            if (guide.Build == null)
+            {
+                card.Body = note;
+                return card;
+            }
+            if (!begun && guide.Start.Count > 0)
+                card.AddStart(guide);
+            card.Lines.Add(new CardLine { Label = guide.Steps.Count == 0 ? Txt.Get("YA TIENES TODO LO HABITUAL", "YOU HAVE ALL THE USUAL ITEMS") : Txt.Get("LO SIGUIENTE", "NEXT") });
+            foreach (PlanStep step in guide.Steps.Take(MostSteps))
+                card.Lines.Add(new CardLine { Label = step.Item.Name, Value = "", Note = ItemTexts.When(step, guide), Better = step.Against == null ? (bool?)null : true });
+            List<Answer> answers = guide.Against(done, MostAnswers);
+            if (answers.Count > 0)
+                card.Lines.Add(new CardLine { Label = Txt.Get("CONTRA TUS RIVALES", "AGAINST YOUR ENEMIES") });
+            foreach (Answer answer in answers)
+                card.Lines.Add(new CardLine { Label = answer.Item.Name, Value = "", Note = answer.Item.Cost.ToString("N0"), Under = ItemTexts.Why(answer) });
+            return card;
         }
 
         /// <param name="average">Media de las partidas anteriores del mismo modo, o null.</param>
@@ -76,6 +117,14 @@ namespace Dota_HotKeys.Overlay
                 Subtitle = GameClock.Format(r.Duration) + (r.Turbo ? " · Turbo" : "") + " · " + r.Kills + "/" + r.Deaths + "/" + r.Assists,
                 Accent = r.Won == null ? Color.FromArgb(100, 88, 255) : r.Won.Value ? Color.FromArgb(42, 171, 160) : Color.FromArgb(225, 74, 62)
             };
+            if (r.Score.HasValue)
+                card.Lines.Add(new CardLine
+                {
+                    Label = Txt.Get("Tu nota", "Your score") + (r.Role == null ? "" : " · " + r.Role),
+                    Value = r.Score + " / 100",
+                    Note = average == null || average.Score == null ? "" : Txt.Get("media ", "avg ") + average.Score.Value.ToString("0"),
+                    Better = average == null || average.Score == null || average.Score.Value.ToString("0") == r.Score.ToString() ? (bool?)null : r.Score > average.Score
+                });
             card.Add(Txt.Get("Oro por minuto", "Gold per minute"), r.GoldPerMinute, average == null ? (double?)null : average.GoldPerMinute, "0");
             card.Add(Txt.Get("Last hits por minuto", "Last hits per minute"), r.LastHitsPerMinute(), average == null ? (double?)null : average.LastHitsPerMinute, "0.0");
             if (r.LastHitsAt10.HasValue)
@@ -85,6 +134,7 @@ namespace Dota_HotKeys.Overlay
                 card.Add(Txt.Get("Muertes en las que estuviste", "Kill participation"), r.KillParticipation().Value * 100,
                     average == null ? null : average.KillParticipation * 100, "0", " %");
             card.Add(Txt.Get("Muertes tuyas", "Your deaths"), r.Deaths, average == null ? (double?)null : average.Deaths, "0.#", lessIsBetter: true);
+            card.AddScore(r);
             card.AddDeaths(r);
             card.Footer = (r.Practice()
                 ? Txt.Get("Partida de práctica o con bots: no cuenta para tu media.", "Practice or bot match: it does not count for your average.")
@@ -99,6 +149,22 @@ namespace Dota_HotKeys.Overlay
                     : Txt.Get("Comparado con tus últimas " + average.Count + " partidas, con cualquier héroe.", "Compared with your last " + average.Count + " matches, on any hero."))
                 + (string.IsNullOrEmpty(key) ? "" : " " + CloseHint(key));
             return card;
+        }
+
+        /// <summary>En la tarjeta, dos de cada; en MATCHES salen todas.</summary>
+        private const int MostNotes = 2;
+
+        private void AddScore(MatchRecord r)
+        {
+            List<ScorePart> good = MatchScore.Good(r), improve = MatchScore.Improve(r);
+            if (good.Count > 0)
+                Lines.Add(new CardLine { Label = Txt.Get("LO QUE HICISTE BIEN", "WHAT YOU DID WELL") });
+            foreach (ScorePart p in good.Take(MostNotes))
+                Lines.Add(new CardLine { Label = ScoreTexts.Good(p), Value = "", Note = "", Under = ScoreTexts.Numbers(p) });
+            if (improve.Count > 0)
+                Lines.Add(new CardLine { Label = Txt.Get("LO QUE PUEDES MEJORAR", "WHAT YOU CAN IMPROVE") });
+            foreach (ScorePart p in improve.Take(MostNotes))
+                Lines.Add(new CardLine { Label = ScoreTexts.Improve(p, r.Role == "Support"), Value = "", Note = "", Under = ScoreTexts.Numbers(p) });
         }
 
         /// <summary>Las muertes que caben: si hay mas, las que costaron mas oro.</summary>
@@ -229,15 +295,15 @@ namespace Dota_HotKeys.Overlay
         /// <param name="most">Lo alta que puede ser.</param>
         public static void Avoid(Rectangle area, double x, double y, float zoom, int top, ref int left, ref int most)
         {
-            // Cuatro filas: las tres fijas y una de paso.
-            Size rows = OverlayRenderer.Measure(4, zoom);
+            // Cinco filas: las tres fijas, la del objeto y una de paso.
+            Size rows = OverlayRenderer.Measure(5, zoom);
             int rowsLeft = Math.Min(area.Right - rows.Width, area.Left + (int)(x * area.Width)), bottom = area.Top + (int)(y * area.Height), gap = (int)(8 * zoom);
             bool sameColumn = rowsLeft < left + Width * zoom && rowsLeft + rows.Width > left;
             if (!sameColumn || bottom <= top || bottom - rows.Height >= top + most)
                 return;
             int room = bottom - rows.Height - gap - top;
             // Diez jugadores piden unos 570 de alto.
-            if (room >= 480 * zoom)
+            if (room >= 440 * zoom)
                 most = Math.Min(most, room);
             else
                 left = rowsLeft + rows.Width + gap;
@@ -318,7 +384,9 @@ namespace Dota_HotKeys.Overlay
                             y += LineHeight;
                             continue;
                         }
-                        g.DrawString(line.Label, body, white, new RectangleF(Padding, y, 190, LineHeight), single);
+                        // Sin nada a la derecha, todo el ancho es suyo.
+                        float room = line.Value.Length > 0 ? 190 : string.IsNullOrEmpty(line.Note) ? inner : inner - g.MeasureString(line.Note, small).Width - 4;
+                        g.DrawString(line.Label, body, white, new RectangleF(Padding, y, room, LineHeight), single);
                         g.DrawString(line.Value, value, white, new RectangleF(Padding, y, 230, LineHeight), right);
                         g.DrawString(line.Note, small, line.Better == null ? muted : line.Better.Value ? good : bad, new RectangleF(Padding, y, inner, LineHeight), right);
                         if (line.Under != null)

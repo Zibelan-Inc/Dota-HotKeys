@@ -1,6 +1,6 @@
 # Dota HotKeys
 
-Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. Solo avisa de lo que toca a tu rol. También ayuda a elegir héroe contra el rival, dice en qué racha viene cada jugador, enseña tus notas al elegir héroe, resume cada partida, trae un entrenador para los héroes difíciles y tiene los macros de siempre, que se pueden apagar.
+Programa de Windows que muestra encima de Dota 2 cuándo salen Roshan, el Tormentor, las runas y los demás objetivos, para llegar a tiempo. Solo avisa de lo que toca a tu rol. También ayuda a elegir héroe contra el rival, dice qué objetos comprar, dice en qué racha viene cada jugador, enseña tus notas al elegir héroe, resume cada partida y le pone nota, trae un entrenador para los héroes difíciles y tiene los macros de siempre, que se pueden apagar.
 
 ![Aviso en pantalla con Roshan, el Tormentor y dos runas](docs/aviso.png)
 
@@ -75,6 +75,18 @@ Los datos se cuentan en [OpenDota](https://www.opendota.com/), con las partidas 
 
 En la lista, tus héroes llevan tus propios números: cuántas partidas tienes con cada uno y cuántas ganas.
 
+## Objetos
+
+La pestaña **OBJETOS** dice con qué empezar, qué hacer después y qué conviene contra los rivales de la partida.
+
+- **En el juego:** al elegir héroe sale la compra inicial. Durante la partida, el aviso enseña el siguiente objeto y cuánto oro te falta, y dice en voz alta cuándo te llega. Si esa compra te deja sin buyback, lo pone. Alt+I enseña el plan entero. Cada cosa se apaga en la pestaña.
+- **De dónde sale:** de las últimas partidas de profesionales con ese héroe en el parche, contadas en [OpenDota](https://www.opendota.com/), y de los de tu rol si hay bastantes. El porcentaje dice en cuántas se hizo cada objeto. Si empiezas otro camino que también se hace, el plan te sigue. Con menos de 5 partidas, o sin internet, usa la guía que trae Dota.
+- **Contra tus rivales:** mira qué hacen los héroes enemigos (evasión, invisibilidad, curación, ilusiones...) y propone el objeto que lo frena, entre los que se hacen con tu héroe. Qué hace cada héroe lo hemos puesto nosotros en `items.json`.
+- **Qué se envía:** el número del héroe, y nada tuyo. Viene encendido; se apaga con **Mirar en OpenDota**. Lo descargado se guarda una semana.
+- Los precios son de los archivos del parche 7.42a. Tras un parche se corrigen en `items.json`, sin volver a compilar.
+
+Necesita la conexión con Dota para saber qué llevas. Sin ella, la pestaña sirve para mirar el plan de cualquier héroe.
+
 ## Rachas de los jugadores
 
 La pestaña **JUGADORES** enseña tu racha, tus últimas 20 partidas y los héroes que más juegas. Cuando acaba la selección de héroes, enseña lo mismo de los diez de la partida, con el héroe de cada uno y cómo le va con él. En el juego sale una tarjeta a la izquierda hasta el 0:30; Alt+P la quita y la vuelve a poner.
@@ -98,6 +110,11 @@ La forma de encontrar a los jugadores está tomada de [claude-dota2-gcOverlay](h
 
 - **Notas:** escríbelas en la página de cada héroe. Salen a la derecha del juego al elegirlo, y Alt+N las quita y las vuelve a poner.
 - **Resumen:** al acabar la partida enseña tu oro y tus last hits por minuto, comparados con tus últimas 20 partidas con el mismo héroe. Si has jugado menos de 3 con él, compara con todas. Las de práctica o con bots se guardan, pero no cuentan para la media. La pestaña **MATCHES** guarda hasta 1000, en `%AppData%\Dota HotKeys\matches.json`. No salen de tu PC. Necesita la conexión con Dota.
+- **Nota del 1 al 100:** sale en el resumen y en MATCHES, con lo que hiciste bien y lo que puedes mejorar. 50 es una partida corriente.
+  - Compara tu oro, experiencia, last hits y muertes con los de la gente que juega ese héroe, según OpenDota. Si no hay datos, y siempre en Turbo, los compara con lo normal de tu rol.
+  - La participación en las peleas y los last hits al 10:00 se comparan siempre con lo normal del rol. Esos valores son aproximados y los hemos puesto nosotros, en `Score/MatchScore.cs`.
+  - A un support no se le miran los last hits, y le cuentan más las peleas y las muertes. Ganar suma, pero no manda. Morir con 1000 de oro sin gastar resta 3 puntos cada vez, hasta 9.
+  - No tienen nota las partidas con bots, las de menos de 10 minutos ni las guardadas antes de la versión 2.7.
 - **Muertes:** el resumen dice también cuándo y dónde moriste y con cuánto oro sin gastar; en rojo, desde 1000. En MATCHES, pulsa una partida para verlas todas. Desde el 30:00 no cuenta el oro que hay que guardar para el buyback.
 - **Entrenador:** en la pestaña **ENTRENADOR** eliges uno de los 16 héroes difíciles y practicas sus combos con tus teclas. Cuenta el tiempo y los fallos, guarda tu mejor marca y puede esconder las teclas para que las recuerdes. No envía nada al juego.
   - Invoker tiene su propia práctica, con orbes e invocaciones.
@@ -126,10 +143,11 @@ Sin ese paso también funciona: pulsa **Empezar en 0:00** cuando suene el cuerno
 | Alt+K | Mostrar u ocultar el aviso |
 | Alt+T | Tu rival del carril ha desaparecido, o ya volvió |
 | Alt+N | Mostrar u ocultar las notas o el resumen |
+| Alt+I | Mostrar u ocultar el plan de objetos |
 | Alt+P | Mostrar u ocultar las rachas |
 | Alt+Inicio | Mostrar u ocultar la ventana |
 
-Se cambian en TIMERS (el de las rachas, en JUGADORES), donde también puedes poner uno para el glifo y otro para el buyback. Con Dota conectado, el juego avisa solo de la muerte de Roshan. La del Tormentor también debería llegar sola, pero no está comprobado en el parche actual: si no aparece, usa Alt+J.
+Se cambian en TIMERS (el de las rachas, en JUGADORES, y el de los objetos, en OBJETOS), donde también puedes poner uno para el glifo y otro para el buyback. Con Dota conectado, el juego avisa solo de la muerte de Roshan. La del Tormentor también debería llegar sola, pero no está comprobado en el parche actual: si no aparece, usa Alt+J.
 
 ## Cuentas y sanciones
 

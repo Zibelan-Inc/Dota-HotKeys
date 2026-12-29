@@ -16,7 +16,7 @@ namespace Dota_HotKeys.Overlay
         public string Detail;
         public string Value;
         public ObjectivePhase Phase;
-        /// <summary>Foto del heroe, en vez del icono. Solo vale mientras se pinta.</summary>
+        /// <summary>Foto del heroe o del objeto, en vez del icono. Solo vale mientras se pinta.</summary>
         public Image Picture;
         /// <summary>Solo se ve un rato; las demas estan siempre.</summary>
         public bool Passing;
@@ -256,6 +256,17 @@ namespace Dota_HotKeys.Overlay
                         g.FillRectangle(tower, r.X + r.Width * 0.38f, r.Y + r.Height * 0.36f, r.Width * 0.24f, r.Height * 0.4f);
                         for (int i = 0; i < 3; i++)
                             g.FillRectangle(tower, r.X + r.Width * (0.3f + 0.155f * i), r.Y + r.Height * 0.22f, r.Width * 0.09f, r.Height * 0.16f);
+                    }
+                    break;
+                case "item":
+                    // Una bolsa cerrada.
+                    using (SolidBrush bag = new SolidBrush(Color.FromArgb(196, 138, 72)))
+                    using (Pen tie = new Pen(Color.FromArgb(255, 214, 120), r.Width * 0.1f))
+                    {
+                        g.FillEllipse(bag, r.X + r.Width * 0.08f, r.Y + r.Height * 0.3f, r.Width * 0.84f, r.Height * 0.68f);
+                        Fill(g, new[] { new PointF(r.X + r.Width * 0.26f, r.Y), new PointF(r.X + r.Width * 0.74f, r.Y),
+                            new PointF(r.X + r.Width * 0.62f, r.Y + r.Height * 0.4f), new PointF(r.X + r.Width * 0.38f, r.Y + r.Height * 0.4f) }, Color.FromArgb(196, 138, 72));
+                        g.DrawLine(tie, r.X + r.Width * 0.32f, r.Y + r.Height * 0.3f, r.X + r.Width * 0.68f, r.Y + r.Height * 0.3f);
                     }
                     break;
                 case OwnWatch.Teleport:

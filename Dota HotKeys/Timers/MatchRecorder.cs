@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Dota_HotKeys.Score;
 
 namespace Dota_HotKeys.Timers
 {
@@ -59,6 +60,12 @@ namespace Dota_HotKeys.Timers
         /// corte; null en las guardadas antes de la 2.5.
         /// </summary>
         public List<DeathNote> DeathLog { get; set; }
+        /// <summary>La nota, de 1 a 100. Null en las de practica, las muy cortas y las de antes de la 2.7.</summary>
+        public int? Score { get; set; }
+        /// <summary>De que rol se puso: "Carry", "Mid", "Offlane" o "Support".</summary>
+        public string Role { get; set; }
+        /// <summary>De que sale la nota.</summary>
+        public List<ScorePart> Parts { get; set; }
 
         /// <summary>Demo, bots y salas propias: Dota les pone siempre el numero 0.</summary>
         public bool Practice()

@@ -7,9 +7,11 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using Dota_HotKeys.Draft;
+using Dota_HotKeys.Items;
 using Dota_HotKeys.Overlay;
 using Dota_HotKeys.Players;
 using Dota_HotKeys.Properties;
+using Dota_HotKeys.Score;
 using Dota_HotKeys.Timers;
 
 namespace Dota_HotKeys.Class
@@ -29,6 +31,12 @@ namespace Dota_HotKeys.Class
         // Cuando se quita sola la tarjeta: las notas, al empezar la partida; el resumen, al rato.
         private bool _cardUntilStart;
         private DateTime _cardUntil;
+        // Que tarjeta es, para rehacerla cuando cambia lo que cuenta.
+        private CardKind _cardKind;
+        private enum CardKind { Notes, Items, Summary }
+        // Se eligio heroe y aun no se sabe con que empieza: la tarjeta saldra al llegar.
+        private bool _startPending;
+        private bool _itemsFailed;
         private readonly CardWindow _streakWindow;
         private bool _streaksShown;
         // La tarjeta de rachas salio sola: se quita al empezar la partida, y no vuelve a salir en esa.
@@ -56,6 +64,9 @@ namespace Dota_HotKeys.Class
         public MatchupStore Matchups { get; private set; }
         /// <summary>Las rachas del jugador y de los de la partida.</summary>
         public PlayerScout Scout { get; private set; }
+        /// <summary>Que objeto toca.</summary>
+        public ItemCoach Items { get; private set; }
+        public ItemPictures ItemPictures { get; private set; }
         /// <summary>Heroe con el que se juega, o null.</summary>
         public HeroInfo Hero { get { return HeroCatalog.Find(Session.Hero); } }
         /// <summary>Por que no se escucha a Dota; null si todo va bien.</summary>
@@ -114,6 +125,7 @@ namespace Dota_HotKeys.Class
             Session.MatchStarted += () =>
             {
                 _missing.Clear();
+                Items.Forget();
                 AppLog.Add(Txt.Get("Partida nueva", "New match"));
             };
             Session.PositionsOf = name =>
@@ -144,6 +156,13 @@ namespace Dota_HotKeys.Class
             RestartGsi();
             Pictures = new HeroPictures(Path.Combine(LocalFolder, "Heroes"), _ui,
                 number => (Image)Resources.ResourceManager.GetObject(number.ToString()));
+            string itemsError;
+            ItemTable table = ItemTable.Load(Path.Combine(AppFolder, "items.json"), out itemsError);
+            if (itemsError != null)
+                AppLog.Add(Txt.Get("items.json tiene un error (" + itemsError + "): no hay consejos de objetos.", "items.json has an error (" + itemsError + "): no item advice."));
+            Items = new ItemCoach(Settings, table, Path.Combine(LocalFolder, "Builds"), _ui, () => DotaFolder);
+            Items.Store.Changed += ItemsArrived;
+            ItemPictures = new ItemPictures(Path.Combine(LocalFolder, "Items"), table, _ui);
             RefreshPictures();
             Matchups = new MatchupStore(Path.Combine(LocalFolder, "matchups.json"), Settings.MatchupService, _ui);
             Scout = new PlayerScout(Settings, _ui, () => GsiInstaller.SteamFolders(DotaFolder), address => Web.Get(address, 15));
@@ -183,6 +202,7 @@ namespace Dota_HotKeys.Class
             Bind(AppSettings.CardKey, ToggleCard);
             Bind(AppSettings.MissingKey, ToggleMissing);
             Bind(AppSettings.PlayersKey, ToggleStreaks);
+            Bind(AppSettings.ItemsKey, ToggleItems);
             Bind(AppSettings.GlyphKey, () => MarkEnemy(EnemyTracker.Glyph));
             Bind(AppSettings.BuybackKey, () => MarkEnemy(EnemyTracker.Buyback));
         }
@@ -265,6 +285,7 @@ namespace Dota_HotKeys.Class
         public void RefreshPictures()
         {
             Pictures.Refresh(() => DotaFolder);
+            ItemPictures.Refresh(() => DotaFolder);
         }
 
         // ---- Marcas del jugador ----
@@ -367,14 +388,21 @@ namespace Dota_HotKeys.Class
             AppLog.Add(Txt.Get("Héroe: ", "Hero: ") + (hero == null ? internalName : hero.Name));
             if (hero == null)
                 return;
-            bool early = !Session.Live || Session.Clock.Seconds < NotesUntil;
-            if (Settings.NotesOnPick && early && NotesFor(hero).Trim().Length > 0)
-                ShowNotes(hero, true);
-            else
-                _card = null;
+            _card = null;
+            FollowItems();
+            _startPending = Items.Guide.Start.Count == 0;
+            ShowPicked(hero);
             Action<HeroInfo> picked = HeroPicked;
             if (picked != null)
                 picked(hero);
+        }
+
+        /// <summary>Al elegir heroe: sus notas y con que se empieza, si hay algo de eso.</summary>
+        private void ShowPicked(HeroInfo hero)
+        {
+            bool early = !Session.Live || Session.Clock.Seconds < NotesUntil;
+            if (early && ((Settings.NotesOnPick && NotesFor(hero).Trim().Length > 0) || (Settings.ItemStart && Items.Guide.Start.Count > 0)))
+                ShowNotes(hero, true);
         }
 
         /// <summary>Las notas se quitan solas a los 30 segundos de partida.</summary>
@@ -388,14 +416,108 @@ namespace Dota_HotKeys.Class
 
         private void ShowNotes(HeroInfo hero, bool untilStart)
         {
-            _card = Card.Notes(hero, NotesFor(hero), Settings.AppKey(AppSettings.CardKey));
+            // Pedidas con el atajo salen siempre; solas, si el jugador no las quito.
+            string notes = untilStart && !Settings.NotesOnPick ? "" : NotesFor(hero);
+            bool begun = Session.Live && Session.Clock.Seconds >= NotesUntil;
+            _card = Card.Notes(hero, notes, Settings.AppKey(AppSettings.CardKey), Settings.ItemStart && !begun ? Items.Guide : null);
+            _cardKind = CardKind.Notes;
             _cardUntilStart = untilStart;
             _cardUntil = DateTime.MaxValue;
+        }
+
+        // ---- Objetos ----
+
+        /// <summary>
+        /// Los heroes del rival. Los de verdad si se saben (por las rachas o por el minimapa) y,
+        /// si no, los que marco el jugador en DRAFT.
+        /// </summary>
+        public List<HeroInfo> Rivals()
+        {
+            GsiSnapshot now = Session.Playing ? Session.Last : null;
+            if (now != null && now.PicksOver && Scout.Roster != null && Scout.Roster.MatchId == now.MatchId)
+            {
+                List<HeroInfo> known = Scout.Roster.Side(false).Select(p => HeroCatalog.FindId(p.Player.HeroId)).Where(h => h != null).ToList();
+                if (known.Count > 0)
+                    return known;
+            }
+            IEnumerable<HeroInfo> seen = Session.Live && Settings.WatchEnemies ? Session.Enemies.Heroes.Select(HeroCatalog.Find).Where(h => h != null) : new HeroInfo[0];
+            return seen.Concat(Draft.Enemies).Distinct().Take(DraftBoard.TeamSize).ToList();
+        }
+
+        private bool OwnMatch
+        {
+            get { return Session.Live && !Session.Manual && Session.Last != null && Session.Last.Team.Length > 0 && Session.Last.InMatch; }
+        }
+
+        private void FollowItems()
+        {
+            // Todavia no esta todo creado.
+            if (Scout == null)
+                return;
+            HeroInfo hero = Hero;
+            GameItem ready;
+            try { ready = _itemsFailed ? null : Items.Follow(Session.Last, OwnMatch, hero, ItemRole(hero), Rivals(), Session.Tracker.Turbo); }
+            catch (Exception ex)
+            {
+                // Los objetos son una ayuda mas: si fallan, lo demas sigue.
+                _itemsFailed = true;
+                AppLog.Error(Txt.Get("objetos", "items"), ex);
+                return;
+            }
+            if (ready == null)
+                return;
+            string text = Txt.Get("Ya tienes oro para ", "You have gold for ") + ready.Name;
+            AppLog.Add(GameClock.Format(Session.Clock.Seconds) + "  " + text);
+            if (Settings.ItemVoice && Settings.Voice)
+                Speaker.Say(text);
+        }
+
+        /// <summary>
+        /// Antes de la partida lo que se dedujo es de la anterior, y "todos los roles" no dice
+        /// que comprar: entonces valen las posiciones del heroe.
+        /// </summary>
+        private Position ItemRole(HeroInfo hero)
+        {
+            Position role = OwnMatch ? Session.Role.Now : Session.Role.Chosen;
+            return hero != null && (role == Position.None || role == Position.Any) ? hero.Positions : role;
+        }
+
+        /// <summary>Llegaron las compras de un heroe, quiza despues de elegirlo.</summary>
+        private void ItemsArrived()
+        {
+            FollowItems();
+            if (!_startPending || Hero == null || Items.Guide.Hero != Hero || Items.Guide.Start.Count == 0)
+                return;
+            _startPending = false;
+            if (_card == null || (_cardKind == CardKind.Notes && _cardUntilStart))
+                ShowPicked(Hero);
+        }
+
+        private Card ItemsCard(HeroInfo hero)
+        {
+            ICollection<string> done = Items.Watch == null ? new string[0] : Items.Watch.Done;
+            return Card.Items(hero, Items.Guide, done, Session.Live && Session.Clock.Seconds >= NotesUntil, Items.Note(hero), Settings.AppKey(AppSettings.ItemsKey));
+        }
+
+        private void ToggleItems()
+        {
+            if (_card != null && _cardKind == CardKind.Items)
+                _card = null;
+            else if (Hero != null)
+            {
+                FollowItems();
+                _card = ItemsCard(Hero);
+                _cardKind = CardKind.Items;
+                _cardUntilStart = false;
+                _cardUntil = DateTime.MaxValue;
+            }
+            RefreshOverlay();
         }
 
         /// <summary>Quita la tarjeta que haya o, si no hay, ensena las notas del heroe.</summary>
         private void ToggleCard()
         {
+            _startPending = false;
             if (_card != null)
                 _card = null;
             else if (Hero != null)
@@ -405,6 +527,9 @@ namespace Dota_HotKeys.Class
 
         private void OnMatchFinished(MatchRecord record)
         {
+            HeroInfo played = HeroCatalog.Find(record.Hero);
+            HeroBuild build = played == null ? null : Items.Store.Get(played);
+            MatchScore.Grade(record, Session.Role.Now, build == null ? null : build.Norms);
             try
             {
                 if (!History.Add(record))
@@ -421,6 +546,7 @@ namespace Dota_HotKeys.Class
             if (Settings.SummaryAtEnd)
             {
                 _card = card;
+                _cardKind = CardKind.Summary;
                 _cardUntilStart = false;
                 _cardUntil = DateTime.UtcNow.AddSeconds(60);
             }
@@ -439,6 +565,8 @@ namespace Dota_HotKeys.Class
         {
             if (_card != null && (DateTime.UtcNow > _cardUntil || NotesExpired()))
                 _card = null;
+            if (_card != null && _cardKind == CardKind.Items)
+                _card = Hero == null ? null : ItemsCard(Hero);
             if (_card != null && (inFront || !Settings.OverlayOnlyInDota))
                 _cardWindow.Present(_card, Settings.OverlayScale, Settings.OverlayOpacity);
             else
@@ -557,6 +685,7 @@ namespace Dota_HotKeys.Class
                     AnnounceEnemies(EnemyTexts.Alerts(Session.Enemies.TakeAlerts(Session.Clock.Seconds)));
             }
             Scout.Follow(Session.Connected ? Session.Last : null);
+            FollowItems();
             RefreshOverlay();
             Action ticked = Ticked;
             if (ticked != null)
@@ -652,6 +781,13 @@ namespace Dota_HotKeys.Class
                 else
                     rows.Insert(passing++, row);
             }
+            // La ultima: es la que mas se mira, y queda junto al minimapa.
+            OverlayRow item = OwnMatch && !Session.RoshanOnly ? Items.Row(Session.Last, ItemRole(Hero), Session.Tracker.Turbo) : null;
+            if (item != null)
+            {
+                item.Picture = ItemPictures.Get(Items.Guide.Next.Item.Key);
+                rows.Add(item);
+            }
             return rows;
         }
 
@@ -740,6 +876,8 @@ namespace Dota_HotKeys.Class
             _cardWindow.Dispose();
             _streakWindow.Dispose();
             Pictures.Dispose();
+            Items.Dispose();
+            ItemPictures.Dispose();
             Matchups.Dispose();
             Scout.Dispose();
             Current = null;

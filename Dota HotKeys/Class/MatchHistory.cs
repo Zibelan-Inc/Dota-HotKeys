@@ -20,6 +20,8 @@ namespace Dota_HotKeys.Class
         public double? LastHitsAt10 { get; internal set; }
         public double? KillParticipation { get; internal set; }
         public double Deaths { get; internal set; }
+        /// <summary>Null si ninguna tiene nota.</summary>
+        public double? Score { get; internal set; }
         /// <summary>Solo de partidas con este heroe (npc_dota_hero_...); null si son de cualquiera.</summary>
         public string Hero { get; internal set; }
     }
@@ -101,6 +103,7 @@ namespace Dota_HotKeys.Class
                 LastHitsAt10 = sample.Average(r => r.LastHitsAt10),
                 KillParticipation = sample.Average(r => r.KillParticipation()),
                 Deaths = sample.Average(r => r.Deaths),
+                Score = sample.Average(r => r.Score),
                 Hero = hero
             };
         }

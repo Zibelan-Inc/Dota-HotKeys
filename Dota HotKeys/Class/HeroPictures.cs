@@ -15,9 +15,6 @@ namespace Dota_HotKeys.Class
     public sealed class HeroPictures : IDisposable
     {
         private const string CardFolder = "panorama/images/heroes/selection";
-        private const string Stamp = "origen.txt";
-        /// <summary>Al leer mas formatos, subirlo: las fotos guardadas se sacan otra vez.</summary>
-        private const string Reader = "2|";
 
         private readonly string _cache;
         private readonly SynchronizationContext _ui;
@@ -88,39 +85,10 @@ namespace Dota_HotKeys.Class
                 changed();
         }
 
-        // La ventana lee las fotos mientras otro hilo puede estar cambiandolas.
-        private static readonly object Files = new object();
-
-        /// <summary>
-        /// Copia las fotos del juego a la carpeta de cache. Si el juego no cambio desde la
-        /// ultima vez, no hace nada. Devuelve cuantas hay.
-        /// </summary>
+        /// <summary>Copia las fotos del juego a la carpeta de cache. Devuelve cuantas hay.</summary>
         public static int Extract(string index, string cache)
         {
-            FileInfo source = new FileInfo(index);
-            string origin = Reader + source.FullName + "|" + source.Length + "|" + source.LastWriteTimeUtc.Ticks;
-            string stamp = Path.Combine(cache, Stamp);
-            if (!File.Exists(stamp) || File.ReadAllText(stamp) != origin)
-            {
-                Dictionary<string, HeroInfo> heroes = HeroCatalog.All.ToDictionary(h => HeroCatalog.Prefix + h.Key + "_png");
-                Dictionary<string, byte[]> cards = VpkReader.Read(index, "vtex_c", CardFolder, heroes.ContainsKey);
-                Directory.CreateDirectory(cache);
-                lock (Files)
-                {
-                    // La marca se quita antes y se pone al final: si se corta, se repite entero.
-                    File.Delete(stamp);
-                    foreach (string old in Directory.GetFiles(cache, "*.png"))
-                        File.Delete(old);
-                    foreach (KeyValuePair<string, byte[]> card in cards)
-                    {
-                        byte[] png = DotaTexture.ToPng(card.Value);
-                        if (png != null)
-                            File.WriteAllBytes(Path.Combine(cache, heroes[card.Key].Key + ".png"), png);
-                    }
-                    File.WriteAllText(stamp, origin);
-                }
-            }
-            return Directory.GetFiles(cache, "*.png").Length;
+            return GamePictures.Extract(index, cache, CardFolder, HeroCatalog.All.ToDictionary(h => HeroCatalog.Prefix + h.Key + "_png", h => h.Key));
         }
 
         /// <summary>
@@ -140,15 +108,9 @@ namespace Dota_HotKeys.Class
             string file = Path.Combine(_cache, hero.Key + ".png");
             try
             {
-                lock (Files)
-                {
-                    if (File.Exists(file))
-                    {
-                        // Copia: abrirla del archivo lo dejaria bloqueado.
-                        using (Image image = Image.FromFile(file))
-                            return new Bitmap(image);
-                    }
-                }
+                Image image = GamePictures.Load(file);
+                if (image != null)
+                    return image;
             }
             catch (Exception ex)
             {

@@ -9,8 +9,8 @@ using Dota_HotKeys.Draft;
 
 namespace Dota_HotKeys.frm
 {
-    /// <summary>Lo que hace un clic en la parrilla de DRAFT.</summary>
-    internal enum DraftMark { Enemy, Gone, Mine }
+    /// <summary>Lo que hace un clic en la parrilla. Choose es de OBJETOS: el heroe que se mira.</summary>
+    internal enum DraftMark { Enemy, Gone, Mine, Choose }
 
     /// <summary>
     /// Todos los heroes en pequeno, para marcarlos con el raton o escribiendo su nombre.
@@ -46,6 +46,7 @@ namespace Dota_HotKeys.frm
             }
             Size = new Size(Columns * StepX, y - RowGap);
             Mark = DraftMark.Enemy;
+            RightMark = DraftMark.Gone;
             _mine = _core.MyHeroes();
             _core.Draft.Changed += Invalidate;
             _core.Pictures.Changed += PicturesChanged;
@@ -54,6 +55,19 @@ namespace Dota_HotKeys.frm
         /// <summary>Lo que marca el boton izquierdo.</summary>
         public DraftMark Mark { get; set; }
 
+        /// <summary>Lo que marca el derecho.</summary>
+        public DraftMark RightMark { get; set; }
+        /// <summary>El heroe que se mira en OBJETOS, o null.</summary>
+        public HeroInfo Chosen { get; private set; }
+
+        public void Choose(HeroInfo hero)
+        {
+            Chosen = hero;
+            Invalidate();
+        }
+
+        /// <summary>Se eligio otro heroe con el raton o el teclado.</summary>
+        public event Action ChosenChanged;
         /// <summary>El jugador marco o quito un heroe suyo.</summary>
         public event Action MineChanged;
         /// <summary>Hay otro texto que ensenar debajo.</summary>
@@ -108,6 +122,12 @@ namespace Dota_HotKeys.frm
                 if (!_core.Draft.ToggleEnemy(hero))
                     System.Media.SystemSounds.Beep.Play();
             }
+            else if (mark == DraftMark.Choose)
+            {
+                Choose(hero);
+                if (ChosenChanged != null)
+                    ChosenChanged();
+            }
             else
             {
                 _core.ToggleMyHero(hero);
@@ -131,7 +151,7 @@ namespace Dota_HotKeys.frm
             if (hero == null || (e.Button != MouseButtons.Left && e.Button != MouseButtons.Right))
                 return;
             Type("");
-            Apply(hero, e.Button == MouseButtons.Left ? Mark : DraftMark.Gone);
+            Apply(hero, e.Button == MouseButtons.Left ? Mark : RightMark);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -240,6 +260,7 @@ namespace Dota_HotKeys.frm
             using (SolidBrush star = new SolidBrush(StarColor))
             using (SolidBrush red = new SolidBrush(Ui.Bad))
             using (Pen enemy = new Pen(Ui.Bad, 3))
+            using (Pen own = new Pen(Ui.Accent, 3))
             using (Pen cross = new Pen(Color.FromArgb(150, 156, 160), 2))
             using (Pen light = new Pen(Color.White, 2))
             using (Font font = new Font("Segoe UI", 8f, FontStyle.Bold))
@@ -269,6 +290,8 @@ namespace Dota_HotKeys.frm
                         g.FillRectangle(red, tag);
                         g.DrawString((order + 1).ToString(), font, Brushes.White, new RectangleF(tag.X, tag.Y, tag.Width + 1, tag.Height), center);
                     }
+                    if (hero == Chosen)
+                        g.DrawRectangle(own, r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
                     if (hero == found || (found == null && hero == _hover))
                         g.DrawRectangle(light, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
                 }
