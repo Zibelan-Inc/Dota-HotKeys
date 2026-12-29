@@ -311,7 +311,8 @@ Send 1822 '' -mine 700 -tp 'empty'
 Shot '6b3-sin-buyback'
 foreach ($clock in 1835, 1850, 1865, 1880, 1890) { Send $clock '' -mine 700 -tp 'empty' }
 Shot '6b4-sin-tp'
-Send 1900 '' -mine 5000 -tp 'item_tpscroll'
+# Le llega para el siguiente objeto sin quedarse sin buyback.
+Send 1900 '' -mine 7000 -tp 'item_tpscroll'
 Send 1901 '' -mine 4500 -tp 'item_tpscroll' -deaths 4 -alive 'false'
 
 Send 2400 '' 'POST_GAME' 'radiant' -deaths 4

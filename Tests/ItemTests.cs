@@ -125,6 +125,9 @@ namespace Tests
             Check.Equal("bfury manta black_king_bar abyssal_blade butterfly", ItemKeys(plan.Steps(new[] { "magic_wand", "power_treads" }, null)));
             Check.Equal("black_king_bar monkey_king_bar satanic", ItemKeys(plan.Steps(new[] { "magic_wand", "phase_boots" }, null)), "sigue el otro camino");
             Check.Equal("manta", plan.Steps(new[] { "magic_wand", "power_treads", "yasha" }, new Bag(new[] { "power_treads", "yasha" }))[0].Item.Key, "lo que ya empezo");
+            string[] noWand = { "blink", "power_treads" };
+            Check.Equal("magic_wand", plan.Steps(noWand, new Bag(noWand), 8 * 60)[0].Item.Key, "aun esta a tiempo");
+            Check.Equal("bfury", plan.Steps(noWand, new Bag(noWand), 31 * 60)[0].Item.Key, "a los 31 minutos ya no se compra la varita");
             Check.Equal(0, plan.Steps(t.Items.Select(i => i.Key), null).Count, "lo tiene todo");
             PlanStep manta = plan.Steps(new[] { "magic_wand", "power_treads", "bfury" }, null)[0];
             Check.Near(0.75, manta.Share, 0.001);

@@ -30,6 +30,8 @@ namespace Dota_HotKeys.Items
         public bool Known { get; private set; }
         public Bag Bag { get; private set; }
         public int Gold { get; private set; }
+        /// <summary>El segundo de la partida.</summary>
+        public int Clock { get { return _clock; } }
         /// <summary>Todo lo que tiene o tuvo en esta partida: lo vendido o gastado no se compra otra vez.</summary>
         public ICollection<string> Done { get { return _done; } }
         /// <summary>Cambia cuando cambia lo que tiene.</summary>

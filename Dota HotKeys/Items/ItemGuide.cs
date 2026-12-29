@@ -55,7 +55,7 @@ namespace Dota_HotKeys.Items
         public void Update(HeroInfo hero, HeroBuild build, Position role, IList<HeroInfo> rivals, ItemWatch watch)
         {
             string mark = (hero == null ? "" : hero.Key) + "|" + (build == null ? "" : build.TakenAt.Ticks.ToString()) + "|" + role + "|"
-                + string.Join(",", rivals.Select(r => r.Key)) + "|" + (watch == null ? "" : watch.Mark);
+                + string.Join(",", rivals.Select(r => r.Key)) + "|" + (watch == null ? "" : watch.Mark + "|" + watch.Clock / 60);
             if (mark == _mark)
                 return;
             if (hero != Hero)
@@ -74,7 +74,7 @@ namespace Dota_HotKeys.Items
             _plan = new ItemPlan(build.Of(Role), _table, _answers);
             Games = _plan.Games;
             Start = _plan.Start(_table.StartingGold);
-            Steps = _plan.Steps(watch == null ? new string[0] : (IEnumerable<string>)watch.Done, watch == null ? null : watch.Bag);
+            Steps = _plan.Steps(watch == null ? new string[0] : (IEnumerable<string>)watch.Done, watch == null ? null : watch.Bag, watch == null ? (int?)null : watch.Clock);
             if (Next != null)
                 CostLeft = watch == null ? Next.Item.Cost : watch.Bag.CostLeft(Next.Item, _table);
         }

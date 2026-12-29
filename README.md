@@ -80,7 +80,7 @@ En la lista, tus héroes llevan tus propios números: cuántas partidas tienes c
 La pestaña **OBJETOS** dice con qué empezar, qué hacer después y qué conviene contra los rivales de la partida.
 
 - **En el juego:** al elegir héroe sale la compra inicial. Durante la partida, el aviso enseña el siguiente objeto y cuánto oro te falta, y dice en voz alta cuándo te llega. Si esa compra te deja sin buyback, lo pone. Alt+I enseña el plan entero. Cada cosa se apaga en la pestaña.
-- **De dónde sale:** de las últimas partidas de profesionales con ese héroe en el parche, contadas en [OpenDota](https://www.opendota.com/), y de los de tu rol si hay bastantes. El porcentaje dice en cuántas se hizo cada objeto. Si empiezas otro camino que también se hace, el plan te sigue. Con menos de 5 partidas, o sin internet, usa la guía que trae Dota.
+- **De dónde sale:** de las últimas partidas de profesionales con ese héroe en el parche, contadas en [OpenDota](https://www.opendota.com/), y de los de tu rol si hay bastantes. El porcentaje dice en cuántas se hizo cada objeto. Si empiezas otro camino que también se hace, el plan te sigue, y lo barato que te saltaste al principio deja de aconsejarlo. Con menos de 5 partidas, o sin internet, usa la guía que trae Dota.
 - **Contra tus rivales:** mira qué hacen los héroes enemigos (evasión, invisibilidad, curación, ilusiones...) y propone el objeto que lo frena, entre los que se hacen con tu héroe. Qué hace cada héroe lo hemos puesto nosotros en `items.json`.
 - **Qué se envía:** el número del héroe, y nada tuyo. Viene encendido; se apaga con **Mirar en OpenDota**. Lo descargado se guarda una semana.
 - Los precios son de los archivos del parche 7.42a. Tras un parche se corrigen en `items.json`, sin volver a compilar.

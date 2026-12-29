@@ -32,6 +32,9 @@ namespace Dota_HotKeys.Items
         private const int Length = 7;
         /// <summary>Estos salen siempre; los siguientes, solo si los hizo alguien que iba por el mismo camino.</summary>
         private const int Near = 3;
+        /// <summary>Lo barato que no se compro a tiempo ya no se compra: diez minutos despues no se aconseja.</summary>
+        private const int Cheap = 1000, Late = 10 * 60;
+        private int? _now;
 
         private readonly ItemTable _table;
         private readonly List<List<Purchase>> _paths;
@@ -89,8 +92,10 @@ namespace Dota_HotKeys.Items
         /// </summary>
         /// <param name="done">Lo que el jugador tiene o tuvo en esta partida.</param>
         /// <param name="bag">Lo que tiene ahora, o null.</param>
-        public List<PlanStep> Steps(IEnumerable<string> done, Bag bag)
+        /// <param name="now">El segundo de la partida, o null para el plan desde cero.</param>
+        public List<PlanStep> Steps(IEnumerable<string> done, Bag bag, int? now = null)
         {
+            _now = now;
             HashSet<string> have = new HashSet<string>(done);
             List<PlanStep> steps = new List<PlanStep>();
             while (steps.Count < Length)
@@ -133,6 +138,11 @@ namespace Dota_HotKeys.Items
             return _table.IsBoots(key) && have.Any(h => _table.IsBoots(h) && !_table.Contains(key, h) && _table.Find(h).Cost + 500 >= _table.Find(key).Cost);
         }
 
+        private bool Missed(Purchase b)
+        {
+            return _now.HasValue && b.At.HasValue && b.At.Value + Late < _now.Value && _table.Find(b.Key).Cost < Cheap;
+        }
+
         private string Next(HashSet<string> have, Bag bag, bool strict)
         {
             int goals = strict ? have.Count(k => _paths.Any(p => p.Any(b => b.Key == k))) : 0;
@@ -141,7 +151,7 @@ namespace Dota_HotKeys.Items
             for (int i = 0; i < _paths.Count; i++)
             {
                 List<Purchase> path = _paths[i];
-                Purchase first = path.FirstOrDefault(b => !Covered(b.Key, have));
+                Purchase first = path.FirstOrDefault(b => !Covered(b.Key, have) && !Missed(b));
                 if (first == null)
                     continue;
                 // Pesa mucho mas la partida que hizo lo mismo que el jugador.
