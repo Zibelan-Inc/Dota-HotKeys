@@ -148,7 +148,7 @@ namespace Dota_HotKeys.Class
             Hotkeys = new HotkeyManager();
             Macros = new MacroRunner(Settings, Hotkeys, Path.Combine(AppFolder, "Macros"));
             _overlay = new OverlayWindow(_dota, Resources.icon_roshan);
-            _cardWindow = new CardWindow(_dota, false);
+            _cardWindow = new CardWindow(_dota, false) { Pictures = key => ItemPictures.Get(key) };
             _streakWindow = new CardWindow(_dota, true);
             _overlay.Moved += OverlayMoved;
             BindAppKeys();
@@ -162,7 +162,7 @@ namespace Dota_HotKeys.Class
                 AppLog.Add(Txt.Get("items.json tiene un error (" + itemsError + "): no hay consejos de objetos.", "items.json has an error (" + itemsError + "): no item advice."));
             Items = new ItemCoach(Settings, table, Path.Combine(LocalFolder, "Builds"), _ui, () => DotaFolder);
             Items.Store.Changed += ItemsArrived;
-            ItemPictures = new ItemPictures(Path.Combine(LocalFolder, "Items"), table, _ui);
+            ItemPictures = new ItemPictures(Path.Combine(LocalFolder, "Items"), Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Icons"), table, _ui);
             RefreshPictures();
             Matchups = new MatchupStore(Path.Combine(LocalFolder, "matchups.json"), Settings.MatchupService, _ui);
             Scout = new PlayerScout(Settings, _ui, () => GsiInstaller.SteamFolders(DotaFolder), address => Web.Get(address, 15));

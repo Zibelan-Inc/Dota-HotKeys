@@ -47,6 +47,7 @@
     <Compile Include="..\Dota HotKeys\Class\HeroCatalog.cs" />
     <Compile Include="..\Dota HotKeys\Class\DotaTexture.cs" />
     <Compile Include="..\Dota HotKeys\Class\GamePictures.cs" />
+    <Compile Include="..\Dota HotKeys\Class\ItemPictures.cs" />
     <Compile Include="..\Dota HotKeys\Class\HeroPictures.cs" />
     <Compile Include="..\Dota HotKeys\Class\HotkeyManager.cs" />
     <Compile Include="..\Dota HotKeys\Class\HotkeyText.cs" />
@@ -73,4 +74,10 @@
     </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="CopyIcons" AfterTargets="Build">
+    <ItemGroup>
+      <Icon Include="..\Dota HotKeys\Icons\*.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Icon)" DestinationFolder="$(OutDir)Data\Icons" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

@@ -24,7 +24,7 @@ namespace Dota_HotKeys.Overlay
         /// <summary>Dos filas con la misma huella se pintan igual.</summary>
         public string Fingerprint
         {
-            get { return Id + "|" + Title + "|" + Detail + "|" + Value + "|" + Phase; }
+            get { return Id + "|" + Title + "|" + Detail + "|" + Value + "|" + Phase + (Picture == null ? "" : "|foto"); }
         }
     }
 
@@ -112,7 +112,9 @@ namespace Dota_HotKeys.Overlay
                 g.Clip = previous;
             }
 
-            if (row.Picture != null)
+            if (row.Picture != null && row.Id == ItemTexts.ItemRow)
+                DrawItem(g, row.Picture, new RectangleF(7, 8, 32, 32 * 64 / 88f));
+            else if (row.Picture != null)
                 DrawFace(g, row.Picture, new RectangleF(9, 5, 28, 28));
             else
                 DrawIcon(g, row.Id, new RectangleF(11, 7, 24, 24), roshanIcon);
@@ -151,6 +153,18 @@ namespace Dota_HotKeys.Overlay
                 g.SetClip(box, CombineMode.Intersect);
                 float side = Math.Min(picture.Width, picture.Height);
                 g.DrawImage(picture, r, new RectangleF((picture.Width - side) / 2, (picture.Height - side) * 0.3f, side, side), GraphicsUnit.Pixel);
+                g.Clip = previous;
+            }
+        }
+
+        /// <summary>El icono de un objeto, entero.</summary>
+        public static void DrawItem(Graphics g, Image picture, RectangleF r)
+        {
+            using (GraphicsPath box = Rounded(r, 3))
+            {
+                Region previous = g.Clip;
+                g.SetClip(box, CombineMode.Intersect);
+                g.DrawImage(picture, r);
                 g.Clip = previous;
             }
         }

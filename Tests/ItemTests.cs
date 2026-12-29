@@ -66,6 +66,27 @@ namespace Tests
             }
         }
 
+        public static void EveryItemHasAnIcon()
+        {
+            string icons = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "Icons"), folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            using (ItemPictures pictures = new ItemPictures(folder, icons, Table(), new SynchronizationContext()))
+            {
+                foreach (GameItem item in Table().Items)
+                    Check.True(pictures.Get(item.Key) != null, "falta el de " + item.Key);
+                Check.Equal(null, pictures.Get("no_existe"));
+            }
+            // El de Dota manda sobre el del programa.
+            Directory.CreateDirectory(folder);
+            try
+            {
+                using (System.Drawing.Bitmap other = new System.Drawing.Bitmap(5, 5))
+                    other.Save(Path.Combine(folder, "blink.png"));
+                using (ItemPictures pictures = new ItemPictures(folder, icons, Table(), new SynchronizationContext()))
+                    Check.Equal(5, pictures.Get("blink").Width);
+            }
+            finally { Directory.Delete(folder, true); }
+        }
+
         public static void CostLeftCountsEveryPieceOnce()
         {
             ItemTable t = Table();
@@ -320,6 +341,16 @@ namespace Tests
             Check.True(!Card.Items(axe, guide, new string[0], true, null, "").Lines.Exists(l => l.Label == "COMPRA INICIAL"), "empezada sobra");
             using (System.Drawing.Bitmap image = CardRenderer.Render(card, 1, 648))
                 Check.True(image.Height <= 648, "cabe");
+            // Cada objeto, con su icono delante.
+            List<string> asked = new List<string>();
+            using (System.Drawing.Bitmap icon = new System.Drawing.Bitmap(88, 64))
+            {
+                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(icon))
+                    g.Clear(System.Drawing.Color.Lime);
+                using (System.Drawing.Bitmap image = CardRenderer.Render(card, 1, 648, key => { asked.Add(key); return icon; }))
+                    Check.True(Enumerable.Range(0, image.Height).Any(y => Rgb(image.GetPixel(30, y)) == "0,255,0"), "se ve");
+            }
+            Check.True(asked.Contains("tango") && asked.Contains("blink") && asked.Contains("black_king_bar"), "todos lo piden");
             Check.True(Card.Notes(axe, "", "Alt+N", guide).Lines.Count > 2, "al elegir");
             guide.Update(axe, null, Position.Offlane, new HeroInfo[0], null);
             Check.Equal("nada", Card.Items(axe, guide, new string[0], false, "nada", "").Body);

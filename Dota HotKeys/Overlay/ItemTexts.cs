@@ -18,10 +18,10 @@ namespace Dota_HotKeys.Overlay
             return answer.Threat.Name + ": " + who;
         }
 
-        /// <summary>"Tango x2", con lo que cuestan todos.</summary>
-        public static List<KeyValuePair<string, int>> Grouped(IEnumerable<GameItem> items)
+        /// <summary>"Tango x2".</summary>
+        public static string Several(ICollection<GameItem> same)
         {
-            return items.GroupBy(i => i.Key).Select(g => new KeyValuePair<string, int>(g.First().Name + (g.Count() > 1 ? " x" + g.Count() : ""), g.Sum(i => i.Cost))).ToList();
+            return same.First().Name + (same.Count > 1 ? " x" + same.Count : "");
         }
 
         /// <summary>De donde sale el plan.</summary>
@@ -45,6 +45,8 @@ namespace Dota_HotKeys.Overlay
             return minute + (minute.Length > 0 ? " · " : "") + (100 * step.Share).ToString("0") + " %";
         }
 
+        public const string ItemRow = "item";
+
         /// <summary>La fila del siguiente objeto, o null si no hay nada que decir.</summary>
         /// <param name="keep">Oro que conviene guardar para el buyback; 0 si aun no toca.</param>
         public static OverlayRow Row(ItemGuide guide, int gold, int keep)
@@ -56,7 +58,7 @@ namespace Dota_HotKeys.Overlay
             bool ready = missing <= 0;
             return new OverlayRow
             {
-                Id = "item",
+                Id = ItemRow,
                 Title = next.Item.Name,
                 Detail = !ready ? Txt.Get("oro que te falta", "gold to go")
                     : keep > 0 && gold - guide.CostLeft < keep ? Txt.Get("te deja sin buyback", "leaves you without buyback")

@@ -10,7 +10,7 @@ namespace Dota_HotKeys.Class
     {
         private const string Stamp = "origen.txt";
         /// <summary>Al leer mas formatos, subirlo: las fotos guardadas se sacan otra vez.</summary>
-        private const string Reader = "2|";
+        private const string Reader = "3|";
         // La ventana lee las fotos mientras otro hilo puede estar cambiandolas.
         private static readonly object Files = new object();
 

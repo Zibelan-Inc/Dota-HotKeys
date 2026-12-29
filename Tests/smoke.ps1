@@ -385,7 +385,8 @@ Shot '6j-objetos'
 $items = @(Inside 648 125 366 300 | Sort-Object -Unique).Count
 Write-Host "Pestana OBJETOS: $items colores en el plan."
 if ((Asked) -split "`n" | Where-Object { $_ -match 'purchase_log|benchmarks' -and $_ -match '1003|account' }) { Fail 'cuenta' 'Al buscar compras se mando la cuenta.' }
-if ($items -lt 15) { Fail 'no-objetos' 'La pestana OBJETOS no ensena el plan.' }
+# Con los iconos hay muchos mas colores que con las iniciales (59).
+if ($items -lt 200) { Fail 'no-objetos' 'La pestana OBJETOS no ensena el plan.' }
 
 Click 25 20; Start-Sleep 2; Shot '7-ajustes'
 $app.Refresh()

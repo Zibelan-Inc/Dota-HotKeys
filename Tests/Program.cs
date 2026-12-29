@@ -799,6 +799,19 @@ namespace Tests
                 Check.Equal(null, DotaTexture.ToPng(cut.Take(length).ToArray()), "solo " + length + " bytes");
         }
 
+        /// <summary>Asi van catorce objetos, como Glimmer Cape.</summary>
+        public static void PlainTexturesAreRead()
+        {
+            using (var image = new System.Drawing.Bitmap(new MemoryStream(DotaTexture.ToPng(FakeDota.Plain(86, 62)))))
+            {
+                Check.Equal("86x62", image.Width + "x" + image.Height);
+                Check.Equal("200,0,10", Rgb(image.GetPixel(0, 0)));
+                Check.Equal("200,85,10", Rgb(image.GetPixel(85, 61)));
+            }
+            byte[] cut = FakeDota.Plain(86, 62);
+            Check.Equal(null, DotaTexture.ToPng(cut.Take(cut.Length - 200).ToArray()), "cortada");
+        }
+
         private static string Rgb(System.Drawing.Color c)
         {
             return c.R + "," + c.G + "," + c.B;

@@ -65,7 +65,7 @@ namespace Dota_HotKeys.frm
             {
                 Title(Txt.Get("COMPRA INICIAL", "STARTING ITEMS") + " · " + guide.Start.Sum(i => i.Cost) + Txt.Get(" de oro", " gold"));
                 foreach (IGrouping<string, GameItem> same in guide.Start.GroupBy(i => i.Key))
-                    _rows.Add(new Row { Item = same.First(), Text = ItemTexts.Grouped(same)[0].Key, Right = same.Sum(i => i.Cost).ToString() });
+                    _rows.Add(new Row { Item = same.First(), Text = ItemTexts.Several(same.ToList()), Right = same.Sum(i => i.Cost).ToString() });
             }
             Title(guide.Steps.Count == 0 ? Txt.Get("YA TIENES TODO LO HABITUAL", "YOU HAVE ALL THE USUAL ITEMS") : Txt.Get("LO SIGUIENTE, EN ORDEN", "NEXT, IN ORDER"));
             foreach (PlanStep step in guide.Steps)

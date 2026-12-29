@@ -25,6 +25,8 @@ namespace Dota_HotKeys.Overlay
         public string Note;
         /// <summary>Texto pequeno debajo, a todo lo ancho; null si no hay.</summary>
         public string Under;
+        /// <summary>El objeto cuyo icono va delante; null si no lleva.</summary>
+        public string Item;
         /// <summary>Mejor (true) o peor (false) que la media; null si no se compara.</summary>
         public bool? Better;
     }
@@ -73,8 +75,8 @@ namespace Dota_HotKeys.Overlay
         private void AddStart(ItemGuide guide)
         {
             Lines.Add(new CardLine { Label = Txt.Get("COMPRA INICIAL", "STARTING ITEMS") });
-            foreach (KeyValuePair<string, int> item in ItemTexts.Grouped(guide.Start))
-                Lines.Add(new CardLine { Label = item.Key, Value = "", Note = item.Value.ToString() });
+            foreach (IGrouping<string, GameItem> same in guide.Start.GroupBy(i => i.Key))
+                Lines.Add(new CardLine { Item = same.Key, Label = ItemTexts.Several(same.ToList()), Value = "", Note = same.Sum(i => i.Cost).ToString() });
         }
 
         private const int MostSteps = 6, MostAnswers = 4;
@@ -95,12 +97,12 @@ namespace Dota_HotKeys.Overlay
                 card.AddStart(guide);
             card.Lines.Add(new CardLine { Label = guide.Steps.Count == 0 ? Txt.Get("YA TIENES TODO LO HABITUAL", "YOU HAVE ALL THE USUAL ITEMS") : Txt.Get("LO SIGUIENTE", "NEXT") });
             foreach (PlanStep step in guide.Steps.Take(MostSteps))
-                card.Lines.Add(new CardLine { Label = step.Item.Name, Value = "", Note = ItemTexts.When(step, guide), Better = step.Against == null ? (bool?)null : true });
+                card.Lines.Add(new CardLine { Item = step.Item.Key, Label = step.Item.Name, Value = "", Note = ItemTexts.When(step, guide), Better = step.Against == null ? (bool?)null : true });
             List<Answer> answers = guide.Against(done, MostAnswers);
             if (answers.Count > 0)
                 card.Lines.Add(new CardLine { Label = Txt.Get("CONTRA TUS RIVALES", "AGAINST YOUR ENEMIES") });
             foreach (Answer answer in answers)
-                card.Lines.Add(new CardLine { Label = answer.Item.Name, Value = "", Note = answer.Item.Cost.ToString("N0"), Under = ItemTexts.Why(answer) });
+                card.Lines.Add(new CardLine { Item = answer.Item.Key, Label = answer.Item.Name, Value = "", Note = answer.Item.Cost.ToString("N0"), Under = ItemTexts.Why(answer) });
             return card;
         }
 
@@ -278,7 +280,7 @@ namespace Dota_HotKeys.Overlay
     /// <summary>Pinta la tarjeta en una imagen transparente.</summary>
     public static class CardRenderer
     {
-        private const float Width = 330, Padding = 16, LineHeight = 25, UnderHeight = 15;
+        private const float Width = 330, Padding = 16, LineHeight = 25, UnderHeight = 15, IconWidth = 28, IconHeight = 20.4f;
         private static readonly Color Good = Color.FromArgb(68, 200, 186), Bad = Color.FromArgb(255, 128, 104);
 
         private static float HeightOf(CardLine line)
@@ -310,7 +312,8 @@ namespace Dota_HotKeys.Overlay
         }
 
         /// <param name="maxHeight">En pixeles: un texto mas largo se corta con puntos suspensivos, y si no caben las lineas se encoge todo.</param>
-        public static Bitmap Render(Card card, float scale, int maxHeight)
+        /// <param name="pictures">De donde salen los iconos de los objetos; null para no ponerlos.</param>
+        public static Bitmap Render(Card card, float scale, int maxHeight, Func<string, Image> pictures = null)
         {
             using (Font title = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (Font body = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
@@ -355,6 +358,7 @@ namespace Dota_HotKeys.Overlay
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     g.ScaleTransform(scale, scale);
                     g.FillPath(back, box);
                     Region previous = g.Clip;
@@ -384,13 +388,17 @@ namespace Dota_HotKeys.Overlay
                             y += LineHeight;
                             continue;
                         }
+                        Image icon = line.Item == null || pictures == null ? null : pictures(line.Item);
+                        float indent = icon == null ? 0 : IconWidth + 8;
+                        if (icon != null)
+                            OverlayRenderer.DrawItem(g, icon, new RectangleF(Padding, y + (HeightOf(line) - IconHeight) / 2, IconWidth, IconHeight));
                         // Sin nada a la derecha, todo el ancho es suyo.
                         float room = line.Value.Length > 0 ? 190 : string.IsNullOrEmpty(line.Note) ? inner : inner - g.MeasureString(line.Note, small).Width - 4;
-                        g.DrawString(line.Label, body, white, new RectangleF(Padding, y, room, LineHeight), single);
+                        g.DrawString(line.Label, body, white, new RectangleF(Padding + indent, y, room - indent, LineHeight), single);
                         g.DrawString(line.Value, value, white, new RectangleF(Padding, y, 230, LineHeight), right);
                         g.DrawString(line.Note, small, line.Better == null ? muted : line.Better.Value ? good : bad, new RectangleF(Padding, y, inner, LineHeight), right);
                         if (line.Under != null)
-                            g.DrawString(line.Under, small, muted, new RectangleF(Padding, y + LineHeight - 4, inner, UnderHeight + 2), single);
+                            g.DrawString(line.Under, small, muted, new RectangleF(Padding + indent, y + LineHeight - 4, inner - indent, UnderHeight + 2), single);
                         y += HeightOf(line);
                     }
                     if (footer > 0)

@@ -9,13 +9,13 @@ using System.Text;
 namespace Dota_HotKeys.Class
 {
     /// <summary>
-    /// Pasa a PNG las texturas de las fotos de los heroes (.vtex_c). Dota guarda unas como
-    /// un PNG normal detras de una cabecera, y otras comprimidas para la tarjeta grafica
-    /// (DXT5 con los colores en YCoCg). Los demas formatos no se leen.
+    /// Pasa a PNG las texturas de las fotos de heroes y objetos (.vtex_c). Dota guarda unas
+    /// como un PNG normal detras de una cabecera, otras comprimidas para la tarjeta grafica
+    /// (DXT5 con los colores en YCoCg) y otras punto a punto. Los demas formatos no se leen.
     /// </summary>
     public static class DotaTexture
     {
-        private const int Dxt5 = 2, Largest = 4096;
+        private const int Dxt5 = 2, Bgra = 28, Largest = 4096;
         private static readonly byte[] PngStart = { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10 };
         private static readonly byte[] YCoCgMark = Encoding.ASCII.GetBytes("YCoCg");
 
@@ -32,16 +32,19 @@ namespace Dota_HotKeys.Class
                 return texture.Skip((int)start).ToArray();
 
             int data = FindData(texture);
-            if (data < 0 || data + 28 > texture.Length || texture[data + 26] != Dxt5)
+            if (data < 0 || data + 28 > texture.Length || (texture[data + 26] != Dxt5 && texture[data + 26] != Bgra))
                 return null;
             int width = BitConverter.ToUInt16(texture, data + 20), height = BitConverter.ToUInt16(texture, data + 22);
             int columns = (width + 3) / 4, rows = (height + 3) / 4;
             if (width == 0 || height == 0 || width > Largest || height > Largest)
                 return null;
             // Si trae copias mas pequenas van delante: la foto entera es siempre lo ultimo.
-            long pixels = texture.Length - columns * (long)rows * 16;
+            bool plain = texture[data + 26] == Bgra;
+            long pixels = texture.Length - (plain ? width * (long)height * 4 : columns * (long)rows * 16);
             if (pixels < start)
                 return null;
+            if (plain)
+                return Save(texture.Skip((int)pixels).ToArray(), width, height);
             bool yCoCg = Enumerable.Range(0, (int)start).Any(i => texture[i] == YCoCgMark[0] && Has(texture, i, YCoCgMark));
             return Save(Decode(texture, (int)pixels, width, height, yCoCg), width, height);
         }

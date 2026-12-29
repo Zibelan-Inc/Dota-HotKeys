@@ -85,6 +85,8 @@ La pestaña **OBJETOS** dice con qué empezar, qué hacer después y qué convie
 - **Qué se envía:** el número del héroe, y nada tuyo. Viene encendido; se apaga con **Mirar en OpenDota**. Lo descargado se guarda una semana.
 - Los precios son de los archivos del parche 7.42a. Tras un parche se corrigen en `items.json`, sin volver a compilar.
 
+Los iconos son los de tu instalación de Dota. Si no la encuentra, usa los que trae el programa en `Icons`, sacados del parche 7.42a.
+
 Necesita la conexión con Dota para saber qué llevas. Sin ella, la pestaña sirve para mirar el plan de cualquier héroe.
 
 ## Rachas de los jugadores

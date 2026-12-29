@@ -9,22 +9,25 @@ using Dota_HotKeys.Items;
 namespace Dota_HotKeys.Class
 {
     /// <summary>
-    /// Las fotos de los objetos, sacadas del Dota instalado en este PC. Sin ellas se pintan
-    /// sus iniciales.
+    /// Los iconos de los objetos: los del Dota instalado en este PC o, si no se encuentra, los
+    /// que trae el programa. Un objeto sin icono sale con sus iniciales.
     /// </summary>
     public sealed class ItemPictures : IDisposable
     {
         private const string Folder = "panorama/images/items";
 
-        private readonly string _cache;
+        private readonly string _cache, _own;
         private readonly ItemTable _table;
         private readonly SynchronizationContext _ui;
         private readonly Dictionary<string, Image> _images = new Dictionary<string, Image>();
         private bool _disposed;
 
-        public ItemPictures(string cache, ItemTable table, SynchronizationContext ui)
+        /// <param name="cache">Donde se guardan los sacados de Dota.</param>
+        /// <param name="own">Los que trae el programa.</param>
+        public ItemPictures(string cache, string own, ItemTable table, SynchronizationContext ui)
         {
             _cache = cache;
+            _own = own;
             _table = table;
             _ui = ui;
         }
@@ -71,9 +74,17 @@ namespace Dota_HotKeys.Class
             Image image;
             if (_images.TryGetValue(key, out image))
                 return image;
-            try { image = GamePictures.Load(Path.Combine(_cache, key + ".png")); }
-            catch (Exception ex) { AppLog.Add(key + ": " + ex.Message); }
-            return _images[key] = image;
+            return _images[key] = Load(_cache, key) ?? Load(_own, key);
+        }
+
+        private static Image Load(string folder, string key)
+        {
+            try { return GamePictures.Load(Path.Combine(folder, key + ".png")); }
+            catch (Exception ex)
+            {
+                AppLog.Add(key + ": " + ex.Message);
+                return null;
+            }
         }
 
         private void Clear()
