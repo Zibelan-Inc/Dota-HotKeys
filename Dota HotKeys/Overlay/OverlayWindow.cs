@@ -9,16 +9,16 @@ namespace Dota_HotKeys.Overlay
     /// <summary>Ventana con las cuentas atras.</summary>
     public sealed class OverlayWindow : LayeredWindow
     {
-        private readonly Image _roshanIcon;
+        private readonly Func<string, Image> _icons;
         private readonly DotaWindow _dota;
         private string _painted;
         private Rectangle _area;
         private bool _moving;
 
-        internal OverlayWindow(DotaWindow dota, Image roshanIcon)
+        internal OverlayWindow(DotaWindow dota, Func<string, Image> icons)
         {
             _dota = dota;
-            _roshanIcon = roshanIcon;
+            _icons = icons;
         }
 
         /// <summary>El jugador solto el aviso en otro sitio (fracciones de la zona de juego).</summary>
@@ -65,7 +65,7 @@ namespace Dota_HotKeys.Overlay
                     return;
 
                 _area = area;
-                using (Bitmap bitmap = OverlayRenderer.Render(rows, zoom, _roshanIcon))
+                using (Bitmap bitmap = OverlayRenderer.Render(rows, zoom, _icons))
                     SetContent(bitmap, location, opacity);
                 _painted = fingerprint;
             }

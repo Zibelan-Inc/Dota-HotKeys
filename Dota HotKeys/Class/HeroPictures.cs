@@ -88,7 +88,7 @@ namespace Dota_HotKeys.Class
         /// <summary>Copia las fotos del juego a la carpeta de cache. Devuelve cuantas hay.</summary>
         public static int Extract(string index, string cache)
         {
-            return GamePictures.Extract(index, cache, CardFolder, HeroCatalog.All.ToDictionary(h => HeroCatalog.Prefix + h.Key + "_png", h => h.Key));
+            return GamePictures.Extract(index, cache, HeroCatalog.All.ToDictionary(h => CardFolder + "/" + HeroCatalog.Prefix + h.Key + "_png", h => h.Key));
         }
 
         /// <summary>

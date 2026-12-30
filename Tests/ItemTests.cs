@@ -74,6 +74,11 @@ namespace Tests
                 foreach (GameItem item in Table().Items)
                     Check.True(pictures.Get(item.Key) != null, "falta el de " + item.Key);
                 Check.Equal(null, pictures.Get("no_existe"));
+                // Cada fila que puede salir en el aviso.
+                List<string> rows = MatchTimings.CreateDefault().Objectives.Select(o => o.Id).ToList();
+                rows.AddRange(new[] { MatchTracker.Roshan, MatchTracker.Tormentor, MatchTracker.Stack, EnemyTracker.Glyph, EnemyTracker.Buyback, OwnWatch.Buyback, OwnWatch.Teleport, TimerIcons.Missing });
+                foreach (string row in rows)
+                    Check.True(pictures.Get(TimerIcons.Key(row)) != null, "falta el del aviso " + row);
             }
             // El de Dota manda sobre el del programa.
             Directory.CreateDirectory(folder);

@@ -148,7 +148,7 @@ namespace Dota_HotKeys.Class
                 Speaker.Prepare();
             Hotkeys = new HotkeyManager();
             Macros = new MacroRunner(Settings, Hotkeys, Path.Combine(AppFolder, "Macros"));
-            _overlay = new OverlayWindow(_dota, Resources.icon_roshan);
+            _overlay = new OverlayWindow(_dota, key => ItemPictures.Get(key));
             _cardWindow = new CardWindow(_dota, false) { Pictures = key => ItemPictures.Get(key) };
             _streakWindow = new CardWindow(_dota, true);
             _overlay.Moved += OverlayMoved;
@@ -767,7 +767,7 @@ namespace Dota_HotKeys.Class
             {
                 rows.Add(new OverlayRow
                 {
-                    Id = "missing",
+                    Id = TimerIcons.Missing,
                     Title = Txt.Get("Rival perdido", "Enemy missing"),
                     Value = GameClock.Format(missing.Value),
                     Phase = missing.Value < MissingTimer.WarnAt ? ObjectivePhase.Soon : ObjectivePhase.Maybe,
@@ -827,7 +827,7 @@ namespace Dota_HotKeys.Class
             HeroInfo hero = notice.Hero == null ? null : HeroCatalog.Find(notice.Hero);
             return new OverlayRow
             {
-                Id = "missing",
+                Id = TimerIcons.Missing,
                 Title = EnemyTexts.Title(notice),
                 Detail = EnemyTexts.Detail(notice),
                 Value = EnemyTexts.Value(notice),

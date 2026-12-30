@@ -5,16 +5,17 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Dota_HotKeys.Items;
+using Dota_HotKeys.Overlay;
 
 namespace Dota_HotKeys.Class
 {
     /// <summary>
-    /// Los iconos de los objetos: los del Dota instalado en este PC o, si no se encuentra, los
+    /// Los iconos de los objetos y de los avisos: los del Dota instalado en este PC o, si no se encuentra, los
     /// que trae el programa. Un objeto sin icono sale con sus iniciales.
     /// </summary>
     public sealed class ItemPictures : IDisposable
     {
-        private const string Folder = "panorama/images/items";
+        private const string Folder = "panorama/images/items/";
 
         private readonly string _cache, _own;
         private readonly ItemTable _table;
@@ -37,7 +38,9 @@ namespace Dota_HotKeys.Class
 
         public void Refresh(Func<string> findDota)
         {
-            Dictionary<string, string> names = _table.Items.ToDictionary(i => i.Key + "_png", i => i.Key);
+            Dictionary<string, string> names = _table.Items.ToDictionary(i => Folder + i.Key + "_png", i => i.Key);
+            foreach (KeyValuePair<string, string> icon in TimerIcons.Sources)
+                names[icon.Key] = icon.Value;
             ThreadPool.QueueUserWorkItem(state =>
             {
                 string message;
@@ -46,12 +49,12 @@ namespace Dota_HotKeys.Class
                     string dota = findDota();
                     if (dota == null)
                         return;
-                    message = Txt.Get("Fotos de los objetos sacadas de Dota: ", "Item pictures read from Dota: ")
-                        + GamePictures.Extract(Path.Combine(dota, "game", "dota", "pak01_dir.vpk"), _cache, Folder, names);
+                    message = Txt.Get("Iconos sacados de Dota: ", "Icons read from Dota: ")
+                        + GamePictures.Extract(Path.Combine(dota, "game", "dota", "pak01_dir.vpk"), _cache, names);
                 }
                 catch (Exception ex)
                 {
-                    message = Txt.Get("Fotos de los objetos: no pude leer las de Dota (", "Item pictures: could not read Dota's (") + ex.Message + ")";
+                    message = Txt.Get("Iconos: no pude leer los de Dota (", "Icons: could not read Dota's (") + ex.Message + ")";
                 }
                 _ui.Post(s => Finish(message), null);
             });

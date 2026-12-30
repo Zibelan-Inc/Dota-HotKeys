@@ -107,6 +107,7 @@
     <Compile Include="Overlay\DeathTexts.cs" />
     <Compile Include="Overlay\PlayerTexts.cs" />
     <Compile Include="Overlay\OverlayRenderer.cs" />
+    <Compile Include="Overlay\TimerIcons.cs" />
     <Compile Include="Overlay\OverlayWindow.cs" />
     <Compile Include="Players\Json.cs" />
     <Compile Include="Players\LiveMatch.cs" />

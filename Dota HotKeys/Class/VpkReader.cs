@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace Dota_HotKeys.Class
@@ -15,11 +16,12 @@ namespace Dota_HotKeys.Class
         private const uint Signature = 0x55aa1234;
         private const ushort InsideIndex = 0x7fff, EntryEnd = 0xffff;
 
-        /// <summary>Los archivos de una carpeta con esa extension: nombre sin extension y contenido.</summary>
-        /// <param name="folder">Con barras normales: panorama/images/heroes.</param>
-        /// <param name="wanted">Los que interesan, por su nombre.</param>
-        public static Dictionary<string, byte[]> Read(string index, string extension, string folder, Predicate<string> wanted)
+        /// <summary>Los archivos pedidos que haya con esa extension: ruta y contenido.</summary>
+        /// <param name="wanted">Con barras normales y sin extension: panorama/images/items/blink_png.</param>
+        public static Dictionary<string, byte[]> Read(string index, string extension, ICollection<string> wanted)
         {
+            HashSet<string> names = new HashSet<string>(wanted);
+            HashSet<string> folders = new HashSet<string>(wanted.Select(w => w.Substring(0, w.LastIndexOf('/'))));
             byte[] data = File.ReadAllBytes(index);
             if (data.Length < 12 || BitConverter.ToUInt32(data, 0) != Signature)
                 throw new InvalidDataException("No es un VPK: " + index);
@@ -34,18 +36,18 @@ namespace Dota_HotKeys.Class
             {
                 while ((path = ReadText(data, ref at)).Length > 0)
                 {
-                    bool here = ext == extension && path == folder;
+                    bool here = ext == extension && folders.Contains(path);
                     while (data[at] != 0)
                     {
                         string name = null;
                         if (here)
-                            name = ReadText(data, ref at);
+                            name = path + "/" + ReadText(data, ref at);
                         else
                             SkipText(data, ref at);
                         int preload = BitConverter.ToUInt16(data, at + 4);
                         if (BitConverter.ToUInt16(data, at + 16) != EntryEnd)
                             throw new InvalidDataException("Indice VPK danado: " + index);
-                        if (here && wanted(name))
+                        if (here && names.Contains(name))
                             files[name] = ReadFile(index, data, contents, at, preload);
                         at += 18 + preload;
                     }

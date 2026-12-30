@@ -23,6 +23,7 @@ namespace Dota_HotKeys.frm
         private string _dota;
         private bool _installed, _oldDota, _answered, _restart;
         private DateTime _lookedAt;
+        private readonly List<PictureBox> _icons = new List<PictureBox>();
 
         public TimersPage()
         {
@@ -37,6 +38,7 @@ namespace Dota_HotKeys.frm
             ResumeLayout(false);
 
             _core.Ticked += RefreshMatch;
+            _core.ItemPictures.Changed += RepaintIcons;
             RefreshConnection();
             RefreshMatch();
         }
@@ -46,11 +48,19 @@ namespace Dota_HotKeys.frm
             if (disposing)
             {
                 _core.Ticked -= RefreshMatch;
+                _core.ItemPictures.Changed -= RepaintIcons;
                 if (AppCore.Current != null && _core.PlacingOverlay)
                     _core.PlacingOverlay = false;
                 _tips.Dispose();
             }
             base.Dispose(disposing);
+        }
+
+        /// <summary>Llegaron los iconos del juego.</summary>
+        private void RepaintIcons()
+        {
+            foreach (PictureBox icon in _icons)
+                icon.Invalidate();
         }
 
         // ---- Partida ----
@@ -241,9 +251,11 @@ namespace Dota_HotKeys.frm
                 icon.Paint += (s, e) =>
                 {
                     e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    OverlayRenderer.DrawIcon(e.Graphics, id, new RectangleF(1, 1, 21, 21), Resources.icon_roshan);
+                    e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    OverlayRenderer.DrawIcon(e.Graphics, id, new RectangleF(0, 0, 24, 24), _core.ItemPictures.Get(TimerIcons.Key(id)));
                 };
                 Controls.Add(icon);
+                _icons.Add(icon);
                 _names[id] = Ui.Label(this, ObjectiveTexts.Name(id, _core.Timings), x + 74, y + 3, 9f, Color.White, false);
                 _times[id] = Ui.Label(this, "", x + 222, y + 2, 9.75f, Color.White, true);
                 // Estos dos solo tienen fila cuando a alguien le falta: no hay nada que elegir.

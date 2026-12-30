@@ -9,8 +9,8 @@ namespace Dota_HotKeys.Class
     public static class GamePictures
     {
         private const string Stamp = "origen.txt";
-        /// <summary>Al leer mas formatos, subirlo: las fotos guardadas se sacan otra vez.</summary>
-        private const string Reader = "3|";
+        /// <summary>Al leer mas formatos u otras fotos, subirlo: las fotos guardadas se sacan otra vez.</summary>
+        private const string Reader = "4|";
         // La ventana lee las fotos mientras otro hilo puede estar cambiandolas.
         private static readonly object Files = new object();
 
@@ -18,16 +18,15 @@ namespace Dota_HotKeys.Class
         /// Saca las fotos. Si el juego no cambio desde la ultima vez, no hace nada. Devuelve
         /// cuantas hay.
         /// </summary>
-        /// <param name="folder">Donde estan dentro del archivo del juego.</param>
-        /// <param name="names">Las que interesan: como se llaman alli y como se guardan aqui.</param>
-        public static int Extract(string index, string cache, string folder, Dictionary<string, string> names)
+        /// <param name="names">Las que interesan: donde estan alli y como se guardan aqui.</param>
+        public static int Extract(string index, string cache, Dictionary<string, string> names)
         {
             FileInfo source = new FileInfo(index);
             string origin = Reader + source.FullName + "|" + source.Length + "|" + source.LastWriteTimeUtc.Ticks;
             string stamp = Path.Combine(cache, Stamp);
             if (!File.Exists(stamp) || File.ReadAllText(stamp) != origin)
             {
-                Dictionary<string, byte[]> found = VpkReader.Read(index, "vtex_c", folder, names.ContainsKey);
+                Dictionary<string, byte[]> found = VpkReader.Read(index, "vtex_c", names.Keys);
                 Directory.CreateDirectory(cache);
                 lock (Files)
                 {

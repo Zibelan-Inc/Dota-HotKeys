@@ -447,7 +447,7 @@ if (([regex]::Matches($text, 'Rachas: 10 jugadores')).Count -ne 1) { throw 'No b
 if (Get-ChildItem $folder, $local -Recurse -File | Select-String -SimpleMatch $key -List) { throw 'La clave de Steam esta sin cifrar en un archivo.' }
 if ($text -notmatch 'Objetos de Muerta: 60 partidas') { throw 'No busco que se compra con Muerta.' }
 if (([regex]::Matches($text, 'Ya tienes oro para ')).Count -lt 1) { throw 'No aviso de que ya hay oro para un objeto.' }
-if ($text -notmatch 'Fotos de los objetos sacadas de Dota: 2') { throw 'No saco las fotos de los objetos.' }
+if ($text -notmatch 'Iconos sacados de Dota: 3') { throw 'No saco los iconos del juego.' }
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"Score":\d+') { throw 'La partida no tiene nota.' }
 if ($text -notmatch 'Victoria . Muerta') { throw 'No guardo la partida.' }
 if ((Get-Content (Join-Path $folder 'matches.json') -Raw) -notmatch '"GoldPerMinute":588') { throw 'La partida no esta en matches.json.' }
