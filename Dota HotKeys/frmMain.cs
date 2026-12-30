@@ -185,7 +185,8 @@ namespace Dota_HotKeys
                 return;
             }
             _core.Speaker.Play("Setting1.wav");
-            _settings = new frmSettings();
+            // Con duena, la ventana principal no la tapa aunque coja el foco al rehacer su pagina.
+            _settings = new frmSettings { Owner = this };
             Transition.ShowSync(_settings);
         }
 

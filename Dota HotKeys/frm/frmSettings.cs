@@ -70,6 +70,7 @@ namespace Dota_HotKeys
                 _core.Speaker.Prepare();
                 Retranslate();
                 ShowKeys(_advanced);
+                Activate();
             });
             _languages.Add(new KeyValuePair<string, Guna2Button>(language, button));
         }
