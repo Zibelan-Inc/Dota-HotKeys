@@ -1,176 +1,251 @@
-﻿using Dota_HotKeys.Properties;
-using Shortcut;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
+using Dota_HotKeys.Class;
+using Dota_HotKeys.frm;
+using Dota_HotKeys.Overlay;
+using Dota_HotKeys.Properties;
+using Guna.UI2.WinForms;
 
 namespace Dota_HotKeys
 {
     public partial class frmMain : Form
     {
-        public static frmMain frmmain;
-        List<Control> Menus = new List<Control>();
-        string menusselecter;
-        System.Media.SoundPlayer player = new System.Media.SoundPlayer(modCommon.CurrentDirectory + @"\Sound/Menu.wav");
+        private AppCore _core;
+        private Guna2Button _tab;
+        private frmSettings _settings;
+        private LogoEmbers _embers;
+
+        /// <summary>La ventana principal, para que las paginas puedan abrir otra.</summary>
+        public static frmMain Instance { get; private set; }
 
         public frmMain()
         {
             InitializeComponent();
+            Instance = this;
         }
-        private bool home;
+
         private void frmMain_Load(object sender, EventArgs e)
         {
-            frmmain = this;
-            SetParents();
-            menusselecter = "HEROES";
-            buttonHeroes.ForeColor = Color.White;
-            banner.Image = Resources.M1;
-            frm.Heroes uC_ = new frm.Heroes();
-            addUserControl(uC_);
-            try
-            {
-               modCommon._hotkeyBinder.Unbind(Modifiers.Alt, Keys.Home);
-            }
-            catch { }
-            modCommon._hotkeyBinder.Bind(Modifiers.Alt, Keys.Home).To(Hotkeys);
-            home = false;
+            // Los botones van sobre la imagen: asi su fondo transparente la deja ver.
+            foreach (Control control in new Control[] { OpenSettings, buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, buttonPlayers, buttonItems, MiniBox, CloseBox })
+                control.Parent = banner;
+
+            _core = new AppCore();
+            // Despues de leer los ajustes, que dicen el idioma.
+            NameTabs();
+            _core.LanguageChanged += Retranslate;
+            _core.WindowToggled += ToggleWindow;
+            _core.DraftStarted += ShowDraft;
+            _core.HeroPicked += ShowPickedHero;
+            _embers = new LogoEmbers(banner, new Size(1044, 53), new Rectangle(150, 7, 30, 34), new Rectangle(118, 0, 94, 52), () => !_core.Session.Live);
+            OpenTab(buttonHeroes);
         }
-        public void Hotkeys()
+
+        // ---- Pestanas ----
+
+        private void NameTabs()
         {
-            if(home == true)
+            buttonHeroes.Text = Txt.Get("HÉROES", "HEROES");
+            buttonLog.Text = Txt.Get("REGISTRO", "LOG");
+            buttonTimers.Text = Txt.Get("TIEMPOS", "TIMERS");
+            buttonMatches.Text = Txt.Get("PARTIDAS", "MATCHES");
+            buttonTrainer.Text = Txt.Get("ENTRENADOR", "TRAINER");
+            buttonDraft.Text = "DRAFT";
+            buttonPlayers.Text = Txt.Get("JUGADORES", "PLAYERS");
+            buttonItems.Text = Txt.Get("OBJETOS", "ITEMS");
+        }
+
+        /// <summary>Al cambiar de idioma: la pagina que se ve se hace otra vez.</summary>
+        private void Retranslate()
+        {
+            NameTabs();
+            ComboManager hero = PanelContainer.Controls.Count == 0 ? null : PanelContainer.Controls[0] as ComboManager;
+            if (hero != null)
+                ShowPage(new ComboManager(hero.HeroNumber));
+            else
+                OpenTab(_tab);
+        }
+
+        private void Menu_Click(object sender, EventArgs e)
+        {
+            _core.Speaker.Play("Menu.wav");
+            OpenTab((Guna2Button)sender);
+        }
+
+        private void OpenTab(Guna2Button tab)
+        {
+            _tab = tab;
+            foreach (Guna2Button button in new[] { buttonHeroes, buttonLog, buttonTimers, buttonMatches, buttonTrainer, buttonDraft, buttonPlayers, buttonItems })
+                button.ForeColor = button == tab ? Color.White : Color.Gray;
+
+            if (tab == buttonHeroes)
             {
-                this.Show();
-                home = false;
-                notifyIcon1.Visible = false;
+                banner.Image = Resources.M1;
+                ShowPage(new Heroes());
+            }
+            else if (tab == buttonLog)
+            {
+                banner.Image = Resources.M2;
+                ShowPage(new Log());
+            }
+            else if (tab == buttonTimers)
+            {
+                banner.Image = Resources.M3;
+                ShowPage(new TimersPage());
+            }
+            else if (tab == buttonMatches)
+            {
+                banner.Image = Resources.M4;
+                ShowPage(new MatchesPage());
+            }
+            else if (tab == buttonTrainer)
+            {
+                banner.Image = Resources.M5;
+                ShowPage(new TrainerPage());
+            }
+            else if (tab == buttonDraft)
+            {
+                banner.Image = Resources.M6;
+                ShowPage(new DraftPage());
+            }
+            else if (tab == buttonPlayers)
+            {
+                banner.Image = Resources.M7;
+                ShowPage(new PlayersPage());
             }
             else
             {
-                this.Hide();
-                home = true;
-                notifyIcon1.Visible = true;
+                banner.Image = Resources.M8;
+                ShowPage(new ItemsPage());
             }
         }
-        private void notifyIcon1_MouseDoubleClick(object sender, MouseEventArgs e)
+
+        /// <summary>
+        /// Se esta usando la ventana o la de ajustes. Los avisos que van encima del juego
+        /// tambien son ventanas del programa, y al esconder esta Windows puede activar uno.
+        /// </summary>
+        private static bool InUse
         {
-            home = false;
-            notifyIcon1.Visible = false;
-            this.Show();
+            get { return ActiveForm != null && !(ActiveForm is LayeredWindow); }
         }
-        public void addUserControl(UserControl uc)
+
+        /// <summary>Al empezar la seleccion de heroes, la pagina que ayuda a elegir.</summary>
+        private void ShowDraft()
         {
+            if (!InUse)
+                OpenTab(buttonDraft);
+        }
+
+        /// <summary>
+        /// Al elegir heroe en Dota el programa se pone en su pagina, con sus notas. Si se
+        /// esta usando la ventana en ese momento, no se le cambia la pagina a nadie.
+        /// </summary>
+        private void ShowPickedHero(HeroInfo hero)
+        {
+            if (InUse)
+                return;
+            OpenTab(buttonHeroes);
+            ShowPage(new ComboManager(hero.Number));
+        }
+
+        /// <summary>Cambia la pagina y libera la anterior.</summary>
+        public void ShowPage(UserControl page)
+        {
+            Control[] old = new Control[PanelContainer.Controls.Count];
+            PanelContainer.Controls.CopyTo(old, 0);
+            page.Dock = DockStyle.Fill;
+            PanelContainer.SuspendLayout();
             PanelContainer.Controls.Clear();
-            uc.Dock = DockStyle.Fill;
-            uc.BringToFront();
-            PanelContainer.Controls.Add(uc);
+            PanelContainer.Controls.Add(page);
+            PanelContainer.ResumeLayout();
+            // Puede que nos haya llamado un boton de la pagina vieja: se libera cuando termine.
+            foreach (Control control in old)
+                BeginInvoke(new Action(control.Dispose));
         }
-        private void SetParents()
+
+        private void Menu_MouseLeave(object sender, EventArgs e)
         {
-            //Menus.Add(labelHeroes);
-            //Menus.Add(labelWord);
-
-            foreach (Control item in Menus)
-            {
-                if (item is Panel)
-                {
-                    item.Parent = banner;
-                }
-                //
-            }
-
-            OpenSettings.Parent = banner;
-            buttonHeroes.Parent = banner;
-            buttonLog.Parent = banner;
-            MiniBox.Parent = banner;
-            CloseBox.Parent = banner;
+            if (sender != _tab)
+                ((Guna2Button)sender).ForeColor = Color.Gray;
         }
+
+        private void Menu_MouseMove(object sender, MouseEventArgs e)
+        {
+            ((Guna2Button)sender).ForeColor = Color.White;
+        }
+
+        // ---- Ajustes de teclas ----
+
         private void OpenSettings_Click(object sender, EventArgs e)
         {
-            if (modCommon.Ready == true)
+            if (_settings != null && !_settings.IsDisposed)
+            {
+                _settings.Activate();
                 return;
-            frmSettings settings = new frmSettings();
-            System.Media.SoundPlayer player2 = new System.Media.SoundPlayer(modCommon.CurrentDirectory + @"\Sound/Setting1.wav");
-            player2.Play();
-            Transition.ShowSync(settings);
+            }
+            _core.Speaker.Play("Setting1.wav");
+            // Con duena, la ventana principal no la tapa aunque coja el foco al rehacer su pagina.
+            _settings = new frmSettings { Owner = this };
+            Transition.ShowSync(_settings);
         }
+
         private void OpenSettings_MouseLeave(object sender, EventArgs e)
         {
             OpenSettings.Image = Resources.Settings1;
         }
+
         private void OpenSettings_MouseMove(object sender, MouseEventArgs e)
         {
             OpenSettings.Image = Resources.Settings2;
         }
-        private void Menu_Click(object sender, EventArgs e)
+
+        // ---- Mostrar, ocultar y cerrar ----
+
+        private void ToggleWindow()
         {
-            Guna.UI2.WinForms.Guna2Button button = (Guna.UI2.WinForms.Guna2Button)sender;
-            button.ForeColor = Color.White;
-            menusselecter = button.Text;
-            for (int i = 0; i < banner.Controls.Count; i++)
-            {
-                if (banner.Controls[i] != button)
-                {
-                    if(banner.Controls[i].Text == "HEROES")
-                    {
-                        Guna.UI2.WinForms.Guna2Button c = banner.Controls[i] as Guna.UI2.WinForms.Guna2Button;
-                        c.ForeColor = Color.Gray;
-                    }
-                    if (banner.Controls[i].Text == "LOG")
-                    {
-                        Guna.UI2.WinForms.Guna2Button c = banner.Controls[i] as Guna.UI2.WinForms.Guna2Button;
-                        c.ForeColor = Color.Gray;
-                    }
-                }
-            }
-            switch(menusselecter)
-            {
-                case "HEROES":
-                    player.Play();
-                    banner.Image = Resources.M1;
-                    frm.Heroes heroes = new frm.Heroes();
-                    addUserControl(heroes);
-                    break;
-                case "LOG":
-                    player.Play();
-                    banner.Image = Resources.M2;
-                    frm.Log log = new frm.Log();
-                    addUserControl(log);
-                    break;
-            }
+            if (Visible && WindowState != FormWindowState.Minimized)
+                HideToTray();
+            else
+                ShowFromTray();
         }
-        private void Menu_MouseLeave(object sender, EventArgs e)
+
+        private void HideToTray()
         {
-            Guna.UI2.WinForms.Guna2Button button = (Guna.UI2.WinForms.Guna2Button)sender;
-            if (menusselecter != button.Text)
-            {
-                button.ForeColor = Color.Gray;
-            }
+            notifyIcon1.Visible = true;
+            Hide();
         }
-        private void Menu_MouseMove(object sender, MouseEventArgs e)
+
+        private void ShowFromTray()
         {
-            Guna.UI2.WinForms.Guna2Button button = (Guna.UI2.WinForms.Guna2Button)sender;
-            button.ForeColor = Color.White;
+            Show();
+            WindowState = FormWindowState.Normal;
+            Activate();
+            notifyIcon1.Visible = false;
         }
-        private void CloseBox_Click(object sender, EventArgs e)
+
+        private void notifyIcon1_MouseDoubleClick(object sender, MouseEventArgs e)
         {
-            Thread.Sleep(3000);
-            Application.Exit();
+            ShowFromTray();
         }
-        private void frmMain_FormClosing(object sender, FormClosingEventArgs e)
-        {
-            modCommon._hotkeyBinder.Unbind(Modifiers.Alt, Keys.Home);
-        }
+
         private void MiniBox_Click(object sender, EventArgs e)
         {
-            home = true;
-            notifyIcon1.Visible = true;
-            this.Hide();
+            HideToTray();
+        }
+
+        private void CloseBox_Click(object sender, EventArgs e)
+        {
+            Close();
+        }
+
+        private void frmMain_FormClosed(object sender, FormClosedEventArgs e)
+        {
+            notifyIcon1.Visible = false;
+            if (_embers != null)
+                _embers.Dispose();
+            if (_core != null)
+                _core.Dispose();
         }
     }
 }

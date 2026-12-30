@@ -1,276 +1,207 @@
-﻿using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Imaging;
-using System.Globalization;
-using System.IO;
-using System.IO.Compression;
-using System.Linq;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
+using Dota_HotKeys.Class;
+using Dota_HotKeys.frm;
 using Dota_HotKeys.Properties;
+using Guna.UI2.WinForms;
 
 namespace Dota_HotKeys
 {
+    /// <summary>Ventana con las teclas que el jugador usa en Dota.</summary>
     public partial class frmSettings : Form
     {
-        public static frmSettings frmsettings;
-        private bool mouseDown;     //Mover ventana
-        private Point lastLocation; //Mover ventana
-        bool state = false;
-        System.Media.SoundPlayer player = new System.Media.SoundPlayer(modCommon.CurrentDirectory + @"\Sound/Menu.wav");
+        private readonly AppCore _core = AppCore.Current;
+        private bool _dragging;
+        private Point _dragFrom;
+        private bool _advanced;
+        private readonly List<KeyValuePair<string, Guna2Button>> _languages = new List<KeyValuePair<string, Guna2Button>>();
+        private Label _language, _voice;
 
         public frmSettings()
         {
             InitializeComponent();
+            BuildLanguage();
+            Retranslate();
         }
+
         private void frmSettings_Load(object sender, EventArgs e)
         {
-            frmsettings = this;
-            frm.Settings1 uC_ = new frm.Settings1();
-            addUserControl(uC_);
+            ShowKeys(false);
+            _core.Ticked += ShowVoice;
         }
-        public void addUserControl(UserControl uc)
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            PanelContainer.Controls.Clear();
-            uc.Dock = DockStyle.Fill;
-            uc.BringToFront();
-            PanelContainer.Controls.Add(uc);
+            _core.Ticked -= ShowVoice;
+            base.OnFormClosed(e);
         }
-        private void FrmSettings_FormClosing(object sender, FormClosingEventArgs e)
+
+        /// <summary>Al volver de instalar la voz en Windows, se busca otra vez.</summary>
+        protected override void OnActivated(EventArgs e)
         {
-            modCommon.Ready = false;
-            Close();
+            base.OnActivated(e);
+            _core.Speaker.Prepare(true);
         }
-        private void Event_MouseDown(object sender, MouseEventArgs e)
+
+        // ---- Idioma ----
+
+        private void BuildLanguage()
         {
-            mouseDown = true;
-            lastLocation = e.Location;
+            const int row = 40;
+            Height += row;
+            guna2Panel1.Height += row;
+            _language = Ui.Heading(guna2Panel1, "", 12, 47);
+            AddLanguage("", 92, 118);
+            AddLanguage("es", 216, 80);
+            AddLanguage("en", 302, 80);
+            _voice = Ui.Label(guna2Panel1, "", 396, 48, 8.25f, Ui.Muted, false);
+            _voice.MaximumSize = new Size(372, 0);
+            _voice.Click += (s, e) => OpenVoices();
         }
-        private void Event_MouseMove(object sender, MouseEventArgs e)
+
+        private void AddLanguage(string language, int x, int width)
         {
-            if (mouseDown)
+            Guna2Button button = Ui.Button(guna2Panel1, language == "es" ? "Español" : "English", x, 41, width, () =>
             {
-                Location = new Point((Location.X - lastLocation.X) + e.X, (Location.Y - lastLocation.Y) + e.Y);
-                Update();
-                Opacity = 0.93;
-            }
+                _core.SetLanguage(language);
+                _core.Speaker.Prepare();
+                Retranslate();
+                ShowKeys(_advanced);
+                Activate();
+            });
+            _languages.Add(new KeyValuePair<string, Guna2Button>(language, button));
         }
-        private void Event_MouseUp(object sender, MouseEventArgs e)
+
+        private void Retranslate()
         {
-            mouseDown = false;
-            Opacity = 100;
+            SETTINGS.Text = Txt.Get("AJUSTES", "SETTINGS");
+            guna2Panel1.Controls["ResetHotkeys"].Text = Txt.Get("RESTABLECER TECLAS...", "RESET HOTKEYS...");
+            NameKeysLink();
+            _language.Text = Txt.Get("IDIOMA", "LANGUAGE");
+            string chosen = _core.Settings.Language == "es" || _core.Settings.Language == "en" ? _core.Settings.Language : "";
+            foreach (KeyValuePair<string, Guna2Button> one in _languages)
+            {
+                one.Value.FillColor = one.Key == chosen ? Ui.Accent : Ui.Field;
+                if (one.Key.Length == 0)
+                    one.Value.Text = Txt.Get("El de Windows", "Same as Windows");
+            }
+            ShowVoice();
         }
+
+        private void NameKeysLink()
+        {
+            guna2Panel1.Controls["AdvancedHotkeys"].Text = _advanced ? Txt.Get("VER TECLAS BÁSICAS", "TO BASIC HOTKEYS") : Txt.Get("VER TECLAS AVANZADAS", "TO ADVANCED HOTKEYS");
+        }
+
+        /// <summary>Con que voz se habla o, si falta, como ponerla.</summary>
+        private void ShowVoice()
+        {
+            bool missing = _core.Speaker.VoiceMissing;
+            string name = _core.Speaker.VoiceName;
+            string text = missing
+                ? Txt.Get("Windows no tiene voz en español y los avisos solo suenan. Pulsa aquí, elige \"Agregar voces\" y busca Español.",
+                          "Windows has no English voice, so alerts only play a sound. Click here, choose \"Add voices\" and look for English.")
+                : _core.Speaker.VoiceFailed ? Txt.Get("La voz no arrancó: mira el REGISTRO.", "The voice did not start: see the LOG.")
+                : name == null ? Txt.Get("Buscando la voz...", "Looking for a voice...") : Txt.Get("Voz: ", "Voice: ") + name;
+            if (_voice.Text == text)
+                return;
+            _voice.Text = text;
+            _voice.ForeColor = missing ? Ui.Bad : Ui.Muted;
+            _voice.Cursor = missing ? Cursors.Hand : Cursors.Default;
+            // Dos lineas, centradas en la misma fila que una.
+            _voice.Top = missing ? 41 : 48;
+        }
+
+        private void OpenVoices()
+        {
+            if (!_core.Speaker.VoiceMissing)
+                return;
+            try { Process.Start(new ProcessStartInfo("ms-settings:speech") { UseShellExecute = true }); }
+            catch (Exception ex) { AppLog.Error(Txt.Get("abrir los ajustes de voz de Windows", "opening the Windows speech settings"), ex); }
+        }
+
+        // ---- Teclas ----
+
+        private void ShowKeys(bool advanced)
+        {
+            _advanced = advanced;
+            while (PanelContainer.Controls.Count > 0)
+                PanelContainer.Controls[0].Dispose();
+            UserControl page = advanced ? (UserControl)new frm.Settings2() : new frm.Settings1();
+            page.Dock = DockStyle.Fill;
+            PanelContainer.Controls.Add(page);
+        }
+
+        private void AdvancedHotkeys_Click(object sender, EventArgs e)
+        {
+            _core.Speaker.Play("Menu.wav");
+            ShowKeys(!_advanced);
+            NameKeysLink();
+        }
+
+        /// <summary>Devuelve a los valores de fabrica las teclas de la pagina que se ve.</summary>
+        private void ResetHotkeys_Click(object sender, EventArgs e)
+        {
+            _core.Speaker.Play("Menu.wav");
+            Dictionary<string, string> defaults = AppSettings.DefaultKeys();
+            int first = _advanced ? frm.Settings2.FirstKey : frm.Settings1.FirstKey;
+            int last = _advanced ? frm.Settings2.LastKey : frm.Settings1.LastKey;
+            for (int i = first; i <= last; i++)
+                _core.Settings.Keys["Keys" + i] = defaults["Keys" + i];
+            _core.SaveSettings();
+            ShowKeys(_advanced);
+        }
+
         private void CloseBox_Click(object sender, EventArgs e)
         {
-            if(state == false)
-            {
-                modCommon.confi.Keys1 = frm.Settings1.settings1.Keys1.Text;
-                modCommon.confi.Keys2 = frm.Settings1.settings1.Keys2.Text;
-                modCommon.confi.Keys3 = frm.Settings1.settings1.Keys3.Text;
-                modCommon.confi.Keys4 = frm.Settings1.settings1.Keys4.Text;
-                modCommon.confi.Keys5 = frm.Settings1.settings1.Keys5.Text;
-                modCommon.confi.Keys6 = frm.Settings1.settings1.Keys6.Text;
-                modCommon.confi.Keys7 = frm.Settings1.settings1.Keys7.Text;
-                modCommon.confi.Keys8 = frm.Settings1.settings1.Keys8.Text;
-                modCommon.confi.Keys9 = frm.Settings1.settings1.Keys9.Text;
-                modCommon.confi.Keys10 = frm.Settings1.settings1.Keys10.Text;
-                modCommon.confi.Keys11 = frm.Settings1.settings1.Keys11.Text;
-                modCommon.confi.Keys12 = frm.Settings1.settings1.Keys12.Text;
-                modCommon.confi.Keys13 = frm.Settings1.settings1.Keys13.Text;
-                modCommon.confi.Keys14 = frm.Settings1.settings1.Keys14.Text;
-                modCommon.confi.Keys15 = frm.Settings1.settings1.Keys15.Text;
-                modCommon.confi.Keys16 = frm.Settings1.settings1.Keys16.Text;
-                modCommon.confi.Keys17 = frm.Settings1.settings1.Keys17.Text;
-                modCommon.confi.Keys18 = frm.Settings1.settings1.Keys18.Text;
-                modCommon.confi.Keys19 = frm.Settings1.settings1.Keys19.Text;
-                modCommon.confi.Keys20 = frm.Settings1.settings1.Keys20.Text;
-                modCommon.confi.Keys21 = frm.Settings1.settings1.Keys21.Text;
-                modCommon.confi.Keys22 = frm.Settings1.settings1.Keys22.Text;
-                modCommon.confi.Keys23 = frm.Settings1.settings1.Keys23.Text;
-                modCommon.confi.Keys24 = frm.Settings1.settings1.Keys24.Text;
-                modCommon.confi.Keys25 = frm.Settings1.settings1.Keys25.Text;
-            }
-            else
-            {
-                modCommon.confi.Keys26 = frm.Settings2.settings2.Keys26.Text;
-                modCommon.confi.Keys27 = frm.Settings2.settings2.Keys27.Text;
-                modCommon.confi.Keys28 = frm.Settings2.settings2.Keys28.Text;
-                modCommon.confi.Keys29 = frm.Settings2.settings2.Keys29.Text;
-                modCommon.confi.Keys30 = frm.Settings2.settings2.Keys30.Text;
-                modCommon.confi.Keys31 = frm.Settings2.settings2.Keys31.Text;
-                modCommon.confi.Keys32 = frm.Settings2.settings2.Keys32.Text;
-                modCommon.confi.Keys33 = frm.Settings2.settings2.Keys33.Text;
-                modCommon.confi.Keys34 = frm.Settings2.settings2.Keys34.Text;
-                modCommon.confi.Keys35 = frm.Settings2.settings2.Keys35.Text;
-                modCommon.confi.Keys36 = frm.Settings2.settings2.Keys36.Text;
-                modCommon.confi.Keys37 = frm.Settings2.settings2.Keys37.Text;
-                modCommon.confi.Keys38 = frm.Settings2.settings2.Keys38.Text;
-                modCommon.confi.Keys39 = frm.Settings2.settings2.Keys39.Text;
-                modCommon.confi.Keys40 = frm.Settings2.settings2.Keys40.Text;
-                modCommon.confi.Keys41 = frm.Settings2.settings2.Keys41.Text;
-            }
-            modCommon.Serializar();
-
-            modCommon.Ready = false;
-            System.Media.SoundPlayer player = new System.Media.SoundPlayer(modCommon.CurrentDirectory + @"\Sound/Setting2.wav");
-            player.Play();
-            frmMain.frmmain.Transition.HideSync(this);
+            _core.Speaker.Play("Setting2.wav");
+            Transition.HideSync(this);
+            Close();
         }
+
         private void CloseBox_MouseLeave(object sender, EventArgs e)
         {
             CloseBox.Image = Resources.SClose1;
         }
+
         private void CloseBox_MouseMove(object sender, MouseEventArgs e)
         {
             CloseBox.Image = Resources.SClose2;
         }
-        private void ResetHotkeys_Click(object sender, EventArgs e)
-        {
-            player.Play();
-            if (modCommon.uc == false)
-            {
-                modCommon.confi.Keys1 = "Q";
-                modCommon.confi.Keys2 = "W";
-                modCommon.confi.Keys3 = "E";
-                modCommon.confi.Keys4 = "D";
-                modCommon.confi.Keys5 = "F";
-                modCommon.confi.Keys6 = "R";
-                modCommon.confi.Keys7 = "Z";
-                modCommon.confi.Keys8 = "X";
-                modCommon.confi.Keys9 = "C";
-                modCommon.confi.Keys10 = "V";
-                modCommon.confi.Keys11 = "B";
-                modCommon.confi.Keys12 = "N";
-                modCommon.confi.Keys13 = "F1";
-                modCommon.confi.Keys14 = "";
-                modCommon.confi.Keys15 = "A";
-                modCommon.confi.Keys16 = "H";
-                modCommon.confi.Keys17 = "F2";
-                modCommon.confi.Keys18 = "F3";
-                modCommon.confi.Keys19 = "F5";
-                modCommon.confi.Keys20 = "Tab";
-                modCommon.confi.Keys21 = "";
-                modCommon.confi.Keys22 = "1";
-                modCommon.confi.Keys23 = "2";
-                modCommon.confi.Keys24 = "3";
-                modCommon.confi.Keys25 = "4";
-                frm.Settings1.settings1.Keys1.Text = modCommon.confi.Keys1;
-                frm.Settings1.settings1.Keys2.Text = modCommon.confi.Keys2;
-                frm.Settings1.settings1.Keys3.Text = modCommon.confi.Keys3;
-                frm.Settings1.settings1.Keys4.Text = modCommon.confi.Keys4;
-                frm.Settings1.settings1.Keys5.Text = modCommon.confi.Keys5;
-                frm.Settings1.settings1.Keys6.Text = modCommon.confi.Keys6;
-                frm.Settings1.settings1.Keys7.Text = modCommon.confi.Keys7;
-                frm.Settings1.settings1.Keys8.Text = modCommon.confi.Keys8;
-                frm.Settings1.settings1.Keys9.Text = modCommon.confi.Keys9;
-                frm.Settings1.settings1.Keys10.Text = modCommon.confi.Keys10;
-                frm.Settings1.settings1.Keys11.Text = modCommon.confi.Keys11;
-                frm.Settings1.settings1.Keys12.Text = modCommon.confi.Keys12;
-                frm.Settings1.settings1.Keys13.Text = modCommon.confi.Keys13;
-                frm.Settings1.settings1.Keys14.Text = modCommon.confi.Keys14;
-                frm.Settings1.settings1.Keys15.Text = modCommon.confi.Keys15;
-                frm.Settings1.settings1.Keys16.Text = modCommon.confi.Keys16;
-                frm.Settings1.settings1.Keys17.Text = modCommon.confi.Keys17;
-                frm.Settings1.settings1.Keys18.Text = modCommon.confi.Keys18;
-                frm.Settings1.settings1.Keys19.Text = modCommon.confi.Keys19;
-                frm.Settings1.settings1.Keys20.Text = modCommon.confi.Keys20;
-                frm.Settings1.settings1.Keys21.Text = modCommon.confi.Keys21;
-                frm.Settings1.settings1.Keys22.Text = modCommon.confi.Keys22;
-                frm.Settings1.settings1.Keys23.Text = modCommon.confi.Keys23;
-                frm.Settings1.settings1.Keys24.Text = modCommon.confi.Keys24;
-                frm.Settings1.settings1.Keys25.Text = modCommon.confi.Keys25;
-            }
-            else
-            {
 
-            }
-        }
-        private void ResetHotkeys_MouseLeave(object sender, EventArgs e)
+        private void Link_MouseLeave(object sender, EventArgs e)
         {
-            UIDC.UI_LabelMaterial label = (UIDC.UI_LabelMaterial)sender;
-            label.ForeColor = Color.FromArgb(100, 88, 255);
+            ((Control)sender).ForeColor = Color.FromArgb(100, 88, 255);
         }
-        private void ResetHotkeys_MouseMove(object sender, MouseEventArgs e)
+
+        private void Link_MouseMove(object sender, MouseEventArgs e)
         {
-            UIDC.UI_LabelMaterial label = (UIDC.UI_LabelMaterial)sender;
-            label.ForeColor = Color.FromArgb(255, 255, 255);
+            ((Control)sender).ForeColor = Color.White;
         }
-        private void AdvancedHotkeys_Click(object sender, EventArgs e)
+
+        // ---- Arrastrar la ventana ----
+
+        private void Event_MouseDown(object sender, MouseEventArgs e)
         {
-            if(state == false)
-            {
-                modCommon.confi.Keys1 = frm.Settings1.settings1.Keys1.Text;
-                modCommon.confi.Keys2 = frm.Settings1.settings1.Keys2.Text;
-                modCommon.confi.Keys3 = frm.Settings1.settings1.Keys3.Text;
-                modCommon.confi.Keys4 = frm.Settings1.settings1.Keys4.Text;
-                modCommon.confi.Keys5 = frm.Settings1.settings1.Keys5.Text;
-                modCommon.confi.Keys6 = frm.Settings1.settings1.Keys6.Text;
-                modCommon.confi.Keys7 = frm.Settings1.settings1.Keys7.Text;
-                modCommon.confi.Keys8 = frm.Settings1.settings1.Keys8.Text;
-                modCommon.confi.Keys9 = frm.Settings1.settings1.Keys9.Text;
-                modCommon.confi.Keys10 = frm.Settings1.settings1.Keys10.Text;
-                modCommon.confi.Keys11 = frm.Settings1.settings1.Keys11.Text;
-                modCommon.confi.Keys12 = frm.Settings1.settings1.Keys12.Text;
-                modCommon.confi.Keys13 = frm.Settings1.settings1.Keys13.Text;
-                modCommon.confi.Keys14 = frm.Settings1.settings1.Keys14.Text;
-                modCommon.confi.Keys15 = frm.Settings1.settings1.Keys15.Text;
-                modCommon.confi.Keys16 = frm.Settings1.settings1.Keys16.Text;
-                modCommon.confi.Keys17 = frm.Settings1.settings1.Keys17.Text;
-                modCommon.confi.Keys18 = frm.Settings1.settings1.Keys18.Text;
-                modCommon.confi.Keys19 = frm.Settings1.settings1.Keys19.Text;
-                modCommon.confi.Keys20 = frm.Settings1.settings1.Keys20.Text;
-                modCommon.confi.Keys21 = frm.Settings1.settings1.Keys21.Text;
-                modCommon.confi.Keys22 = frm.Settings1.settings1.Keys22.Text;
-                modCommon.confi.Keys23 = frm.Settings1.settings1.Keys23.Text;
-                modCommon.confi.Keys24 = frm.Settings1.settings1.Keys24.Text;
-                modCommon.confi.Keys25 = frm.Settings1.settings1.Keys25.Text;
-                modCommon.Serializar();
-                state = true;
-                player.Play();
-                frm.Settings2 uC_ = new frm.Settings2();
-                addUserControl(uC_);
-            }
-            else
-            {
-                modCommon.confi.Keys26 = frm.Settings2.settings2.Keys26.Text;
-                modCommon.confi.Keys27 = frm.Settings2.settings2.Keys27.Text;
-                modCommon.confi.Keys28 = frm.Settings2.settings2.Keys28.Text;
-                modCommon.confi.Keys29 = frm.Settings2.settings2.Keys29.Text;
-                modCommon.confi.Keys30 = frm.Settings2.settings2.Keys30.Text;
-                modCommon.confi.Keys31 = frm.Settings2.settings2.Keys31.Text;
-                modCommon.confi.Keys32 = frm.Settings2.settings2.Keys32.Text;
-                modCommon.confi.Keys33 = frm.Settings2.settings2.Keys33.Text;
-                modCommon.confi.Keys34 = frm.Settings2.settings2.Keys34.Text;
-                modCommon.confi.Keys35 = frm.Settings2.settings2.Keys35.Text;
-                modCommon.confi.Keys36 = frm.Settings2.settings2.Keys36.Text;
-                modCommon.confi.Keys37 = frm.Settings2.settings2.Keys37.Text;
-                modCommon.confi.Keys38 = frm.Settings2.settings2.Keys38.Text;
-                modCommon.confi.Keys39 = frm.Settings2.settings2.Keys39.Text;
-                modCommon.confi.Keys40 = frm.Settings2.settings2.Keys40.Text;
-                modCommon.confi.Keys41 = frm.Settings2.settings2.Keys41.Text;
-                modCommon.Serializar();
-                state = false;
-                player.Play();
-                frm.Settings1 uC_ = new frm.Settings1();
-                addUserControl(uC_);
-            }
+            _dragging = true;
+            _dragFrom = e.Location;
         }
-        private void AdvancedHotkeys_MouseLeave(object sender, EventArgs e)
+
+        private void Event_MouseMove(object sender, MouseEventArgs e)
         {
-            UIDC.UI_LabelMaterial label = (UIDC.UI_LabelMaterial)sender;
-            label.ForeColor = Color.FromArgb(100, 88, 255);
+            if (!_dragging)
+                return;
+            Location = new Point(Location.X - _dragFrom.X + e.X, Location.Y - _dragFrom.Y + e.Y);
+            Opacity = 0.93;
         }
-        private void AdvancedHotkeys_MouseMove(object sender, MouseEventArgs e)
+
+        private void Event_MouseUp(object sender, MouseEventArgs e)
         {
-            UIDC.UI_LabelMaterial label = (UIDC.UI_LabelMaterial)sender;
-            label.ForeColor = Color.FromArgb(255, 255, 255);
+            _dragging = false;
+            Opacity = 1;
         }
     }
 }
