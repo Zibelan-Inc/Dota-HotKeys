@@ -95,6 +95,25 @@ namespace Tests
             return string.Join(" ", tracker.TakeAlerts(clock).Select(a => a.Id + ":" + a.Kind + ":" + a.SecondsLeft));
         }
 
+        // ---- Idioma ----
+
+        public static void LanguageFollowsWindowsUnlessChosen()
+        {
+            try
+            {
+                Txt.Use("en");
+                Check.Equal("yes", Txt.Get("si", "yes"));
+                Txt.Use("es");
+                Check.Equal("si", Txt.Get("si", "yes"));
+                foreach (string none in new[] { "", null, "fr" })
+                {
+                    Txt.Use(none);
+                    Check.Equal(Txt.WindowsSpanish, Txt.Spanish);
+                }
+            }
+            finally { Txt.Spanish = true; }
+        }
+
         // ---- Tiempos ----
 
         public static void PowerRunesFromMinuteSixEveryTwo()
@@ -1191,7 +1210,7 @@ namespace Tests
             Check.Equal("tu base", DeathTexts.Place(new DeathNote { X = 7408, Y = 6848 }, false), "la fuente");
             while (r.DeathLog.Count < 6)
                 r.DeathLog.Add(new DeathNote { At = 2150 });
-            Check.Equal("5 de tus 6 muertes; más, en MATCHES", Card.Summary(r, null, "").Lines.Find(l => l.Value == null).Label);
+            Check.Equal("5 de tus 6 muertes; más, en PARTIDAS", Card.Summary(r, null, "").Lines.Find(l => l.Value == null).Label);
             r.DeathLog.RemoveRange(3, 3);
             Check.Equal("abajo, en tu lado/arriba, en su lado/río/bosque enemigo", string.Join("/", new[] { BotNear, TopFar, new MapPoint(-2300, 1900), new MapPoint(1200, 3800) }
                 .Select(p => DeathTexts.Place(new DeathNote { X = (int)p.X, Y = (int)p.Y }, true))));

@@ -196,7 +196,7 @@ namespace Dota_HotKeys.frm
             {
                 if (_records.Count == 0)
                 {
-                    g.DrawString(Txt.Get("Todavía no hay partidas de este modo. Juega una con Dota conectado (pestaña TIMERS) y aparecerá aquí al acabar.",
+                    g.DrawString(Txt.Get("Todavía no hay partidas de este modo. Juega una con Dota conectado (pestaña TIEMPOS) y aparecerá aquí al acabar.",
                                          "No matches in this mode yet. Play one with Dota connected (TIMERS tab) and it will show up here when it ends."), text, muted, 0, 10);
                     return;
                 }

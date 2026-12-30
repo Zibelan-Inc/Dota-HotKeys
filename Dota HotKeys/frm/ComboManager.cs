@@ -28,8 +28,12 @@ namespace Dota_HotKeys.frm
             ShowHero(HeroCatalog.Get(heroNumber) ?? HeroCatalog.Get(1));
         }
 
+        /// <summary>El heroe que se ve.</summary>
+        public int HeroNumber { get { return _hero.Number; } }
+
         private void BuildCenter()
         {
+            uI_LabelMaterial3.Text = Txt.Get("Entrega automática", "Auto Delivery");
             Ui.Heading(guna2Panel3, Txt.Get("NOTAS", "NOTES"), 40, 30);
             _notes = new TextBox
             {
@@ -176,14 +180,14 @@ namespace Dota_HotKeys.frm
             uI_LabelMaterial3.Text = "Auto Delivery (Ctrl + " + _core.Settings.Key(19) + ")";
             if (_core.Macros.HasScript(_hero))
                 _script.Text = Txt.Get(
-                    "Invoker_Script arranca con Start. Alt+Q, Alt+W y Alt+E ponen tres orbes; Ctrl y una letra lanza un hechizo; Ctrl+1 es el combo; F12 lo cierra.",
+                    "Invoker_Script arranca con Empezar. Alt+Q, Alt+W y Alt+E ponen tres orbes; Ctrl y una letra lanza un hechizo; Ctrl+1 es el combo; F12 lo cierra.",
                     "Invoker_Script runs with Start. Alt+Q, Alt+W and Alt+E set three orbs; Ctrl and a letter casts a spell; Ctrl+1 is the combo; F12 closes it.");
             else if (_hero.Name == "Invoker")
                 _script.Text = Txt.Get("Falta Invoker_Script.exe en la carpeta Macros\\Invoker.", "Invoker_Script.exe is missing from Macros\\Invoker.");
             else
                 _script.Text = "";
             Start.Enabled = on;
-            Start.Text = _core.Macros.Running ? "Stop" : "Start";
+            Start.Text = _core.Macros.Running ? Txt.Get("Parar", "Stop") : Txt.Get("Empezar", "Start");
             _loading = false;
         }
 

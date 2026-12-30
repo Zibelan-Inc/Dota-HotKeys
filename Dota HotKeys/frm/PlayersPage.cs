@@ -199,7 +199,7 @@ namespace Dota_HotKeys.frm
             _own.Show(_core.OwnForm());
             _ownNote.Text = !s.Streaks ? Txt.Get("Con las partidas que guardó el programa", "From the matches this program saved")
                 : scout.OwnProblem != null ? scout.OwnProblem
-                : s.AccountId <= 0 && !s.DotaAnswered ? Txt.Get("Conecta Dota en la pestaña TIMERS para saber cuál es tu cuenta", "Connect Dota in the TIMERS tab so your account is known")
+                : s.AccountId <= 0 && !s.DotaAnswered ? Txt.Get("Conecta Dota en la pestaña TIEMPOS para saber cuál es tu cuenta", "Connect Dota in the TIMERS tab so your account is known")
                 : s.AccountId <= 0 ? Txt.Get("Entra una vez en una partida para saber cuál es tu cuenta", "Enter a match once so your account is known")
                 : scout.Own != null && scout.Own.Empty ? Txt.Get("En OpenDota no salen tus partidas: activa \"Exponer datos públicos de partidas\" en Dota", "OpenDota has none of your matches: turn on \"Expose Public Match Data\" in Dota")
                 : "";
@@ -228,7 +228,7 @@ namespace Dota_HotKeys.frm
             if (!_core.Settings.Streaks)
                 return Txt.Get("Enciende \"Buscar rachas\" para ver aquí a los diez de tu partida.", "Turn \"Look streaks up\" on to see the ten players of your match here.");
             if (!_core.Settings.DotaAnswered)
-                return Txt.Get("Primero conecta Dota en la pestaña TIMERS.", "First connect Dota in the TIMERS tab.");
+                return Txt.Get("Primero conecta Dota en la pestaña TIEMPOS.", "First connect Dota in the TIMERS tab.");
             if (!hasKey)
                 return Txt.Get("Falta tu clave de Steam. Consíguela, pégala arriba y pulsa Guardar.", "Your Steam key is missing. Get one, paste it above and press Save.");
             if (_core.Scout.Problem != null)

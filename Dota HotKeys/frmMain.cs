@@ -33,9 +33,8 @@ namespace Dota_HotKeys
 
             _core = new AppCore();
             // Despues de leer los ajustes, que dicen el idioma.
-            buttonTrainer.Text = Txt.Get("ENTRENADOR", "TRAINER");
-            buttonPlayers.Text = Txt.Get("JUGADORES", "PLAYERS");
-            buttonItems.Text = Txt.Get("OBJETOS", "ITEMS");
+            NameTabs();
+            _core.LanguageChanged += Retranslate;
             _core.WindowToggled += ToggleWindow;
             _core.DraftStarted += ShowDraft;
             _core.HeroPicked += ShowPickedHero;
@@ -44,6 +43,29 @@ namespace Dota_HotKeys
         }
 
         // ---- Pestanas ----
+
+        private void NameTabs()
+        {
+            buttonHeroes.Text = Txt.Get("HÉROES", "HEROES");
+            buttonLog.Text = Txt.Get("REGISTRO", "LOG");
+            buttonTimers.Text = Txt.Get("TIEMPOS", "TIMERS");
+            buttonMatches.Text = Txt.Get("PARTIDAS", "MATCHES");
+            buttonTrainer.Text = Txt.Get("ENTRENADOR", "TRAINER");
+            buttonDraft.Text = "DRAFT";
+            buttonPlayers.Text = Txt.Get("JUGADORES", "PLAYERS");
+            buttonItems.Text = Txt.Get("OBJETOS", "ITEMS");
+        }
+
+        /// <summary>Al cambiar de idioma: la pagina que se ve se hace otra vez.</summary>
+        private void Retranslate()
+        {
+            NameTabs();
+            ComboManager hero = PanelContainer.Controls.Count == 0 ? null : PanelContainer.Controls[0] as ComboManager;
+            if (hero != null)
+                ShowPage(new ComboManager(hero.HeroNumber));
+            else
+                OpenTab(_tab);
+        }
 
         private void Menu_Click(object sender, EventArgs e)
         {

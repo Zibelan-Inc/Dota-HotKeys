@@ -119,7 +119,7 @@ namespace Dota_HotKeys.frm
             {
                 using (Font small = new Font("Segoe UI", 8.25f))
                 using (SolidBrush muted = new SolidBrush(Ui.Muted))
-                    g.DrawString(Txt.Get("Para ver las fotos en movimiento, elige la carpeta de Dota 2 en TIMERS.", "To see moving pictures, pick your Dota 2 folder in TIMERS."), small, muted, 30, 518);
+                    g.DrawString(Txt.Get("Para ver las fotos en movimiento, elige la carpeta de Dota 2 en TIEMPOS.", "To see moving pictures, pick your Dota 2 folder in TIMERS."), small, muted, 30, 518);
             }
         }
 

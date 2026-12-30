@@ -63,7 +63,7 @@ namespace Dota_HotKeys.frm
             {
                 if (_form.Empty)
                 {
-                    g.DrawString(Txt.Get("Todavía no hay partidas tuyas. Enciende las rachas aquí al lado, o juega con el programa abierto y Dota conectado (pestaña TIMERS).",
+                    g.DrawString(Txt.Get("Todavía no hay partidas tuyas. Enciende las rachas aquí al lado, o juega con el programa abierto y Dota conectado (pestaña TIEMPOS).",
                         "None of your matches yet. Turn streaks on next to this, or play with the program open and Dota connected (TIMERS tab)."), text, muted, new RectangleF(Inset, 8, Width - Inset, 60));
                     return;
                 }

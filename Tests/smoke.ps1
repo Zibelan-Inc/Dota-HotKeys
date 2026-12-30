@@ -12,6 +12,7 @@ public static class Win {
     [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Rect r);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
     [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
@@ -391,6 +392,28 @@ if ($items -lt 100) { Fail 'no-objetos' 'La pestana OBJETOS no ensena el plan.' 
 Click 25 20; Start-Sleep 2; Shot '7-ajustes'
 $app.Refresh()
 if ($app.HasExited) { throw 'El programa se cerro solo.' }
+
+# Idioma: a ingles y de vuelta. Los botones estan en la ventana de ajustes.
+function Language { if ((Get-Content (Join-Path $folder 'settings.json') -Raw) -match '"Language":"([a-z]*)"') { $Matches[1] } }
+$main = $script:window
+$script:window = [Win]::GetForegroundWindow()
+if ($script:window -eq $main) { Fail 'no-ajustes' 'No se abrieron los ajustes.' }
+Click 342 493
+for ($i = 0; $i -lt 20 -and -not (Select-String (Join-Path $folder 'log.txt') -Pattern 'Voice: ' -Quiet); $i++) { Start-Sleep -Milliseconds 500 }
+Start-Sleep 1; Shot '7b-ajustes-ingles'
+if ((Language) -ne 'en') { Fail 'no-ingles' 'No cambio a ingles.' }
+if (-not (Select-String (Join-Path $folder 'log.txt') -Pattern 'Voice: ' -Quiet)) { Fail 'no-voz' 'No cambio la voz a ingles.' }
+Click 256 493; Shot '7c-ajustes'
+if ((Language) -ne 'es') { Fail 'no-espanol' 'No volvio a espanol.' }
+$script:window = $main
+
+# Las voces nuevas de Windows, que .NET no ve: el mismo camino que usaria una voz en espanol.
+$voiceType = [Reflection.Assembly]::LoadFrom((Resolve-Path $Exe)).GetType('Dota_HotKeys.Class.Voice')
+$voice = [Activator]::CreateInstance($voiceType, $true)
+$modern = $voiceType.GetMethod('SelectModern').Invoke($voice, @('en'))
+Write-Host "Voz nueva en ingles: $modern $($voiceType.GetProperty('Name').GetValue($voice))"
+Write-Host "Voz nueva en espanol: $($voiceType.GetMethod('SelectModern').Invoke($voice, @('es')))"
+$voice.Dispose()
 
 Click 357 20; Shot '8-registro'
 

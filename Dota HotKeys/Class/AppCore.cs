@@ -80,6 +80,8 @@ namespace Dota_HotKeys.Class
         public event Action<HeroInfo> HeroPicked;
         /// <summary>Empieza la seleccion de heroes de una partida.</summary>
         public event Action DraftStarted;
+        /// <summary>Cambio el idioma: los textos que ya se ven hay que ponerlos otra vez.</summary>
+        public event Action LanguageChanged;
         /// <summary>Se guardo una partida mas.</summary>
         public event Action MatchSaved;
 
@@ -102,8 +104,7 @@ namespace Dota_HotKeys.Class
 
             string notice;
             Settings = AppSettings.Load(AppSettings.DefaultFolder, Path.Combine(AppFolder, "Settings.dat"), out notice);
-            if (Settings.Language == "es" || Settings.Language == "en")
-                Txt.Spanish = Settings.Language == "es";
+            Txt.Use(Settings.Language);
             AppLog.Add("Dota HotKeys " + Application.ProductVersion);
             if (notice != null)
                 AppLog.Add(notice);
@@ -176,6 +177,24 @@ namespace Dota_HotKeys.Class
         {
             try { Settings.Save(); }
             catch (Exception ex) { AppLog.Error(Txt.Get("guardar ajustes", "saving settings"), ex); }
+        }
+
+        /// <summary>Cambia los textos y la voz, sin reiniciar.</summary>
+        /// <param name="language">"es", "en" o vacio para el de Windows.</param>
+        public void SetLanguage(string language)
+        {
+            Settings.Language = language;
+            SaveSettings();
+            Txt.Use(language);
+            if (Settings.Voice)
+                Speaker.Prepare();
+            // El aviso y el plan se escriben solos otra vez; las notas y el resumen, no.
+            if (_card != null && _cardKind == CardKind.Notes && Hero != null)
+                ShowNotes(Hero, _cardUntilStart);
+            RefreshOverlay();
+            Action changed = LanguageChanged;
+            if (changed != null)
+                changed();
         }
 
         /// <summary>Pasa los ajustes de avisos al seguimiento de la partida.</summary>
